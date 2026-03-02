@@ -1,0 +1,25 @@
+{
+  "name": "@zeroxsolutions/db",
+  "version": "0.0.1",
+  "private": true,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@zeroxsolutions/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./postgres": "./src/base/postgres/index.ts",
+    "./d1": "./src/base/d1/index.ts",
+    "./utils": "./src/utils/index.ts"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.1",
+    "tslib": "^2.3.0",
+    "zod": "^4.3.6"
+  }
+}
