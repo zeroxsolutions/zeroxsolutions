@@ -27,5 +27,8 @@
       "executor": "@nx/js:release-publish",
       "options": {}
     }
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
