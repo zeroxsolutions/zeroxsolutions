@@ -1,11 +1,285 @@
-# db
+# @zeroxsolutions/db
 
-This library was generated with [Nx](https://nx.dev).
+A shared database library providing base entities, repository patterns, and query utilities built on top of [Drizzle ORM](https://orm.drizzle.team/). Supports both **PostgreSQL** (via `postgres-js`) and **Cloudflare D1** (SQLite).
+
+## Features
+
+- Base table schema with common audit columns (`id`, `createdAt`, `updatedAt`, `deletedAt`)
+- Abstract `BaseRepository` with full CRUD, soft-delete, pagination, and relation support
+- `BaseViewRepository` for PostgreSQL materialized views
+- Type-safe filter and ordering utilities with Zod validation
+- Transaction support for all operations
+- Automatic soft-delete filtering (excludes `deletedAt IS NOT NULL` by default)
+
+## Installation
+
+This is a private internal package. Add it as a workspace dependency:
+
+```json
+{
+  "dependencies": {
+    "@zeroxsolutions/db": "*"
+  }
+}
+```
+
+## Package Exports
+
+| Export path              | Description                                |
+| ------------------------ | ------------------------------------------ |
+| `@zeroxsolutions/db`     | Re-exports everything (utils)              |
+| `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, and types |
+| `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, and types |
+| `@zeroxsolutions/db/utils` | Filter builders, order builders, schemas, constants |
+
+---
+
+## PostgreSQL
+
+### Base Entity
+
+Import `baseTable` and `defaultIndexedBaseColumns` to compose your table schemas:
+
+```ts
+import { pgTable } from 'drizzle-orm/pg-core';
+import { baseTable, defaultIndexedBaseColumns } from '@zeroxsolutions/db/postgres';
+
+export const users = pgTable(
+  'users',
+  {
+    ...baseTable,
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+  },
+  (table) => defaultIndexedBaseColumns(table, 'users'),
+);
+```
+
+`baseTable` adds:
+- `id` — `uuid`, primary key, auto-generated
+- `createdAt` — `timestamp`, defaults to now
+- `updatedAt` — `timestamp`, auto-updated on change
+- `deletedAt` — `timestamp`, nullable (used for soft deletes)
+
+`defaultIndexedBaseColumns` creates indexes on `createdAt`, `updatedAt`, and `deletedAt`.
+
+### BaseRepository
+
+Extend `BaseRepository` to get a fully featured data access layer:
+
+```ts
+import { eq } from 'drizzle-orm';
+import { BaseRepository } from '@zeroxsolutions/db/postgres';
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { users } from './schema';
+import type * as schema from './schema';
+
+export class UserRepository extends BaseRepository<typeof users, typeof schema, 'users'> {
+  constructor(db: PostgresJsDatabase<typeof schema>) {
+    super(db, users, 'users'); // 'users' is the queryKey for relational queries
+  }
+
+  findByEmail(email: string) {
+    return this.findOne(eq(users.email, email));
+  }
+}
+```
+
+#### Available Methods
+
+| Method | Description |
+| ------ | ----------- |
+| `findAll(where, options?)` | Paginated list query |
+| `findAllAndCount(where, options?)` | Paginated list + total count in parallel |
+| `findOne(where, options?)` | First matching record or `null` |
+| `findOneById(id, options?)` | Find by primary key or `null` |
+| `create(data, options?)` | Insert one record, returns inserted row |
+| `createMany(data[], options?)` | Bulk insert, returns inserted rows |
+| `update(where, data, options?)` | Update matching records, returns first updated row |
+| `updateById(id, data, options?)` | Update by primary key |
+| `delete(where, options?)` | Hard delete matching records |
+| `deleteById(id, options?)` | Hard delete by primary key |
+| `count(where, options?)` | Count matching records |
+| `exists(where, options?)` | Returns `true` if any record matches |
+| `softDelete(where, options?)` | Sets `deletedAt` to now |
+| `softDeleteById(id, options?)` | Soft delete by primary key |
+
+#### FindAll Options
+
+```ts
+type FindAllOptions = {
+  tx?: Transaction;        // Run within a transaction
+  limit?: number;          // Default: 20, max: 100
+  offset?: number;         // Default: 0
+  softDeleted?: boolean;   // Include soft-deleted records (default: false)
+  with?: { ... };          // Drizzle relational query "with" clause (requires queryKey)
+  orderBy?: OrderByValue[]; // [{ field: 'createdAt', direction: 'desc' }]
+};
+```
+
+#### Transactions
+
+All methods accept an optional `tx` in their options:
+
+```ts
+await db.transaction(async (tx) => {
+  const user = await userRepo.create({ name: 'Alice', email: 'alice@example.com' }, { tx });
+  await profileRepo.create({ userId: user.id }, { tx });
+});
+```
+
+### BaseViewRepository (Materialized Views)
+
+```ts
+import { BaseViewRepository } from '@zeroxsolutions/db/postgres';
+import { userSummaryView } from './views';
+
+export class UserSummaryViewRepository extends BaseViewRepository<typeof userSummaryView> {
+  constructor(db: PostgresJsDatabase) {
+    super(db, userSummaryView);
+  }
+}
+
+// Refresh the materialized view
+await repo.refresh({ concurrently: true });
+```
+
+---
+
+## Cloudflare D1 (SQLite)
+
+The D1 adapter mirrors the PostgreSQL API but targets Cloudflare D1.
+
+### Base Entity
+
+```ts
+import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { baseTable, defaultIndexedBaseColumns } from '@zeroxsolutions/db/d1';
+
+export const users = sqliteTable(
+  'users',
+  {
+    ...baseTable,
+    name: text('name').notNull(),
+    email: text('email').notNull().unique(),
+  },
+  (table) => defaultIndexedBaseColumns(table, 'users'),
+);
+```
+
+Dates are stored as ISO 8601 strings (`text` columns) and auto-managed.
+
+### BaseRepository (D1)
+
+```ts
+import { BaseRepository } from '@zeroxsolutions/db/d1';
+import type { DrizzleD1Database } from 'drizzle-orm/d1';
+import { users } from './schema';
+import type * as schema from './schema';
+
+export class UserRepository extends BaseRepository<typeof users, typeof schema, 'users'> {
+  constructor(db: DrizzleD1Database<typeof schema>) {
+    super(db, users, 'users');
+  }
+}
+```
+
+The D1 `BaseRepository` exposes the same methods as the PostgreSQL version.
+
+---
+
+## Utilities
+
+Import from `@zeroxsolutions/db/utils`.
+
+### Filter Builder
+
+Converts typed filter descriptors into Drizzle `SQL` conditions:
+
+```ts
+import { buildFilterConditions } from '@zeroxsolutions/db/utils';
+
+const condition = buildFilterConditions(users, [
+  { field: 'name', operator: 'contains', value: 'alice' },
+  { field: 'createdAt', operator: 'gte', value: '2024-01-01' },
+]);
+```
+
+#### Supported Operators
+
+| Operator | Description |
+| -------- | ----------- |
+| `equals` / `notEquals` | Exact match / not equal |
+| `in` / `notIn` | Array membership |
+| `contains` / `startsWith` / `endsWith` | Case-insensitive `ILIKE` |
+| `gt` / `gte` / `lt` / `lte` | Numeric/date comparisons |
+| `between` | Range (`from` / `to`, both optional) |
+| `isNull` / `isNotNull` | Null checks |
+
+### Order Builder
+
+```ts
+import { buildOrderBy } from '@zeroxsolutions/db/utils';
+
+const clauses = buildOrderBy(users, [
+  { field: 'createdAt', direction: 'desc' },
+  { field: 'name', direction: 'asc' },
+]);
+```
+
+### Zod Schemas
+
+Validate and parse query parameters from HTTP requests:
+
+```ts
+import { baseQuerySchema, serializeQuery } from '@zeroxsolutions/db/utils';
+
+// Parse incoming query string params (e.g. from Hono)
+const query = baseQuerySchema.parse(c.req.query());
+// query.filters is FilterValue[], query.orderBy is OrderByValue[]
+
+// Serialize back for typed Hono clients
+const raw = serializeQuery(query);
+```
+
+`baseQuerySchema` parses:
+- `search` — optional string
+- `limit` — integer 1–200, default `20`
+- `offset` — integer ≥ 0, default `0`
+- `filters` — JSON string → `FilterValue[]`
+- `orderBy` — JSON string → `OrderByValue[]`
+
+### Omit Constants
+
+```ts
+import { defaultSelectOmit, defaultInsertOmit } from '@zeroxsolutions/db/utils';
+
+// Omit deletedAt from select responses
+db.select(omit(users, defaultSelectOmit)).from(users);
+
+// Omit id/createdAt/updatedAt/deletedAt from insert types
+type InsertUser = Omit<typeof users.$inferInsert, keyof typeof defaultInsertOmit>;
+```
+
+### Pagination Constants
+
+```ts
+import { DEFAULT_PAGE_SIZE, DEFAULT_OFFSET, MAX_PAGE_SIZE } from '@zeroxsolutions/db/utils';
+// DEFAULT_PAGE_SIZE = 20
+// DEFAULT_OFFSET    = 0
+// MAX_PAGE_SIZE     = 100
+```
+
+---
 
 ## Building
 
-Run `nx build db` to build the library.
+```bash
+nx build db
+```
 
-## Running unit tests
+## Testing
 
-Run `nx test db` to execute the unit tests via [Jest](https://jestjs.io).
+```bash
+nx test db
+```
