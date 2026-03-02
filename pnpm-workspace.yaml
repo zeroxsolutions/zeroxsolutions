@@ -1,4 +1,7 @@
 packages:
-  - "packages/*"
+  - packages/*
 
 autoInstallPeers: true
+
+onlyBuiltDependencies:
+  - unrs-resolver
