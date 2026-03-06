@@ -1,3 +1,14 @@
+## 1.0.3 (2026-03-06)
+
+### 🩹 Bug Fixes
+
+- **tsconfig:** switch moduleResolution to bundler for correct ESM type resolution ([b956e42](https://github.com/zeroxsolutions/zeroxsolutions/commit/b956e42))
+
+### ❤️ Thank You
+
+- Claude Sonnet 4.6
+- Lương Văn Tú
+
 ## 1.0.2 (2026-03-06)
 
 ### 🩹 Bug Fixes
