@@ -1,3 +1,14 @@
+## 1.0.2 (2026-03-06)
+
+### 🩹 Bug Fixes
+
+- **db:** use relative imports and add dist fallback to subpath exports ([e9e56b1](https://github.com/zeroxsolutions/zeroxsolutions/commit/e9e56b1))
+
+### ❤️ Thank You
+
+- Claude Sonnet 4.6
+- Lương Văn Tú
+
 ## 1.0.1 (2026-03-02)
 
 ### 🚀 Features
