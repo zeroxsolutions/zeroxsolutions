@@ -13,9 +13,24 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./postgres": "./src/base/postgres/index.ts",
-    "./d1": "./src/base/d1/index.ts",
-    "./utils": "./src/utils/index.ts"
+    "./postgres": {
+      "@zeroxsolutions/source": "./src/base/postgres/index.ts",
+      "types": "./dist/base/postgres/index.d.ts",
+      "import": "./dist/base/postgres/index.js",
+      "default": "./dist/base/postgres/index.js"
+    },
+    "./d1": {
+      "@zeroxsolutions/source": "./src/base/d1/index.ts",
+      "types": "./dist/base/d1/index.d.ts",
+      "import": "./dist/base/d1/index.js",
+      "default": "./dist/base/d1/index.js"
+    },
+    "./utils": {
+      "@zeroxsolutions/source": "./src/utils/index.ts",
+      "types": "./dist/utils/index.d.ts",
+      "import": "./dist/utils/index.js",
+      "default": "./dist/utils/index.js"
+    }
   },
   "dependencies": {
     "drizzle-orm": "^0.45.1",

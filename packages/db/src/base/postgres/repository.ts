@@ -1,4 +1,4 @@
-import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '@zeroxsolutions/db/utils';
+import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '../../utils';
 import {
   and,
   count,
