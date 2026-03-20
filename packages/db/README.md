@@ -118,6 +118,15 @@ type FindAllOptions = {
 };
 ```
 
+#### Nullify FK
+
+Set a foreign key column to `null` where it matches a given value. Useful when soft-deleting a parent but keeping child rows:
+
+```ts
+// Set categoryId = null on all transactions where categoryId = '123'
+await transactionRepo.nullifyBy('categoryId', '123', { tx });
+```
+
 #### Transactions
 
 All methods accept an optional `tx` in their options:
