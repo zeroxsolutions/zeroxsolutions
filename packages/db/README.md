@@ -79,7 +79,7 @@ export class UserRepository extends BaseRepository<typeof users, typeof schema, 
     super(db, users, 'users'); // 'users' is the queryKey for relational queries
   }
 
-  findByEmail(email: string) {
+  findOneByEmail(email: string) {
     return this.findOne(eq(users.email, email));
   }
 }
