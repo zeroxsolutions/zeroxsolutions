@@ -1,3 +1,20 @@
+## 1.1.1 (2026-03-20)
+
+### 🚀 Features
+
+- **db:** add nullifyBy method to BaseRepository ([e08d2b7](https://github.com/zeroxsolutions/zeroxsolutions/commit/e08d2b7))
+
+### 📖 Documentation
+
+- add nullifyBy to BaseRepository README ([cc2ae11](https://github.com/zeroxsolutions/zeroxsolutions/commit/cc2ae11))
+- add nullifyBy usage example to README ([2ea72f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/2ea72f2))
+- fix method naming to follow convention (findOneByEmail) ([5b8f6c5](https://github.com/zeroxsolutions/zeroxsolutions/commit/5b8f6c5))
+
+### ❤️ Thank You
+
+- Claude Opus 4.6 (1M context)
+- Lương Văn Tú
+
 ## 1.1.0 (2026-03-20)
 
 This was a version bump only, there were no code changes.
