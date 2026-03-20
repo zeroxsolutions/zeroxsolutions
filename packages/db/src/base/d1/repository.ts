@@ -130,6 +130,7 @@ export interface IBaseRepository<
   exists(where: SQL | undefined, options?: ExistsOptions<TSchema>): Promise<boolean>;
   softDelete(where: SQL | undefined, options?: SoftDeleteOptions<TSchema>): Promise<void>;
   softDeleteById(id: string | number, options?: SoftDeleteOptions<TSchema>): Promise<void>;
+  nullifyBy(field: keyof TTable, value: string | number, options?: UpdateOptions<TSchema>): Promise<void>;
 }
 
 export abstract class BaseRepository<
@@ -343,5 +344,17 @@ export abstract class BaseRepository<
       throw new Error('Soft delete by id is not supported for this table');
     }
     await this.softDelete(eq(columns.id as SQLiteColumn, id), options);
+  }
+
+  async nullifyBy(field: keyof TTable, value: string | number, options?: UpdateOptions<TSchema>): Promise<void> {
+    const columns = getTableColumns(this.table);
+    const column = columns[field as string];
+    if (!column) {
+      throw new Error(`Column "${String(field)}" does not exist on this table`);
+    }
+    await this.getExecutor(options?.tx)
+      .update(this.table)
+      .set({ [field]: null } as InferUpdateModel<TTable>)
+      .where(eq(column as SQLiteColumn, value));
   }
 }
