@@ -103,6 +103,7 @@ export class UserRepository extends BaseRepository<typeof users, typeof schema, 
 | `exists(where, options?)` | Returns `true` if any record matches |
 | `softDelete(where, options?)` | Sets `deletedAt` to now |
 | `softDeleteById(id, options?)` | Soft delete by primary key |
+| `nullifyBy(field, value, options?)` | Set field to `null` where field equals value |
 
 #### FindAll Options
 
