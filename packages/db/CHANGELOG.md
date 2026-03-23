@@ -1,3 +1,13 @@
+## 1.1.2 (2026-03-23)
+
+### 🩹 Bug Fixes
+
+- switch module resolution from bundler to nodenext for strict ESM compliance ([bf3750f](https://github.com/zeroxsolutions/zeroxsolutions/commit/bf3750f))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 1.1.1 (2026-03-20)
 
 ### 🚀 Features
