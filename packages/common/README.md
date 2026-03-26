@@ -57,7 +57,7 @@ import {
   singleResponseSchema,
   paginatedResponseSchema,
   errorResponseSchema,
-  BASE_CODES,
+  BaseCode,
 } from '@zeroxsolutions/common/responses';
 
 // Single item: { data: T }
