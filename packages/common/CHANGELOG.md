@@ -1,3 +1,13 @@
+## 0.0.3 (2026-03-26)
+
+### 🩹 Bug Fixes
+
+- **common:** revert version to 0.0.1 and set private to false ([503c0cf](https://github.com/zeroxsolutions/zeroxsolutions/commit/503c0cf))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.0.2 (2026-03-26)
 
 ### 🚀 Features
