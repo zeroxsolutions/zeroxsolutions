@@ -6,8 +6,8 @@ Nx monorepo containing shared libraries for ZeroX Solutions backend services.
 
 | Package | Description | Version |
 | ------- | ----------- | ------- |
-| [`@zeroxsolutions/common`](./packages/common) | Hono middleware, Firebase auth, response schemas, routing utilities | `0.0.1` |
-| [`@zeroxsolutions/db`](./packages/db) | Base entities, repository patterns, and query utilities on Drizzle ORM (PostgreSQL & D1) | `1.1.2` |
+| [`@zeroxsolutions/common`](./packages/common) | Hono middleware, Firebase auth, response schemas, routing utilities | `0.0.3` |
+| [`@zeroxsolutions/db`](./packages/db) | Base entities, repository patterns, and query utilities on Drizzle ORM (PostgreSQL & D1) | `1.1.3` |
 
 ## Prerequisites
 
