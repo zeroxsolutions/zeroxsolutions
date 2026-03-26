@@ -1,3 +1,13 @@
+## 0.0.4 (2026-03-26)
+
+### 🩹 Bug Fixes
+
+- **common:** correct enum name from BASE_CODES to BaseCode ([878b71d](https://github.com/zeroxsolutions/zeroxsolutions/commit/878b71d))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.0.3 (2026-03-26)
 
 ### 🩹 Bug Fixes
