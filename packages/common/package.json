@@ -13,9 +13,57 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./hono/gateway/firebase-admin": {
+      "@zeroxsolutions/source": "./src/hono/gateway/firebase-admin/index.ts",
+      "types": "./dist/hono/gateway/firebase-admin/index.d.ts",
+      "import": "./dist/hono/gateway/firebase-admin/index.js",
+      "default": "./dist/hono/gateway/firebase-admin/index.js"
+    },
+    "./hono/gateway": {
+      "@zeroxsolutions/source": "./src/hono/gateway/index.ts",
+      "types": "./dist/hono/gateway/index.d.ts",
+      "import": "./dist/hono/gateway/index.js",
+      "default": "./dist/hono/gateway/index.js"
+    },
+    "./firebase-admin": {
+      "@zeroxsolutions/source": "./src/firebase-admin/index.ts",
+      "types": "./dist/firebase-admin/index.d.ts",
+      "import": "./dist/firebase-admin/index.js",
+      "default": "./dist/firebase-admin/index.js"
+    },
+    "./responses": {
+      "@zeroxsolutions/source": "./src/responses/index.ts",
+      "types": "./dist/responses/index.d.ts",
+      "import": "./dist/responses/index.js",
+      "default": "./dist/responses/index.js"
+    },
+    "./utils": {
+      "@zeroxsolutions/source": "./src/utils/index.ts",
+      "types": "./dist/utils/index.d.ts",
+      "import": "./dist/utils/index.js",
+      "default": "./dist/utils/index.js"
     }
   },
   "dependencies": {
-    "tslib": "^2.3.0"
+    "firebase-admin": "^13.7.0",
+    "hono": "^4.12.9",
+    "path-to-regexp": "^8.3.0",
+    "tslib": "^2.3.0",
+    "zod": "^4.3.6"
+  },
+  "targets": {
+    "nx-release-publish": {
+      "executor": "@nx/js:release-publish",
+      "options": {}
+    }
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zeroxsolutions/zeroxsolutions.git"
   }
 }
