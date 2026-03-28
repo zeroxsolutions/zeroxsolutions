@@ -1,3 +1,13 @@
+## 0.0.7 (2026-03-28)
+
+### 🩹 Bug Fixes
+
+- **common:** remove export keyword from Env type definition in user and guard middleware ([8194b9a](https://github.com/zeroxsolutions/zeroxsolutions/commit/8194b9a))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.0.6 (2026-03-28)
 
 ### 🩹 Bug Fixes
