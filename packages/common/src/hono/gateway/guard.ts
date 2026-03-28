@@ -3,7 +3,7 @@ import { createMiddleware } from 'hono/factory';
 import { BaseCode } from '../../responses/code.js';
 import { ErrorResponse } from '../../responses/error.js';
 
-export type Env = {
+type Env = {
   Variables: {
     user?: DecodedIdToken;
   };
