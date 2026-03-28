@@ -1,3 +1,14 @@
+## 0.0.8 (2026-03-28)
+
+### 🛠️ Refactoring
+
+- **common:** remove hono middleware to avoid type conflicts ([2649bdb](https://github.com/zeroxsolutions/zeroxsolutions/commit/2649bdb))
+
+### ❤️ Thank You
+
+- Claude Opus 4.6 (1M context)
+- Lương Văn Tú
+
 ## 0.0.7 (2026-03-28)
 
 ### 🩹 Bug Fixes
