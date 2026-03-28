@@ -14,18 +14,6 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
-    "./hono/gateway/firebase-admin": {
-      "@zeroxsolutions/source": "./src/hono/gateway/firebase-admin/index.ts",
-      "types": "./dist/hono/gateway/firebase-admin/index.d.ts",
-      "import": "./dist/hono/gateway/firebase-admin/index.js",
-      "default": "./dist/hono/gateway/firebase-admin/index.js"
-    },
-    "./hono/gateway": {
-      "@zeroxsolutions/source": "./src/hono/gateway/index.ts",
-      "types": "./dist/hono/gateway/index.d.ts",
-      "import": "./dist/hono/gateway/index.js",
-      "default": "./dist/hono/gateway/index.js"
-    },
     "./firebase-admin": {
       "@zeroxsolutions/source": "./src/firebase-admin/index.ts",
       "types": "./dist/firebase-admin/index.d.ts",
@@ -47,7 +35,6 @@
   },
   "dependencies": {
     "firebase-admin": "^13.7.0",
-    "hono": "^4.12.9",
     "path-to-regexp": "^8.3.0",
     "tslib": "^2.3.0",
     "zod": "^4.3.6"
