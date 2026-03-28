@@ -1,3 +1,15 @@
+## 0.0.6 (2026-03-28)
+
+### 🩹 Bug Fixes
+
+- **common:** add wildcard path type to middleware for Hono compatibility ([8ea4fe3](https://github.com/zeroxsolutions/zeroxsolutions/commit/8ea4fe3))
+- **package:** update version from 0.0.4 to 0.0.5 ([74ae483](https://github.com/zeroxsolutions/zeroxsolutions/commit/74ae483))
+
+### ❤️ Thank You
+
+- Claude Opus 4.6 (1M context)
+- Lương Văn Tú
+
 ## 0.0.5 (2026-03-26)
 
 ### 🩹 Bug Fixes
