@@ -9,7 +9,7 @@ export type Env = {
   };
 };
 
-export const guard = createMiddleware<Env>(async (c, next) => {
+export const guard = createMiddleware<Env, '*'>(async (c, next) => {
   if (!c.get('user')) {
     return c.json<ErrorResponse>({ error: 'Unauthorized', code: BaseCode.UNAUTHORIZED }, 401);
   }

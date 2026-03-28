@@ -10,7 +10,7 @@ export type Env = {
 };
 
 export const user = () =>
-  createMiddleware<Env>(async (c, next) => {
+  createMiddleware<Env, '*'>(async (c, next) => {
     const authorization = c.req.header('Authorization');
     if (!authorization) return next();
     const idToken = authorization.split(' ')[1];
