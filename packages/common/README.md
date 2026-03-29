@@ -1,6 +1,6 @@
 # @zeroxsolutions/common
 
-Shared utilities for Hono-based HTTP services with Firebase authentication, standardized response schemas, and routing helpers.
+Shared utilities for Firebase authentication, standardized response schemas, and routing helpers.
 
 ## Installation
 
@@ -9,30 +9,6 @@ pnpm add @zeroxsolutions/common
 ```
 
 ## Modules
-
-### `@zeroxsolutions/common/hono/gateway/firebase-admin`
-
-Firebase token verification middleware for Hono. Extracts and verifies `Authorization: Bearer <token>` headers, sets decoded user in context.
-
-```ts
-import { user } from '@zeroxsolutions/common/hono/gateway/firebase-admin';
-
-app.use('*', user());
-```
-
-**Environment bindings:** `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`
-
-### `@zeroxsolutions/common/hono/gateway`
-
-Authorization guard middleware. Returns 401 if no authenticated user is set in context.
-
-```ts
-import { guard } from '@zeroxsolutions/common/hono/gateway';
-
-app.use('/protected/*', guard);
-```
-
-Typical pattern: apply `user()` globally, then `guard` on protected routes.
 
 ### `@zeroxsolutions/common/firebase-admin`
 
