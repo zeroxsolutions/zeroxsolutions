@@ -2,7 +2,9 @@
   "name": "@zeroxsolutions/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "prepare": "husky"
+  },
   "private": true,
   "devDependencies": {
     "@eslint/js": "^9.8.0",
@@ -19,6 +21,7 @@
     "@types/node": "20.19.9",
     "eslint": "^9.8.0",
     "eslint-config-prettier": "^10.0.0",
+    "husky": "^9.1.7",
     "jest": "30.3.0",
     "jest-environment-node": "^30.0.2",
     "jest-util": "^30.0.2",
@@ -30,6 +33,5 @@
     "tslib": "^2.3.0",
     "typescript": "~5.9.2",
     "typescript-eslint": "^8.40.0"
-  },
-  "dependencies": {}
+  }
 }
