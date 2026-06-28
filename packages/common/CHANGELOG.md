@@ -1,3 +1,27 @@
+## 0.0.10 (2026-06-28)
+
+### 🚀 Features
+
+- **jest:** set pass with no test ([7652f12](https://github.com/zeroxsolutions/zeroxsolutions/commit/7652f12))
+- **eslint:** remove ignore dependency @nx/dependency-checks ([2ebc0da](https://github.com/zeroxsolutions/zeroxsolutions/commit/2ebc0da))
+- **nx:** cleanup configuration ([7946212](https://github.com/zeroxsolutions/zeroxsolutions/commit/7946212))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
+## 0.0.9 (2026-06-28)
+
+### 🚀 Features
+
+- **jest:** set pass with no test ([7652f12](https://github.com/zeroxsolutions/zeroxsolutions/commit/7652f12))
+- **eslint:** remove ignore dependency @nx/dependency-checks ([2ebc0da](https://github.com/zeroxsolutions/zeroxsolutions/commit/2ebc0da))
+- **nx:** cleanup configuration ([7946212](https://github.com/zeroxsolutions/zeroxsolutions/commit/7946212))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.0.8 (2026-03-28)
 
 ### 🛠️ Refactoring

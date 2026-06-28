@@ -1,3 +1,22 @@
+## 1.1.5 (2026-06-28)
+
+### 🚀 Features
+
+- **jest:** set pass with no test ([7652f12](https://github.com/zeroxsolutions/zeroxsolutions/commit/7652f12))
+- **nx:** cleanup configuration ([7946212](https://github.com/zeroxsolutions/zeroxsolutions/commit/7946212))
+- **db:** add nullifyBy method to BaseRepository ([e08d2b7](https://github.com/zeroxsolutions/zeroxsolutions/commit/e08d2b7))
+- **release:** enhance release configuration with changelog and conventional commit types ([ee75d65](https://github.com/zeroxsolutions/zeroxsolutions/commit/ee75d65))
+
+### 🩹 Fixes
+
+- **db:** use relative imports and add dist fallback to subpath exports ([e9e56b1](https://github.com/zeroxsolutions/zeroxsolutions/commit/e9e56b1))
+
+### ❤️ Thank You
+
+- Claude Opus 4.6 (1M context)
+- Claude Sonnet 4.6
+- Lương Văn Tú
+
 ## 1.1.3 (2026-03-26)
 
 ### 🚀 Features
