@@ -55,46 +55,17 @@
     }
   },
   "release": {
-    "projects": ["packages/*"],
     "projectsRelationship": "independent",
     "version": {
-      "conventionalCommits": true,
       "fallbackCurrentVersionResolver": "disk"
     },
-    "changelog": {
-      "projectChangelogs": {
-        "createRelease": false
-      }
+    "git": {
+      "commit": true,
+      "tag": true
     },
-    "conventionalCommits": {
-      "types": {
-        "feat": {
-          "changelog": {
-            "title": "🚀 Features"
-          }
-        },
-        "fix": {
-          "changelog": {
-            "title": "🩹 Bug Fixes"
-          }
-        },
-        "perf": {
-          "changelog": {
-            "title": "⚡ Performance"
-          }
-        },
-        "docs": {
-          "changelog": {
-            "title": "📖 Documentation"
-          },
-          "semverBump": "none"
-        },
-        "refactor": {
-          "changelog": {
-            "title": "🛠️ Refactoring"
-          }
-        }
-      }
+    "changelog": {
+      "workspaceChangelog": false,
+      "projectChangelogs": true
     }
   },
   "analytics": false
