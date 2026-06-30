@@ -1,3 +1,13 @@
+## 1.1.8 (2026-06-30)
+
+### 🚀 Features
+
+- **db:** set node module & moduleResolution to nodenext ([8400ef2](https://github.com/zeroxsolutions/zeroxsolutions/commit/8400ef2))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 1.1.7 (2026-06-30)
 
 ### 🚀 Features
