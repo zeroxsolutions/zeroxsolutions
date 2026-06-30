@@ -1,4 +1,4 @@
-import { AnyPgColumn, index, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { ExtraConfigColumn, index, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 export const baseTable = {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -11,9 +11,9 @@ export const baseTable = {
 };
 
 export interface BaseTableShape {
-  createdAt: AnyPgColumn;
-  updatedAt: AnyPgColumn;
-  deletedAt: AnyPgColumn;
+  createdAt: ExtraConfigColumn;
+  updatedAt: ExtraConfigColumn;
+  deletedAt: ExtraConfigColumn;
 }
 
 export function defaultIndexedBaseColumns<T extends BaseTableShape>(table: T, tableName: string) {
