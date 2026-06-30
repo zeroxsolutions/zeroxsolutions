@@ -1,3 +1,13 @@
+## 1.1.7 (2026-06-30)
+
+### 🚀 Features
+
+- **node:** set type is module ([a82462e](https://github.com/zeroxsolutions/zeroxsolutions/commit/a82462e))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 1.1.6 (2026-06-30)
 
 ### 🚀 Features
