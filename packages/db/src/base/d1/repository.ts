@@ -1,4 +1,3 @@
-import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '../../utils';
 import {
   and,
   count,
@@ -14,7 +13,7 @@ import {
 } from 'drizzle-orm';
 import type { D1Transaction, DrizzleD1Database } from 'drizzle-orm/d1';
 import { SQLiteColumn, SQLiteInsertValue, SQLiteTable, TableConfig } from 'drizzle-orm/sqlite-core';
-import { buildOrderBy } from '../../utils';
+import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '../../utils/index.js';
 
 export type RelationalSchema<TSchema extends Record<string, unknown>> = ExtractTablesWithRelations<TSchema>;
 

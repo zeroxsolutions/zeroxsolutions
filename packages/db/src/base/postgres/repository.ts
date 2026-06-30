@@ -1,4 +1,3 @@
-import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '../../utils';
 import {
   and,
   count,
@@ -15,7 +14,7 @@ import {
 } from 'drizzle-orm';
 import { PgColumn, PgTable, PgTransaction, TableConfig, type PgMaterializedView } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase, PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
-import { buildOrderBy } from '../../utils';
+import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '../../utils/index.js';
 
 export type RelationalSchema<TSchema extends Record<string, unknown>> = ExtractTablesWithRelations<TSchema>;
 

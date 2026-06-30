@@ -1,2 +1,2 @@
-export * from './entity';
-export * from './repository';
+export * from './entity.js';
+export * from './repository.js';
