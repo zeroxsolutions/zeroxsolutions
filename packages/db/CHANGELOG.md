@@ -1,3 +1,13 @@
+## 1.1.6 (2026-06-30)
+
+### 🚀 Features
+
+- **postgres:** update defaultIndexedBaseColumns use ExtraConfigColumn ([6cd314b](https://github.com/zeroxsolutions/zeroxsolutions/commit/6cd314b))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 1.1.5 (2026-06-28)
 
 ### 🚀 Features
