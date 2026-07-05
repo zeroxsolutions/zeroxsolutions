@@ -18,8 +18,9 @@ export interface JsonApiQuery {
  * Parses a raw JSON:API query-string map (Hono's `c.req.query()`) into a normalized {@link JsonApiQuery}.
  * `sort` entries mirror the house `OrderByValue` and `filter` items mirror `FilterValue`, so the result
  * feeds the existing repository finders directly.
- * @param raw the flat query-string map (keys keep their JSON:API brackets, e.g. `page[offset]`)
- * @param options pagination defaults and cap
+ *
+ * @param raw - the flat query-string map (keys keep their JSON:API brackets, e.g. `page[offset]`)
+ * @param options - pagination defaults and cap
  */
 export function parseJsonApiQuery(
   raw: Record<string, string | undefined>,

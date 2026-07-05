@@ -1,11 +1,29 @@
-# routing
+# @zeroxsolutions/routing
 
-This library was generated with [Nx](https://nx.dev).
+Tiny route helpers for the ZeroX stack (on `path-to-regexp`): build typed static and dynamic route
+descriptors and match a path against them. Isomorphic — runs anywhere JS runs.
 
-## Building
+## Install
 
-Run `nx build routing` to build the library.
+```sh
+pnpm add @zeroxsolutions/routing
+```
 
-## Running unit tests
+## Quickstart
 
-Run `nx test routing` to execute the unit tests via [Jest](https://jestjs.io).
+```ts
+import { createStaticRoute, createDynamicRoute, isMatch } from '@zeroxsolutions/routing';
+
+const home = createStaticRoute('/');
+const user = createDynamicRoute('/users/:id');
+
+isMatch(user, '/users/42'); // true
+isMatch(home, '/users/42'); // false
+```
+
+## API reference
+
+The version-accurate API **is the shipped types** — every export (`createStaticRoute`,
+`createDynamicRoute`, `isMatch`, and the `StaticRoute` / `DynamicRoute` types) carries TSDoc compiled
+into `dist/**/*.d.ts`. Read it in your editor or at `node_modules/@zeroxsolutions/routing/dist/`. This
+README does not restate the API — the types are the source of truth and never drift from the version.

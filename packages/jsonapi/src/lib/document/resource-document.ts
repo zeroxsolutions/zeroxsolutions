@@ -16,9 +16,10 @@ export const jsonApiObjectSchema = z.object({
 /**
  * Builds the JSON:API document schema for a SINGLE resource —
  * `{ data: resourceObject, included?, links?, meta?, jsonapi? }`.
- * @param type the resource type
- * @param attributes the entity's attributes schema (derived from its row DTO)
- * @param options optional per-entity relationships schema
+ *
+ * @param type - the JSON:API resource type name (e.g. `articles`) stamped on every resource object
+ * @param attributes - the entity's attributes schema (derived from its row DTO)
+ * @param options - optional per-entity relationships schema
  */
 export function resourceDocument<A extends ZodType>(
   type: string,
@@ -37,9 +38,10 @@ export function resourceDocument<A extends ZodType>(
 /**
  * Builds the JSON:API document schema for a COLLECTION —
  * `{ data: resourceObject[], included?, links (pagination)?, meta?, jsonapi? }`.
- * @param type the resource type
- * @param attributes the entity's attributes schema (derived from its row DTO)
- * @param options optional per-entity relationships schema
+ *
+ * @param type - the JSON:API resource type name (e.g. `articles`) stamped on every resource object
+ * @param attributes - the entity's attributes schema (derived from its row DTO)
+ * @param options - optional per-entity relationships schema
  */
 export function resourceCollectionDocument<A extends ZodType>(
   type: string,

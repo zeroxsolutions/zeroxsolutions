@@ -6,8 +6,9 @@ export type ResourceSerializer = Serializer<Record<string, unknown>>;
 /**
  * Builds a ts-japi serializer for a resource `type`. Pass `projection` to select which attributes
  * are emitted (the static field set); dynamic sparse fieldsets are applied per request downstream.
- * @param type the resource type (e.g. `'students'`)
- * @param options ts-japi serializer options (projection, relators, linkers, metaizers, …)
+ *
+ * @param type - the resource type (e.g. `'students'`)
+ * @param options - ts-japi serializer options (projection, relators, linkers, metaizers, …)
  */
 export function createSerializer(
   type: string,

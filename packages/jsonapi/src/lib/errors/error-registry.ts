@@ -25,7 +25,8 @@ export const BASE_ERROR_CODES = {
 
 /**
  * Merges a domain's own error codes onto the shared base codes.
- * @param domainCodes the domain-specific `code → { status, title }` entries
+ *
+ * @param domainCodes - the domain-specific `code → { status, title }` entries
  */
 export function createErrorRegistry(domainCodes: ErrorRegistry = {}): ErrorRegistry {
   return { ...BASE_ERROR_CODES, ...domainCodes };

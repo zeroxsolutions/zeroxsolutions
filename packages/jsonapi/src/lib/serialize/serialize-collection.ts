@@ -12,9 +12,10 @@ export interface CollectionExtras {
 
 /**
  * Serializes a list of rows into a collection JSON:API document, merging pagination `links` and `meta`.
- * @param serializer a serializer from {@link createSerializer}
- * @param items the rows to serialize
- * @param extras request-derived pagination links and meta (e.g. `{ total }`)
+ *
+ * @param serializer - a serializer from {@link createSerializer}
+ * @param items - the rows to serialize
+ * @param extras - request-derived pagination links and meta (e.g. `{ total }`)
  */
 export async function serializeCollection(
   serializer: ResourceSerializer,

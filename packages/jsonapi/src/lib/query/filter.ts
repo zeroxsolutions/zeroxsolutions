@@ -1,7 +1,8 @@
 /**
  * Parses the JSON:API `filter` param — a JSON-encoded array of house filter values (`FilterValue[]`).
  * Operator-level validation is deferred to the owning service's query schema.
- * @throws if `filter` is not valid JSON or does not decode to an array
+ *
+ * @throws {@link TypeError} when `filter` is not a JSON-encoded array (a {@link SyntaxError} propagates from invalid JSON)
  */
 export function parseFilter(filter: string | undefined): unknown[] {
   if (!filter) return [];

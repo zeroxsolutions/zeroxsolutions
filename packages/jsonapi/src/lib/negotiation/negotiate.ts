@@ -6,6 +6,7 @@ import { JSON_API_MEDIA_TYPE, isJsonApiWithDisallowedParams, parseMediaType } fr
  * Framework-neutral JSON:API v1.1 content-negotiation decision computed from request headers:
  * - **415** if `Content-Type` is the JSON:API media type carrying a parameter other than `ext`/`profile`;
  * - **406** if the `Accept` header names the JSON:API media type but every instance carries such a parameter.
+ *
  * @returns the {@link JsonApiError} to reject with, or `null` when negotiation passes
  */
 export function negotiateJsonApi(

@@ -14,9 +14,10 @@ export interface ResourceObjectOptions {
 /**
  * Wraps an `attributes` schema into a JSON:API resource object schema —
  * `{ type, id, attributes, relationships?, links?, meta? }`.
- * @param type the resource type (e.g. `'students'`), enforced as a literal
- * @param attributes the entity's attributes schema, derived from its row DTO
- * @param options optional per-entity relationships schema
+ *
+ * @param type - the resource type (e.g. `'students'`), enforced as a literal
+ * @param attributes - the entity's attributes schema, derived from its row DTO
+ * @param options - optional per-entity relationships schema
  */
 export function jsonApiResource<A extends ZodType>(
   type: string,

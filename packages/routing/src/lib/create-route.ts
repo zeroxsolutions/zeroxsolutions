@@ -20,8 +20,9 @@ export interface DynamicRoute<P extends Record<string, string>> {
 
 /**
  * Builds a parameter-free route from a pattern and a URL builder.
- * @param path route pattern in path-to-regexp syntax
- * @param buildFn returns the concrete URL for this route
+ *
+ * @param path - route pattern in path-to-regexp syntax
+ * @param buildFn - returns the concrete URL for this route
  */
 export function createStaticRoute(path: string, buildFn: () => string): StaticRoute {
   return {
@@ -33,8 +34,9 @@ export function createStaticRoute(path: string, buildFn: () => string): StaticRo
 
 /**
  * Builds a parameterized route whose builder takes `P` and whose matcher extracts `P`.
- * @param path route pattern with named params, in path-to-regexp syntax
- * @param buildFn returns the concrete URL for the given params
+ *
+ * @param path - route pattern with named params, in path-to-regexp syntax
+ * @param buildFn - returns the concrete URL for the given params
  */
 export function createDynamicRoute<P extends Record<string, string>>(
   path: string,

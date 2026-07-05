@@ -3,12 +3,15 @@
   "version": "0.0.2",
   "private": false,
   "type": "module",
+  "sideEffects": false,
   "description": "Full JSON:API v1.1 toolkit — isomorphic document/error/query schemas, ts-japi server serialization, jsona client deserialization — shared across ZeroXSolutions services and the edge gateway.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "README.md",
+    "CHANGELOG.md",
     "!**/*.tsbuildinfo"
   ],
   "exports": {

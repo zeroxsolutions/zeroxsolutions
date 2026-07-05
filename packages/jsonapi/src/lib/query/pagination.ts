@@ -17,8 +17,9 @@ const intOrNaN = z.coerce.number().int().catch(Number.NaN);
 /**
  * Parses JSON:API `page[offset]` / `page[limit]` into a clamped `{ offset, limit }`.
  * Missing or non-numeric values fall back to the defaults; the limit is clamped to `maxLimit`.
- * @param raw the flat query-string map (keys keep their JSON:API brackets)
- * @param options page defaults and cap (`defaultLimit` 20, `maxLimit` 100)
+ *
+ * @param raw - the flat query-string map (keys keep their JSON:API brackets)
+ * @param options - page defaults and cap (`defaultLimit` 20, `maxLimit` 100)
  */
 export function parsePagination(
   raw: Record<string, string | undefined>,
