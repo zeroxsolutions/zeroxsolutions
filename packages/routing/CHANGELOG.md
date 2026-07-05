@@ -1,0 +1,17 @@
+## 0.0.1 (2026-07-05)
+
+### 🚀 Features
+
+- ⚠️  add JSON:API v1.1 toolkit and routing lib, dissolve common ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
+
+### ⚠️  Breaking Changes
+
+- add JSON:API v1.1 toolkit and routing lib, dissolve common  ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
+  @zeroxsolutions/common is removed. Its error/response
+  schemas move to @zeroxsolutions/jsonapi; its path/is-match helpers move to
+  @zeroxsolutions/routing.
+
+### ❤️ Thank You
+
+- Claude Opus 4.8 (1M context)
+- Lương Văn Tú
