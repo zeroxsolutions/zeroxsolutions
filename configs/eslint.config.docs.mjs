@@ -72,12 +72,20 @@ export default [
         {
           publicOnly: true,
           enableFixer: false,
-          // `require` covers functions/classes; `contexts` adds the rest.
-          // publicOnly scopes all of them to the EXPORTED surface — so list each
-          // node kind ONCE (listing both `X` and `ExportNamedDeclaration > X`
-          // double-reports the same symbol).
+          // `require` covers functions/classes; `contexts` adds exported
+          // types/interfaces/consts. Each context is `ExportNamedDeclaration > X`
+          // (a DIRECT-child selector) so it matches ONLY top-level `export` decls —
+          // NOT in-method `const`/`let` locals inside an exported class (a bare
+          // `VariableDeclaration` context flags every local, which is wrong), and
+          // NOT the same symbol twice (listing both `X` and `ExportNamedDeclaration > X`
+          // double-reports). Interface/class METHOD signatures are intentionally
+          // not required — the exported type + signature already document them.
           require: { FunctionDeclaration: true, ClassDeclaration: true },
-          contexts: ['TSInterfaceDeclaration', 'TSTypeAliasDeclaration', 'VariableDeclaration'],
+          contexts: [
+            'ExportNamedDeclaration > TSInterfaceDeclaration',
+            'ExportNamedDeclaration > TSTypeAliasDeclaration',
+            'ExportNamedDeclaration > VariableDeclaration',
+          ],
         },
       ],
     },
