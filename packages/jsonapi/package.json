@@ -1,0 +1,50 @@
+{
+  "name": "@zeroxsolutions/jsonapi",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "description": "Full JSON:API v1.1 toolkit — isomorphic document/error/query schemas, ts-japi server serialization, jsona client deserialization — shared across ZeroXSolutions services and the edge gateway.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    }
+  },
+  "dependencies": {
+    "jsona": "^1.12.0",
+    "ts-japi": "^1.12.3",
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "hono": "^4.0.0",
+    "zod": "^4.3.6"
+  },
+  "peerDependenciesMeta": {
+    "hono": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "hono": "^4.6.0",
+    "zod": "^4.3.6"
+  }
+}

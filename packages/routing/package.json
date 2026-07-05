@@ -1,0 +1,26 @@
+{
+  "name": "@zeroxsolutions/routing",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "description": "Typed route builders and matchers (path-to-regexp) shared across ZeroXSolutions frontends.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "path-to-regexp": "^8.3.0",
+    "tslib": "^2.3.0"
+  }
+}

@@ -1,0 +1,48 @@
+import { match, type MatchFunction } from 'path-to-regexp';
+
+/** A route with no path parameters: a fixed pathname, a URL builder, and a matcher. */
+export interface StaticRoute {
+  pathname: string;
+  /** Returns the concrete URL for this route. */
+  build: () => string;
+  /** Tests a path against this route, decoding path segments. */
+  matcher: MatchFunction<object>;
+}
+
+/** A route parameterized by `P`: its builder takes the params and its matcher extracts them. */
+export interface DynamicRoute<P extends Record<string, string>> {
+  pathname: string;
+  /** Returns the concrete URL for the given params. */
+  build: (params: P) => string;
+  /** Tests a path against this route, returning the extracted params or `false`. */
+  matcher: MatchFunction<P>;
+}
+
+/**
+ * Builds a parameter-free route from a pattern and a URL builder.
+ * @param path route pattern in path-to-regexp syntax
+ * @param buildFn returns the concrete URL for this route
+ */
+export function createStaticRoute(path: string, buildFn: () => string): StaticRoute {
+  return {
+    pathname: path,
+    build: buildFn,
+    matcher: match(path, { decode: decodeURIComponent, end: true }),
+  };
+}
+
+/**
+ * Builds a parameterized route whose builder takes `P` and whose matcher extracts `P`.
+ * @param path route pattern with named params, in path-to-regexp syntax
+ * @param buildFn returns the concrete URL for the given params
+ */
+export function createDynamicRoute<P extends Record<string, string>>(
+  path: string,
+  buildFn: (params: P) => string,
+): DynamicRoute<P> {
+  return {
+    pathname: path,
+    build: buildFn,
+    matcher: match<P>(path, { decode: decodeURIComponent, end: true }),
+  };
+}
