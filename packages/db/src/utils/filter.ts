@@ -1,7 +1,9 @@
+import type {
+  Column,
+  SQL} from 'drizzle-orm';
 import {
   and,
   asc,
-  Column,
   desc,
   eq,
   getTableColumns,
@@ -14,13 +16,13 @@ import {
   lt,
   lte,
   ne,
-  notInArray,
-  SQL,
+  notInArray
 } from 'drizzle-orm';
-import { PgTable, TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
-import { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
+import type { PgTable, TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
+import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 
+/** The set of comparison operators a filter clause may use (`equals`, `in`, `between`, `isNull`, …). */
 export const filterOperatorSchema = z.enum([
   'equals',
   'notEquals',
@@ -40,6 +42,7 @@ export const filterOperatorSchema = z.enum([
 
 const primitiveValue = z.union([z.string(), z.number(), z.boolean()]);
 
+/** A single filter clause: a field, an operator, and an operator-appropriate value (scalar, array, or range). */
 export const filterValueSchema = z.discriminatedUnion('operator', [
   z.object({
     field: z.string(),
@@ -68,30 +71,36 @@ export const filterValueSchema = z.discriminatedUnion('operator', [
   }),
 ]);
 
+/** A single sort clause: a field and an `asc`/`desc` direction (defaults to `asc`). */
 export const orderByValueSchema = z.object({
   field: z.string(),
   direction: z.enum(['asc', 'desc']).default('asc'),
 });
 
+/** Shared list-query params — `search`, `limit`, `offset`, plus JSON-encoded `filters`/`orderBy` decoded into arrays. */
 export const baseQuerySchema = z.object({
   search: z.string().trim().optional(),
   limit: z.coerce.number().int().max(200).positive().default(20).optional(),
   offset: z.coerce.number().int().min(0).default(0).optional(),
   filters: z
     .string()
-    .transform((val) => JSON.parse(val))
+    .transform((raw) => JSON.parse(raw))
     .pipe(z.array(filterValueSchema))
     .optional(),
   orderBy: z
     .string()
-    .transform((val) => JSON.parse(val))
+    .transform((raw) => JSON.parse(raw))
     .pipe(z.array(orderByValueSchema))
     .optional(),
 });
 
+/** A filter operator — inferred from {@link filterOperatorSchema}. */
 export type FilterOperator = z.infer<typeof filterOperatorSchema>;
+/** A parsed filter clause — inferred from {@link filterValueSchema}. */
 export type FilterValue = z.infer<typeof filterValueSchema>;
+/** A parsed sort clause — inferred from {@link orderByValueSchema}. */
 export type OrderByValue = z.infer<typeof orderByValueSchema>;
+/** Parsed shared list-query params — inferred from {@link baseQuerySchema}. */
 export type BaseQuery = z.infer<typeof baseQuerySchema>;
 
 /**
@@ -112,8 +121,8 @@ export function serializeQuery<T extends Partial<BaseQuery>>(
 /** Coerce string values to Date for timestamp/date columns */
 function coerceForColumn(column: Column, value: unknown): unknown {
   if (column.dataType === 'date' && typeof value === 'string') {
-    const d = new Date(value);
-    if (!isNaN(d.getTime())) return d;
+    const parsed = new Date(value);
+    if (!isNaN(parsed.getTime())) return parsed;
   }
   return value;
 }
@@ -124,7 +133,6 @@ function coerceForColumn(column: Column, value: unknown): unknown {
  * @param table - The drizzle table schema or map of table schemas
  * @param filters - Array of filter values to apply
  * @returns SQL condition or undefined if no valid filters
- *
  * @example
  * ```ts
  * const filterCondition = buildFilterConditions(assessments, filters);
@@ -198,7 +206,6 @@ export function buildFilterConditions<TTable extends PgTable<PgTableConfig> | SQ
  * @param table - The drizzle table schema
  * @param orderBy - Array of order by values (field and direction)
  * @returns Array of SQL expressions for ordering
- *
  * @example
  * ```ts
  * const orderClauses = buildOrderBy(users, [{ field: 'createdAt', direction: 'desc' }]);

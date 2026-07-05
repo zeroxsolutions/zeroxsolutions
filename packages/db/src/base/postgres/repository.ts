@@ -1,32 +1,47 @@
+import type {
+  DBQueryConfig,
+  ExtractTablesWithRelations,
+  InferInsertModel,
+  InferSelectViewModel,
+  SQL} from 'drizzle-orm';
 import {
   and,
   count,
-  DBQueryConfig,
   eq,
-  ExtractTablesWithRelations,
   getTableColumns,
-  InferInsertModel,
-  InferSelectViewModel,
   isNull,
   sql,
-  SQL,
   type InferSelectModel,
 } from 'drizzle-orm';
-import { PgColumn, PgTable, PgTransaction, TableConfig, type PgMaterializedView } from 'drizzle-orm/pg-core';
+import type { PgColumn, PgTable, PgTransaction, TableConfig} from 'drizzle-orm/pg-core';
+import { type PgMaterializedView } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase, PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
-import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '../../utils/index.js';
+import type { OrderByValue } from '../../utils/index.js';
+import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
 
+/**
+ * The tables-with-relations view a Drizzle schema is expanded into for typing relational queries.
+ */
 export type RelationalSchema<TSchema extends Record<string, unknown>> = ExtractTablesWithRelations<TSchema>;
 
+/**
+ * A `postgres-js` transaction handle bound to a full schema and its relations.
+ */
 export type Transaction<TFullSchema extends Record<string, unknown> = Record<string, unknown>> = PgTransaction<
   PostgresJsQueryResultHKT,
   TFullSchema,
   ExtractTablesWithRelations<TFullSchema>
 >;
+/**
+ * Either a standalone database connection or an open transaction — whichever runs a given query.
+ */
 export type Executor<TFullSchema extends Record<string, unknown> = Record<string, unknown>> =
   | PostgresJsDatabase<TFullSchema>
   | Transaction<TFullSchema>;
 
+/**
+ * Paging, soft-delete visibility, relation-loading, and ordering controls for {@link BaseRepository.findAll}.
+ */
 export type FindAllOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
@@ -40,11 +55,17 @@ export type FindAllOptions<
   orderBy?: OrderByValue[];
 };
 
+/**
+ * Query controls for {@link BaseRepository.findAllAndCount}, mirroring {@link FindAllOptions}.
+ */
 export type FindAllAndCountOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
 > = FindAllOptions<TSchema, TTableName>;
 
+/**
+ * Soft-delete visibility, relation-loading, and transaction controls for {@link BaseRepository.findOne}.
+ */
 export type FindOneOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
@@ -54,32 +75,53 @@ export type FindOneOptions<
   with?: DBQueryConfig<'one', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
 };
 
+/**
+ * Transaction context to enlist a single-row {@link BaseRepository.create} into.
+ */
 export type CreateOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/**
+ * Transaction context to enlist a bulk {@link BaseRepository.createMany} into.
+ */
 export type CreateManyOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/**
+ * Transaction context shared by {@link BaseRepository.update} and {@link BaseRepository.updateById}.
+ */
 export type UpdateOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/**
+ * Transaction context shared by {@link BaseRepository.delete} and {@link BaseRepository.deleteById}.
+ */
 export type DeleteOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/**
+ * Transaction context and whether tombstoned rows are tallied by {@link BaseRepository.count}.
+ */
 export type CountOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
   softDeleted?: boolean;
 };
 
+/**
+ * Transaction context and whether tombstoned rows are considered by {@link BaseRepository.exists}.
+ */
 export type ExistsOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
   softDeleted?: boolean;
 };
 
+/**
+ * Transaction context shared by {@link BaseRepository.softDelete} and {@link BaseRepository.softDeleteById}.
+ */
 export type SoftDeleteOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
@@ -88,6 +130,9 @@ type InferUpdateModel<TTable extends PgTable<TableConfig>> = Partial<{
   [Key in keyof TTable['$inferInsert']]: TTable['$inferInsert'][Key] | SQL | undefined;
 }>;
 
+/**
+ * The CRUD, pagination, soft-delete, and relation-loading contract every table repository fulfils.
+ */
 export interface IBaseRepository<
   TTable extends PgTable<TableConfig>,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -133,6 +178,9 @@ export interface IBaseRepository<
   nullifyBy(field: keyof TTable, value: string | number, options?: UpdateOptions<TSchema>): Promise<void>;
 }
 
+/**
+ * A Postgres repository over `TTable` with CRUD, pagination, soft-delete, and relation loading.
+ */
 export abstract class BaseRepository<
   TTable extends PgTable<TableConfig>,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -170,8 +218,8 @@ export abstract class BaseRepository<
       type QueryDelegate = {
         findMany: (config: {
           where?: SQL | undefined;
-          limit?: number;
-          offset?: number;
+          limit?: number | undefined;
+          offset?: number | undefined;
           with?: typeof _options.with;
           orderBy?: SQL[] | SQL | undefined;
         }) => Promise<R[]>;
@@ -354,11 +402,17 @@ export abstract class BaseRepository<
   }
 }
 
+/**
+ * Whether {@link BaseViewRepository.refresh} rebuilds without locking readers, and within which transaction.
+ */
 export type RefreshMaterializedViewOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   concurrently?: boolean;
   tx?: Transaction<TSchema>;
 };
 
+/**
+ * The read-and-refresh contract a materialized-view repository fulfils.
+ */
 export interface IBaseViewRepository<
   ViewTable extends PgMaterializedView,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -373,6 +427,9 @@ export interface IBaseViewRepository<
   refresh(options?: RefreshMaterializedViewOptions<TSchema>): Promise<void>;
 }
 
+/**
+ * A read-only repository over a Postgres materialized view, with paginated reads and a refresh.
+ */
 export abstract class BaseViewRepository<
   ViewTable extends PgMaterializedView,
   TSchema extends Record<string, unknown> = Record<string, unknown>,

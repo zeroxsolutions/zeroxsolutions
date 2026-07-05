@@ -1,31 +1,37 @@
+import type {
+  DBQueryConfig,
+  ExtractTablesWithRelations,
+  InferInsertModel,
+  InferSelectModel,
+  SQL} from 'drizzle-orm';
 import {
   and,
   count,
-  DBQueryConfig,
   eq,
-  ExtractTablesWithRelations,
   getTableColumns,
-  InferInsertModel,
-  InferSelectModel,
   isNull,
-  sql,
-  SQL,
+  sql
 } from 'drizzle-orm';
 import type { D1Transaction, DrizzleD1Database } from 'drizzle-orm/d1';
-import { SQLiteColumn, SQLiteInsertValue, SQLiteTable, TableConfig } from 'drizzle-orm/sqlite-core';
-import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, OrderByValue } from '../../utils/index.js';
+import type { SQLiteColumn, SQLiteInsertValue, SQLiteTable, TableConfig } from 'drizzle-orm/sqlite-core';
+import type { OrderByValue } from '../../utils/index.js';
+import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
 
+/** Tables and their relations extracted from a full drizzle schema, used to type relational (`with`) queries. */
 export type RelationalSchema<TSchema extends Record<string, unknown>> = ExtractTablesWithRelations<TSchema>;
 
+/** An in-flight D1 transaction typed against `TFullSchema` and its relations. */
 export type Transaction<TFullSchema extends Record<string, unknown> = Record<string, unknown>> = D1Transaction<
   TFullSchema,
   ExtractTablesWithRelations<TFullSchema>
 >;
 
+/** Whatever a statement runs on — the D1 database itself or an open {@link Transaction}. */
 export type Executor<TFullSchema extends Record<string, unknown> = Record<string, unknown>> =
   | DrizzleD1Database<TFullSchema>
   | Transaction<TFullSchema>;
 
+/** Paging, soft-delete, relation, and ordering controls for {@link BaseRepository.findAll}. */
 export type FindAllOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
@@ -39,11 +45,13 @@ export type FindAllOptions<
   orderBy?: OrderByValue[];
 };
 
+/** Paging, soft-delete, relation, and ordering controls for {@link BaseRepository.findAllAndCount}. */
 export type FindAllAndCountOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
 > = FindAllOptions<TSchema, TTableName>;
 
+/** Soft-delete and relation controls for {@link BaseRepository.findOne}. */
 export type FindOneOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
@@ -53,32 +61,39 @@ export type FindOneOptions<
   with?: DBQueryConfig<'one', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
 };
 
+/** An optional enclosing transaction for {@link BaseRepository.create}. */
 export type CreateOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/** An optional enclosing transaction for {@link BaseRepository.createMany}. */
 export type CreateManyOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/** An optional enclosing transaction for {@link BaseRepository.update}. */
 export type UpdateOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/** An optional enclosing transaction for {@link BaseRepository.delete}. */
 export type DeleteOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
 
+/** Transaction and soft-delete-inclusion controls for {@link BaseRepository.count}. */
 export type CountOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
   softDeleted?: boolean;
 };
 
+/** Transaction and soft-delete-inclusion controls for {@link BaseRepository.exists}. */
 export type ExistsOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
   softDeleted?: boolean;
 };
 
+/** An optional enclosing transaction for {@link BaseRepository.softDelete}. */
 export type SoftDeleteOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
   tx?: Transaction<TSchema>;
 };
@@ -87,6 +102,7 @@ type InferUpdateModel<TTable extends SQLiteTable<TableConfig>> = Partial<{
   [Key in keyof TTable['$inferInsert']]: TTable['$inferInsert'][Key] | SQL | undefined;
 }>;
 
+/** The CRUD, pagination, and relational-query contract a D1/SQLite repository fulfils over `TTable`. */
 export interface IBaseRepository<
   TTable extends SQLiteTable<TableConfig>,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -132,6 +148,7 @@ export interface IBaseRepository<
   nullifyBy(field: keyof TTable, value: string | number, options?: UpdateOptions<TSchema>): Promise<void>;
 }
 
+/** A D1/SQLite repository over `TTable` with CRUD, pagination, soft-delete, and relational reads. */
 export abstract class BaseRepository<
   TTable extends SQLiteTable<TableConfig>,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -169,8 +186,8 @@ export abstract class BaseRepository<
       type QueryDelegate = {
         findMany: (config: {
           where?: SQL | undefined;
-          limit?: number;
-          offset?: number;
+          limit?: number | undefined;
+          offset?: number | undefined;
           with?: typeof _options.with;
           orderBy?: SQL[] | SQL | undefined;
         }) => Promise<R[]>;

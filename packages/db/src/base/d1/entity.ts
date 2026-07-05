@@ -1,5 +1,7 @@
-import { AnySQLiteColumn, index, text } from 'drizzle-orm/sqlite-core';
+import type { AnySQLiteColumn} from 'drizzle-orm/sqlite-core';
+import { index, text } from 'drizzle-orm/sqlite-core';
 
+/** Shared SQLite columns — a UUID primary key plus created, updated, and soft-delete timestamps — to spread into every table. */
 export const baseTable = {
   id: text('id')
     .primaryKey()
@@ -14,12 +16,14 @@ export const baseTable = {
   deletedAt: text('deleted_at'),
 };
 
+/** The audit-timestamp columns a table must expose to be indexed by {@link defaultIndexedBaseColumns}. */
 export interface BaseTableShape {
   createdAt: AnySQLiteColumn;
   updatedAt: AnySQLiteColumn;
   deletedAt: AnySQLiteColumn;
 }
 
+/** Builds indexes over a table's created, updated, and deleted timestamp columns, prefixed with the table name. */
 export function defaultIndexedBaseColumns<T extends BaseTableShape>(table: T, tableName: string) {
   return [
     index(`idx_${tableName}_created_at`).on(table.createdAt),
