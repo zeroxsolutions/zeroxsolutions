@@ -27,6 +27,6 @@ export class JsonApiError extends Error {
     this.code = init.code;
     this.status = init.status;
     this.title = init.title;
-    this.source = init.source;
+    if (init.source !== undefined) this.source = init.source;
   }
 }
