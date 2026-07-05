@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/jsonapi",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": false,
   "type": "module",
   "description": "Full JSON:API v1.1 toolkit — isomorphic document/error/query schemas, ts-japi server serialization, jsona client deserialization — shared across ZeroXSolutions services and the edge gateway.",

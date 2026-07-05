@@ -1,3 +1,14 @@
+## 0.0.2 (2026-07-05)
+
+### 🚀 Features
+
+- **jsonapi:** extract framework-neutral negotiateJsonApi() from the Hono middleware ([e88d8ea](https://github.com/zeroxsolutions/zeroxsolutions/commit/e88d8ea))
+
+### ❤️ Thank You
+
+- Claude Opus 4.8 (1M context)
+- Lương Văn Tú
+
 ## 0.0.1 (2026-07-05)
 
 ### 🚀 Features
