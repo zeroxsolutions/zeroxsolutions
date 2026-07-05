@@ -1,0 +1,65 @@
+{
+  // ─────────────────────────────────────────────────────────────────────────
+  // Library-grade tsconfig baseline for the ts-js-best-practices stack.
+  //
+  // Why this file exists: the 8 `tsconfig-*` rules are 100% mechanizable — they
+  // are compiler settings, not judgment. A model may forget them on a fresh
+  // package; a base tsconfig every publishable package extends cannot. This is
+  // the executable form of:
+  //   tsconfig-strict-for-libs, tsconfig-moduleresolution-nodenext,
+  //   tsconfig-target-baseline, tsconfig-isolated-modules,
+  //   tsconfig-verbatim-module-syntax, tsconfig-module-detection-force,
+  //   tsconfig-declaration-emit, tsconfig-declaration-map.
+  //
+  // Usage — every publishable package's tsconfig extends this base:
+  //   { "extends": "<path>/tsconfig.lib.base.json",
+  //     "compilerOptions": { "outDir": "dist", "rootDir": "src" },
+  //     "include": ["src"] }
+  //
+  // Node-targeted default (`nodenext`) — matches a Node/Workers library. For a
+  // bundler-targeted UI lib, override `module`/`moduleResolution` to `bundler`
+  // and add DOM libs (tsconfig-moduleresolution-nodenext gives both branches).
+  // Tune `target`/`lib` to your declared `engines.node` (tsconfig-target-baseline).
+  // Conventions, not law — relax a setting per-repo during adoption, deliberately.
+  // ─────────────────────────────────────────────────────────────────────────
+  "compilerOptions": {
+    // Module system — resolve imports the way the runtime actually does, honour
+    // `exports`, require explicit extensions (tsconfig-moduleresolution-nodenext).
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+
+    // Concrete, stable emit baseline — never `ESNext` (which drifts every TS
+    // bump). ES2022 matches Node 18+ (tsconfig-target-baseline). Bump to match
+    // a newer `engines.node`; add "DOM"/"DOM.Iterable" to `lib` for a UI lib.
+    "target": "es2022",
+    "lib": ["es2022"],
+
+    // Strictest reasonable settings — a library has no integration-test backstop;
+    // every type bug becomes a consumer bug (tsconfig-strict-for-libs).
+    "strict": true, //                     the strict-family meta-switch
+    "noUncheckedIndexedAccess": true, //   indexed reads are `T | undefined`
+    "exactOptionalPropertyTypes": true, // `?: T` cannot silently accept `undefined`
+
+    // Every file must transpile standalone — the contract esbuild/swc/Babel/Bun
+    // honour, and a prerequisite for verbatimModuleSyntax (tsconfig-isolated-modules).
+    "isolatedModules": true,
+
+    // Emit is exactly what you wrote: `import` stays, `import type` drops — no
+    // transpiler-dependent elision (tsconfig-verbatim-module-syntax).
+    "verbatimModuleSyntax": true,
+
+    // Every file is a module; no bare file leaks into the global scope
+    // (tsconfig-module-detection-force).
+    "moduleDetection": "force",
+
+    // Ship declarations + maps so consumers get types and Go-to-Definition lands
+    // in your source, not a stripped `.d.ts` (tsconfig-declaration-emit,
+    // tsconfig-declaration-map). Ship `src/` in `files` for the maps to resolve.
+    "declaration": true,
+    "declarationMap": true,
+
+    // Don't type-check dependencies' declarations — fast, and shown across the
+    // rule examples as the pragmatic default.
+    "skipLibCheck": true
+  }
+}
