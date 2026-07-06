@@ -1,3 +1,14 @@
+## 0.0.4 (2026-07-06)
+
+### 🚀 Features
+
+- **jsonapi:** add a server error handler + error response to /server ([18eedc2](https://github.com/zeroxsolutions/zeroxsolutions/commit/18eedc2))
+
+### ❤️ Thank You
+
+- Claude Opus 4.8 (1M context)
+- Lương Văn Tú
+
 ## 0.0.3 (2026-07-05)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
