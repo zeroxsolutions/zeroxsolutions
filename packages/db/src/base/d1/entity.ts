@@ -1,11 +1,12 @@
 import type { AnySQLiteColumn} from 'drizzle-orm/sqlite-core';
 import { index, text } from 'drizzle-orm/sqlite-core';
+import { v7 as uuidv7 } from 'uuid';
 
 /** Shared SQLite columns — a UUID primary key plus created, updated, and soft-delete timestamps — to spread into every table. */
 export const baseTable = {
   id: text('id')
     .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
+    .$defaultFn(() => uuidv7()),
   createdAt: text('created_at')
     .notNull()
     .$defaultFn(() => new Date().toISOString()),

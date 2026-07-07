@@ -1,11 +1,12 @@
 import type { ExtraConfigColumn} from 'drizzle-orm/pg-core';
 import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { v7 as uuidv7 } from 'uuid';
 
 /**
  * The shared identifier, audit-timestamp, and soft-delete columns spread into every domain table.
  */
 export const baseTable = {
-  id: uuid('id').primaryKey().defaultRandom(),
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at')
     .notNull()
