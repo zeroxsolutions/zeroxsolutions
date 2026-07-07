@@ -1,13 +1,15 @@
 # @zeroxsolutions/source
 
-Nx monorepo containing shared libraries for ZeroX Solutions backend services.
+Nx monorepo of shared libraries for the ZeroX stack (backend services + shared frontend contracts).
 
 ## Packages
 
 | Package | Description | Version |
 | ------- | ----------- | ------- |
-| [`@zeroxsolutions/common`](./packages/common) | Firebase auth, response schemas, routing utilities | `0.0.8` |
-| [`@zeroxsolutions/db`](./packages/db) | Base entities, repository patterns, and query utilities on Drizzle ORM (PostgreSQL & D1) | `1.1.3` |
+| [`@zeroxsolutions/cosmic`](./packages/cosmic) | DB-agnostic Cosmic Python domain toolkit — aggregates, value objects, message bus, unit-of-work port | `0.0.2` |
+| [`@zeroxsolutions/db`](./packages/db) | Base entities, repository patterns, query utilities, unit of work + transactional outbox on Drizzle ORM (PostgreSQL & D1) | `1.2.0` |
+| [`@zeroxsolutions/jsonapi`](./packages/jsonapi) | Full JSON:API v1.1 building blocks — document/error/query schemas, server serializer, client deserializer | `0.0.4` |
+| [`@zeroxsolutions/routing`](./packages/routing) | Typed static/dynamic route helpers on path-to-regexp — isomorphic | `0.0.2` |
 
 ## Prerequisites
 
