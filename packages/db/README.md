@@ -10,6 +10,7 @@ A shared database library providing base entities, repository patterns, and quer
 - Type-safe filter and ordering utilities with Zod validation
 - Transaction support for all operations
 - Automatic soft-delete filtering (excludes `deletedAt IS NOT NULL` by default)
+- `DrizzleUnitOfWork` + transactional `outboxTable` / `DrizzleOutbox` — the `@zeroxsolutions/cosmic` `IUnitOfWork` port implementation (atomic use case + domain events staged in the same transaction)
 
 ## Installation
 
@@ -28,7 +29,7 @@ This is a private internal package. Add it as a workspace dependency:
 | Export path              | Description                                |
 | ------------------------ | ------------------------------------------ |
 | `@zeroxsolutions/db`     | Re-exports everything (utils)              |
-| `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, and types |
+| `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, and types |
 | `@zeroxsolutions/db/utils` | Filter builders, order builders, schemas, constants |
 
@@ -56,7 +57,7 @@ export const users = pgTable(
 ```
 
 `baseTable` adds:
-- `id` — `uuid`, primary key, auto-generated
+- `id` — `uuid`, primary key, app-assigned **uuid v7** (via `$defaultFn` — time-ordered for index locality)
 - `createdAt` — `timestamp`, defaults to now
 - `updatedAt` — `timestamp`, auto-updated on change
 - `deletedAt` — `timestamp`, nullable (used for soft deletes)
@@ -153,6 +154,34 @@ export class UserSummaryViewRepository extends BaseViewRepository<typeof userSum
 // Refresh the materialized view
 await repo.refresh({ concurrently: true });
 ```
+
+### Unit of Work & Transactional Outbox
+
+The write-side implementation of the [`@zeroxsolutions/cosmic`](../cosmic) `IUnitOfWork` port.
+`DrizzleUnitOfWork` runs a use case inside one `db.transaction`, handing it the aggregate repositories
+bound to that transaction (built per run by `makeRepositories`); `DrizzleOutbox` stages an aggregate's
+domain events into the `outboxTable` **in that same transaction**, so the aggregate rows and the event
+rows commit atomically. A relay (`*-queue`/cron worker) later publishes unsent rows and marks them sent.
+
+```ts
+import { DrizzleUnitOfWork, DrizzleOutbox } from '@zeroxsolutions/db/postgres';
+
+// built in the transport per invocation (the db client comes from the connection string)
+const uow = new DrizzleUnitOfWork(db, (tx) => ({
+  classes: new ClassRepository(tx),
+  outbox: new DrizzleOutbox(tx),
+}));
+
+// a handler: aggregate write + staged events commit in ONE transaction
+await uow.run(async (repos) => {
+  await repos.classes.save(klass);
+  await repos.outbox.stage(klass.pullEvents()); // rolls back with the write if anything throws
+});
+```
+
+`outboxTable` columns: `id` (uuid v7), `type` (event discriminator), `payload` (`jsonb`), `occurredAt`,
+and `publishedAt` (NULL until the relay sends it; indexed). The relay reads unsent rows with
+`outbox.pullUnpublished(limit)` and acknowledges them with `outbox.markPublished(ids, publishedAt)`.
 
 ---
 
