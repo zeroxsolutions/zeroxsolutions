@@ -1,3 +1,19 @@
+## 1.2.0 (2026-07-07)
+
+### 🚀 Features
+
+- **db:** add DrizzleUnitOfWork + transactional outbox ([fd95f5b](https://github.com/zeroxsolutions/zeroxsolutions/commit/fd95f5b))
+- **db:** app-assigned uuid v7 default on both baseTables ([0f943b6](https://github.com/zeroxsolutions/zeroxsolutions/commit/0f943b6))
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/cosmic to 0.0.2
+
+### ❤️ Thank You
+
+- Claude Opus 4.8 (1M context)
+- Lương Văn Tú
+
 ## 1.1.8 (2026-06-30)
 
 ### 🚀 Features
