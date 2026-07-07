@@ -1,0 +1,29 @@
+{
+  "name": "@zeroxsolutions/cosmic",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Cosmic Python domain toolkit — aggregate/entity/value-object bases, command & domain-event bases, the in-process message bus, the unit-of-work / id-generator / clock ports, DomainError, and the Brand type — shared across ZeroXSolutions services.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0",
+    "uuid": "^14.0.1"
+  }
+}
