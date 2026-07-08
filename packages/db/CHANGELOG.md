@@ -1,3 +1,14 @@
+## 1.3.0 (2026-07-08)
+
+### 🚀 Features
+
+- **db:** add QueryableFields<T> query-field whitelist type ([b9501a5](https://github.com/zeroxsolutions/zeroxsolutions/commit/b9501a5))
+
+### ❤️ Thank You
+
+- Claude Opus 4.8 (1M context)
+- Lương Văn Tú
+
 ## 1.2.0 (2026-07-07)
 
 ### 🚀 Features
