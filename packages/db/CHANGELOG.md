@@ -1,3 +1,14 @@
+## 1.4.0 (2026-07-08)
+
+### 🚀 Features
+
+- **db:** add assertQueryableFields guard + InvalidQueryFilter/InvalidQuerySort ([063569d](https://github.com/zeroxsolutions/zeroxsolutions/commit/063569d))
+
+### ❤️ Thank You
+
+- Claude Opus 4.8 (1M context)
+- Lương Văn Tú
+
 ## 1.3.1 (2026-07-08)
 
 ### 🧱 Updated Dependencies
