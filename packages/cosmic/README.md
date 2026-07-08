@@ -2,7 +2,7 @@
 
 The DB-agnostic **Cosmic Python** domain toolkit for the ZeroX stack — the building blocks a backend
 bounded context composes to model its write side. It ships the `Entity` / `ValueObject` / `AggregateRoot`
-bases, the `DomainCommand` / `DomainEvent` / `DomainError` bases, an in-process `MessageBus`, the
+bases, the `DomainCommand` / `DomainEvent` bases, an in-process `MessageBus`, the
 `IUnitOfWork` port, and the `Brand` / `IIdGenerator` / `IClock` helpers. **No domain schema, no
 framework** — a context composes these primitives; it never re-implements them. Isomorphic — runs
 anywhere JS runs.
@@ -28,7 +28,6 @@ Single entry point — everything is a named export of `@zeroxsolutions/cosmic`.
 | `AggregateRoot<TId>` | base class | the write's consistency boundary — `raise(event)` + `pullEvents()` |
 | `DomainCommand` | base class | marker for a write intent, routed by the bus to its one handler |
 | `DomainEvent` | base class | a past-tense fact; `type` is the stable wire discriminator |
-| `DomainError` | error class | carries a registry `code` the transport maps to the wire error document |
 | `MessageBus` | class | `send` a command to its one handler, `publish` an event to all its handlers |
 | `IUnitOfWork<TRepos>` | port (type) | run a use case in one atomic transaction (impl in `@zeroxsolutions/db`) |
 | `Brand<T, B>` | type | a compile-time nominal brand — `T` at runtime, distinct at the type level |
@@ -89,15 +88,15 @@ bus.onEvent(ClassCreated, [async (evt) => { /* in-process reaction */ }]);
 const id = await bus.send(new CreateClass('Algebra I', actorId)); // routed to the one handler
 ```
 
-### A domain error — mapped to the wire by the transport, never here
+### A domain error — a plain typed fact, mapped to the wire by the transport, never here
 
 ```ts
-import { DomainError } from '@zeroxsolutions/cosmic';
-
-class ClassFull extends DomainError {
-  constructor() { super('academics.class.full', 'Class is at capacity'); } // registry code + message
+// A domain error is a plain `Error` subclass carrying only domain data — no code, no status, no base.
+class ClassFull extends Error {
+  constructor() { super('Class is at capacity'); }
 }
-// the domain throws it; the transport's central onError maps the `code` to the error document.
+// the domain throws it; the transport's central onError maps the error TYPE to a status + error
+// document via its own registry (see @zeroxsolutions/jsonapi's defineErrorMap / createDomainErrorResolver).
 ```
 
 ### One unit of work — aggregate write + events staged together

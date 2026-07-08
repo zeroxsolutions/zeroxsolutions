@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "Cosmic Python domain toolkit — aggregate/entity/value-object bases, command & domain-event bases, the in-process message bus, the unit-of-work / id-generator / clock ports, DomainError, and the Brand type — shared across ZeroXSolutions services.",
+  "description": "Cosmic Python domain toolkit — aggregate/entity/value-object bases, command & domain-event bases, the in-process message bus, the unit-of-work / id-generator / clock ports, and the Brand type — shared across ZeroXSolutions services.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
