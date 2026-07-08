@@ -104,6 +104,17 @@ export type OrderByValue = z.infer<typeof orderByValueSchema>;
 export type BaseQuery = z.infer<typeof baseQuerySchema>;
 
 /**
+ * The `filter`/`sort` fields a listable entity permits — keyed to its row (`$inferSelect`) type, so a
+ * renamed or removed column fails typecheck at the whitelist instead of silently going stale. A
+ * repository finder asserts a request's fields against this before building SQL; any field outside it
+ * is rejected.
+ */
+export interface QueryableFields<TSelect> {
+  filterable: readonly (keyof TSelect & string)[];
+  sortable: readonly (keyof TSelect & string)[];
+}
+
+/**
  * Converts a parsed BaseQuery (with filters/orderBy as arrays) back to
  * the raw string format expected by hono hc clients.
  */
