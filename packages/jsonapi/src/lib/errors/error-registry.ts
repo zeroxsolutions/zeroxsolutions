@@ -8,8 +8,10 @@ export interface ErrorCodeMeta {
 export type ErrorRegistry = Record<string, ErrorCodeMeta>;
 
 /**
- * The base error codes every service shares (migrated from `@zeroxsolutions/common`'s `BaseCode`),
- * each mapped to its HTTP status and title. Domains extend these via {@link createErrorRegistry}.
+ * The framework error codes every service shares — the transport-level HTTP failures (content
+ * negotiation, an unhandled 500) that `JsonApiError` and the central handler render by status, *not*
+ * domain errors. A domain error is a plain `Error` subclass mapped to the wire by its TYPE at the
+ * transport (see `defineErrorMap` / `createDomainErrorResolver`), never by a shared code table.
  */
 export const BASE_ERROR_CODES = {
   BAD_REQUEST: { status: 400, title: 'Bad Request' },
@@ -22,12 +24,3 @@ export const BASE_ERROR_CODES = {
   UNPROCESSABLE_ENTITY: { status: 422, title: 'Unprocessable Entity' },
   INTERNAL_SERVER_ERROR: { status: 500, title: 'Internal Server Error' },
 } as const satisfies ErrorRegistry;
-
-/**
- * Merges a domain's own error codes onto the shared base codes.
- *
- * @param domainCodes - the domain-specific `code → { status, title }` entries
- */
-export function createErrorRegistry(domainCodes: ErrorRegistry = {}): ErrorRegistry {
-  return { ...BASE_ERROR_CODES, ...domainCodes };
-}
