@@ -7,7 +7,7 @@ A shared database library providing base entities, repository patterns, and quer
 - Base table schema with common audit columns (`id`, `createdAt`, `updatedAt`, `deletedAt`)
 - Abstract `BaseRepository` with full CRUD, soft-delete, pagination, and relation support
 - `BaseViewRepository` for PostgreSQL materialized views
-- Type-safe filter and ordering utilities with Zod validation
+- Type-safe filter and ordering utilities with Zod validation, plus a `QueryableFields` whitelist guard (`assertQueryableFields`)
 - Transaction support for all operations
 - Automatic soft-delete filtering (excludes `deletedAt IS NOT NULL` by default)
 - `DrizzleUnitOfWork` + transactional `outboxTable` / `DrizzleOutbox` — the `@zeroxsolutions/cosmic` `IUnitOfWork` port implementation (atomic use case + domain events staged in the same transaction)
@@ -31,7 +31,7 @@ This is a private internal package. Add it as a workspace dependency:
 | `@zeroxsolutions/db`     | Re-exports everything (utils)              |
 | `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, and types |
-| `@zeroxsolutions/db/utils` | Filter builders, order builders, schemas, constants |
+| `@zeroxsolutions/db/utils` | Filter builders, order builders, the field-whitelist guard, schemas, constants |
 
 ---
 
@@ -264,6 +264,31 @@ const clauses = buildOrderBy(users, [
   { field: 'createdAt', direction: 'desc' },
   { field: 'name', direction: 'asc' },
 ]);
+```
+
+### Field Whitelist Guard
+
+Reject a `filter`/`sort` on any field outside a listable entity's whitelist **before** building SQL, so a
+client can never filter or order by a hidden column (e.g. an access code). `QueryableFields<TSelect>` is keyed
+to the row's `$inferSelect` type, so a renamed/removed column fails typecheck at the whitelist. The guard is
+transport-agnostic — it throws a plain `Error` subclass (`InvalidQueryFilter` / `InvalidQuerySort`) carrying
+only the offending field name; the calling service maps each error **type** to its HTTP status/code at its
+own transport.
+
+```ts
+import {
+  assertQueryableFields,
+  InvalidQueryFilter,
+  type QueryableFields,
+} from '@zeroxsolutions/db/utils';
+
+const USERS_QUERYABLE = {
+  filterable: ['name', 'createdAt'],
+  sortable: ['name', 'createdAt'],
+} as const satisfies QueryableFields<typeof users.$inferSelect>;
+
+// In a repository finder, before building SQL:
+assertQueryableFields(query, USERS_QUERYABLE); // throws InvalidQueryFilter / InvalidQuerySort on a hidden field
 ```
 
 ### Zod Schemas

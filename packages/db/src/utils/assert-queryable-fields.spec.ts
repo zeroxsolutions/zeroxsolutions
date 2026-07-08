@@ -1,0 +1,52 @@
+import {
+  assertQueryableFields,
+  InvalidQueryFilter,
+  InvalidQuerySort,
+} from './assert-queryable-fields.js';
+
+interface Row {
+  id: string;
+  name: string;
+  accessCode: string;
+}
+
+const ALLOW = { filterable: ['name'], sortable: ['name'] } as const satisfies {
+  filterable: readonly (keyof Row & string)[];
+  sortable: readonly (keyof Row & string)[];
+};
+
+describe('assertQueryableFields', () => {
+  it('is a no-op when every filter/sort field is whitelisted', () => {
+    expect(() =>
+      assertQueryableFields<Row>(
+        {
+          filters: [{ field: 'name', operator: 'equals', value: 'x' }],
+          orderBy: [{ field: 'name', direction: 'asc' }],
+        },
+        ALLOW,
+      ),
+    ).not.toThrow();
+  });
+
+  it('is a no-op when the query is undefined', () => {
+    expect(() => assertQueryableFields<Row>(undefined, ALLOW)).not.toThrow();
+  });
+
+  it('rejects a filter on a hidden field with InvalidQueryFilter', () => {
+    expect(() =>
+      assertQueryableFields<Row>({ filters: [{ field: 'accessCode', operator: 'equals', value: 'x' }] }, ALLOW),
+    ).toThrow(InvalidQueryFilter);
+  });
+
+  it('rejects a sort on a hidden field with InvalidQuerySort', () => {
+    expect(() =>
+      assertQueryableFields<Row>({ orderBy: [{ field: 'accessCode', direction: 'asc' }] }, ALLOW),
+    ).toThrow(InvalidQuerySort);
+  });
+
+  it('names the offending field in the error message', () => {
+    expect(() =>
+      assertQueryableFields<Row>({ filters: [{ field: 'accessCode', operator: 'equals', value: 'x' }] }, ALLOW),
+    ).toThrow('Filtering by "accessCode" is not supported.');
+  });
+});
