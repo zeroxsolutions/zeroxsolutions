@@ -1,3 +1,14 @@
+## 0.1.1 (2026-07-15)
+
+### 🚀 Features
+
+- **jsonapi:** allow typing the compound-document included array ([f1faa07](https://github.com/zeroxsolutions/zeroxsolutions/commit/f1faa07))
+
+### ❤️ Thank You
+
+- Claude Opus 4.8
+- Lương Văn Tú
+
 ## 0.1.0 (2026-07-08)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
