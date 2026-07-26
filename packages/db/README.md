@@ -30,7 +30,7 @@ This is a private internal package. Add it as a workspace dependency:
 | ------------------------ | ------------------------------------------ |
 | `@zeroxsolutions/db`     | Re-exports everything (utils)              |
 | `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, unit of work, outbox, and types |
-| `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, and types |
+| `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/utils` | Filter builders, order builders, the field-whitelist guard, schemas, constants |
 
 ---
@@ -224,6 +224,53 @@ export class UserRepository extends BaseRepository<typeof users, typeof schema, 
 ```
 
 The D1 `BaseRepository` exposes the same methods as the PostgreSQL version.
+
+### Unit of Work & Transactional Outbox (D1)
+
+The D1 write-side implementation of the [`@zeroxsolutions/cosmic`](../cosmic) `IUnitOfWork` port.
+Unlike the Postgres variant - which runs `work` inside one interactive `db.transaction` closure
+with a consistent read snapshot - **D1 has no interactive transactions**, so `DrizzleD1UnitOfWork`
+is a **batch-collect** write unit. During `run(work)`, repository mutators and `DrizzleOutbox.stage`
+push prepared statements into a per-run collector; on `work` resolution the collected statements
+flush as ONE atomic D1 `batch()` (atomic - all succeed or all roll back). If `work` throws, nothing
+flushes (equivalent to rollback).
+
+```ts
+import { DrizzleD1UnitOfWork, DrizzleOutbox } from '@zeroxsolutions/db/d1';
+
+// built in the transport per invocation (the db client comes from the Hyperdrive/D1 binding)
+const uow = new DrizzleD1UnitOfWork(db, ({ db, collector }) => ({
+  links: new LinkAggregateRepository(db, collector), // reads use db; writes push to collector
+  outbox: new DrizzleOutbox(db, collector),          // stage pushes to collector
+}));
+
+// a handler: aggregate write + staged events flush as ONE batch() (atomic)
+await uow.run(async (repos) => {
+  await repos.links.save(link);                // pushes prepared insert/update
+  await repos.outbox.stage(link.pullEvents()); // pushes prepared inserts
+});                                            // -> flush [save, ...stage] as ONE batch()
+```
+
+A consuming context's D1 aggregate repository takes both the `db` (for immediate `load` reads) and
+the per-run `collector` (for writes). Reads inside `work` execute immediately against current data
+and are NOT isolated (no transaction snapshot). Load-then-write race protection is the forward
+path's job - optimistic locking with a `version` column and `UPDATE ... WHERE id = ? AND version = ?`
+(zero rows updated = conflict -> retry). AffiTrack's v1 writes are inserts/appends that do not need
+it; add it when a context does.
+
+`DrizzleD1UnitOfWork.run` hands `makeRepositories` a `{ db, collector }` context. The collector is
+an array-backed sink (`{ push(statement) }`) the UoW owns per run; do not capture it across runs.
+The D1 `DrizzleOutbox` mirrors the Postgres surface (`stage` / `pullUnpublished(limit)` /
+`markPublished(ids, publishedAt)`); `stage` pushes into the caller's collector when one is provided
+(so it commits with the aggregate write), or executes immediately when constructed standalone (relay
+use). `outboxTable` columns: `id` (uuid v7), `type` (event discriminator), `payload` (text - SQLite
+has no `jsonb`, so the relay `JSON.parse`s), `occurredAt`, and `publishedAt` (NULL until the relay
+sends it; indexed).
+
+> **Limitation (documented).** D1's `batch()` is atomic but non-interactive, so the D1 UoW gives
+> all-or-nothing write atomicity without a transaction-scoped read snapshot. A handler that loads,
+> decides, then writes is subject to lost-update without optimistic locking - documented as the
+> forward pattern, not implemented here.
 
 ---
 
