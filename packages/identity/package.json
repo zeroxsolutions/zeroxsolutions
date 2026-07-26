@@ -1,0 +1,64 @@
+{
+  "name": "@zeroxsolutions/identity",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Provider- and framework-agnostic identity seam for the ZeroX stack - a normalized Principal/Permission port with provider adapters (Clerk, Firebase) and framework bindings (Hono). Install only the adapter you need.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./clerk": {
+      "types": "./dist/providers/clerk.d.ts",
+      "import": "./dist/providers/clerk.js",
+      "default": "./dist/providers/clerk.js"
+    },
+    "./firebase": {
+      "types": "./dist/providers/firebase.d.ts",
+      "import": "./dist/providers/firebase.js",
+      "default": "./dist/providers/firebase.js"
+    },
+    "./hono": {
+      "types": "./dist/bindings/hono.d.ts",
+      "import": "./dist/bindings/hono.js",
+      "default": "./dist/bindings/hono.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "@clerk/backend": ">=1",
+    "firebase-admin": ">=12",
+    "hono": ">=4"
+  },
+  "peerDependenciesMeta": {
+    "@clerk/backend": {
+      "optional": true
+    },
+    "firebase-admin": {
+      "optional": true
+    },
+    "hono": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@clerk/backend": "^3.13.1",
+    "firebase-admin": "^14.2.0",
+    "hono": "^4.12.27"
+  }
+}
