@@ -1,7 +1,7 @@
 import type { DomainEvent, IUnitOfWork } from '@zeroxsolutions/cosmic';
 import { drizzle } from 'drizzle-orm/d1';
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { outboxTable } from './outbox-table.js';
 import { DrizzleOutbox } from './outbox.js';
 import { DrizzleD1UnitOfWork } from './unit-of-work.js';
@@ -28,14 +28,15 @@ interface D1Result {
 }
 
 class FakeD1PreparedStatement {
-  private params: unknown[] = [];
+  private params: SQLInputValue[] = [];
 
   constructor(
     private readonly db: DatabaseSync,
     private readonly sqlText: string,
   ) {}
 
-  bind(...params: unknown[]): this {
+  /** D1 declares `unknown[]`; `node:sqlite` accepts only `SQLInputValue`, so the fake narrows here. */
+  bind(...params: SQLInputValue[]): this {
     this.params = params;
     return this;
   }
