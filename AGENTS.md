@@ -12,7 +12,7 @@ already uses. Two runners is not the steady state and not a deliberate split.
 | `@zeroxsolutions/routing` | vitest |
 | `@zeroxsolutions/typeid` | vitest |
 | `@zeroxsolutions/cosmic` | vitest |
-| `@zeroxsolutions/db` | jest |
+| `@zeroxsolutions/db` | vitest |
 | `@zeroxsolutions/jsonapi` | jest |
 
 **What closes the split:** every project on vitest, the jest dependencies and every

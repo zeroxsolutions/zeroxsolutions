@@ -29,7 +29,7 @@
       then run it; delete `jest.config.cts` and `.spec.swcrc`; all four targets green; commit.
 - [x] 3.3 `typeid` (13 tests), same sequence.
 - [x] 3.4 `cosmic` (13 tests), same sequence.
-- [ ] 3.5 `db` (41 tests), same sequence.
+- [x] 3.5 `db` (41 tests), same sequence.
 - [ ] 3.6 `jsonapi` (136 tests), same sequence. Largest last, so a systemic problem surfaces on the
       3-test project rather than the 136-test one.
 

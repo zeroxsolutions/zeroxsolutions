@@ -229,7 +229,7 @@ describe('DrizzleD1UnitOfWork', () => {
   it('flushes nothing when work throws (rollback equivalent: no aggregate, no outbox)', async () => {
     const { d1, underlying } = setupDatabase();
     const db = drizzle(d1);
-    const batchSpy = jest.spyOn(d1, 'batch');
+    const batchSpy = vi.spyOn(d1, 'batch');
     const uow = new DrizzleD1UnitOfWork<Record<string, unknown>, LinkRepositories>(db, (ctx) => ({
       links: {
         async save(id: string, url: string) {
