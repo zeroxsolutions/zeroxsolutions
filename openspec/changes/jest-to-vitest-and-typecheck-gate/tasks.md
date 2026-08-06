@@ -25,7 +25,7 @@
       for its `*-e2e` projects, and this workspace has none.
       Done via `nx add @nx/vitest@23.1.1`, whose init generator wrote the registration. It carries a
       `ciTargetName: test-ci` AffiTrack's older 23.0.1 registration lacks - kept as generated.
-- [ ] 3.2 `routing` (3 tests): `nx g @nx/vitest:configuration --dry-run` first, read the file list,
+- [x] 3.2 `routing` (3 tests): `nx g @nx/vitest:configuration --dry-run` first, read the file list,
       then run it; delete `jest.config.cts` and `.spec.swcrc`; all four targets green; commit.
 - [ ] 3.3 `typeid` (13 tests), same sequence.
 - [ ] 3.4 `cosmic` (13 tests), same sequence.
@@ -52,7 +52,7 @@
 
 ## 6. Record where the split ended
 
-- [ ] 6.1 While sections 3 to 5 are in flight, keep an `AGENTS.md` naming which projects have moved
+- [x] 6.1 While sections 3 to 5 are in flight, keep an `AGENTS.md` naming which projects have moved
       and what closes the split.
 - [ ] 6.2 Once every project has moved, reduce it to the steady-state statement: one runner, vitest,
       and the four gate targets. A document written as temporary scaffolding is the kind that
