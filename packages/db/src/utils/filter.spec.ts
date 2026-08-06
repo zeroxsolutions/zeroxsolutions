@@ -1,7 +1,8 @@
+import { PGlite } from '@electric-sql/pglite';
 import type { FilterTree } from '@zeroxsolutions/jsonapi';
 import type { SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
-import { drizzle as drizzlePgProxy } from 'drizzle-orm/pg-proxy';
+import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import {
   integer as sqliteInteger,
   sqliteTable,
@@ -40,10 +41,7 @@ const pgItems = pgTable('items', {
   tag: pgText('tag'),
 });
 
-/**
- * A real SQLite, so a condition that only type-checks is caught. `sqlite-proxy` over `node:sqlite`
- * needs no dependency and no Jest ESM flag - see `design.md` for why Postgres cannot follow suit.
- */
+/** A real SQLite, so a condition that only type-checks is caught. */
 function sqliteDb() {
   const raw = new DatabaseSync(':memory:');
   raw.exec('create table items (id text primary key, name text, price integer, tag text)');
@@ -60,9 +58,25 @@ function sqliteDb() {
 
 const sqlite = sqliteDb();
 
-/** Never executes - the callback exists only so `.toSQL()` has a builder to come from. */
-const postgres = drizzlePgProxy(async () => {
-  throw new Error('the Postgres harness inspects SQL; it never runs a query');
+/**
+ * A real Postgres, in-process. The dialect difference this file turns on is only observable by
+ * running: SQLite's `LIKE` is already case-insensitive for ASCII, Postgres' is not, so `ilike` is
+ * load-bearing on one engine and absent from the other.
+ */
+let postgres: ReturnType<typeof drizzlePglite>;
+
+beforeAll(async () => {
+  const client = new PGlite();
+  await client.exec('create table items (id text primary key, name text, price integer, tag text)');
+  for (const row of ROWS) {
+    await client.query('insert into items values ($1, $2, $3, $4)', [
+      row.id,
+      row.name,
+      row.price,
+      row.tag,
+    ]);
+  }
+  postgres = drizzlePglite(client);
 });
 
 const BY_ID: OrderByValue[] = [{ field: 'id', direction: 'asc' }];
@@ -77,7 +91,17 @@ function matching(filters: FilterNode[], orderBy: OrderByValue[] = BY_ID): Promi
     .then((rows) => rows.map((row) => row.id));
 }
 
-/** The SQL and bound params a filter tree emits for Postgres. */
+/** Ids of the rows a filter tree matches, from a real Postgres. */
+function matchingPg(filters: FilterNode[], orderBy: OrderByValue[] = BY_ID): Promise<string[]> {
+  return postgres
+    .select()
+    .from(pgItems)
+    .where(buildFilterConditions({ table: pgItems, filters }))
+    .orderBy(...buildOrderBy(pgItems, orderBy))
+    .then((rows) => rows.map((row) => row.id));
+}
+
+/** The SQL and bound params a filter tree emits for Postgres - for what execution cannot show. */
 function postgresSql(filters: FilterNode[]): { sql: string; params: unknown[] } {
   return postgres
     .select()
@@ -191,10 +215,13 @@ describe('buildFilterConditions', () => {
       ]);
     });
 
-    it('reaches Postgres with its own case-insensitive operator and an escape clause', () => {
-      const { sql } = postgresSql([{ field: 'name', operator: 'contains', value: 'turbo' }]);
-      expect(sql).toContain('ilike');
-      expect(sql).toContain('escape');
+    it('matches case-insensitively on Postgres, whose LIKE would not', async () => {
+      // 'Turbo' and 'turbo deluxe'. A plain LIKE on Postgres returns only the lowercase row, so
+      // this passing IS the ilike branch working - the assertion no SQLite run can make.
+      expect(await matchingPg([{ field: 'name', operator: 'contains', value: 'turbo' }])).toEqual([
+        '1',
+        '2',
+      ]);
     });
 
     it('binds the pattern as a parameter rather than inlining it', () => {
@@ -210,6 +237,11 @@ describe('buildFilterConditions', () => {
 
     it('matches an underscore literally instead of matching any character', async () => {
       expect(await matching([{ field: 'name', operator: 'contains', value: '_' }])).toEqual(['4']);
+    });
+
+    it('keeps both metacharacters literal on Postgres too, where the escape clause is separate', async () => {
+      expect(await matchingPg([{ field: 'name', operator: 'contains', value: '%' }])).toEqual(['3']);
+      expect(await matchingPg([{ field: 'name', operator: 'contains', value: '_' }])).toEqual(['4']);
     });
 
     it('escapes the escape character itself', () => {

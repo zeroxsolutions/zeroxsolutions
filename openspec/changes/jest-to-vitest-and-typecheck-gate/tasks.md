@@ -43,11 +43,11 @@
 
 ## 5. Collect the payoff
 
-- [ ] 5.1 Re-add `@electric-sql/pglite` to `db` and raise the Postgres assertions in
+- [x] 5.1 Re-add `@electric-sql/pglite` to `db` and raise the Postgres assertions in
       `utils/filter.spec.ts` from emitted-SQL back to execution.
-- [ ] 5.2 Run `db`'s whole suite in one command and confirm the PGlite tests and
+- [x] 5.2 Run `db`'s whole suite in one command and confirm the PGlite tests and
       `base/d1/unit-of-work.spec.ts` pass together - the pair jest could not satisfy at once.
-- [ ] 5.3 Update `openspec/changes/json-api-query-surface/design.md`, whose "Confirmed API shapes"
+- [x] 5.3 Update `openspec/changes/json-api-query-surface/design.md`, whose "Confirmed API shapes"
       section records that an in-process Postgres cannot run here. That stops being true at 5.2.
 
 ## 6. Record where the split ended

@@ -131,20 +131,17 @@ extensibility comes from the object, not from a field nothing reads.
 case-insensitively for ASCII (measured above). The pattern is assembled with `%` and `_` escaped and
 an explicit `ESCAPE` clause via the `sql` template, since drizzle's `like` has no escape argument.
 
-**The two dialects are verified differently, and the asymmetry is forced.** SQLite runs for real in
-the suite - `drizzle-orm/sqlite-proxy` driven by `node:sqlite`, no dependency and no flag. Postgres
-cannot: the only in-process Postgres is PGlite, which dynamic-imports inside Jest's VM and so needs
-`--experimental-vm-modules`, and that flag makes Jest treat `uuid@14` as a real ES Module, breaking
-the `transformIgnorePatterns` workaround `jest.config.cts` already carries for it (`uuid@14` is ESM
-with no CJS entry, so no `moduleNameMapper` can rescue it). Measured: with the flag,
-`base/d1/unit-of-work.spec.ts` fails to load; without it, that suite passes and PGlite does not.
+**Both dialects run for real in the suite.** SQLite through `drizzle-orm/sqlite-proxy` driven by
+`node:sqlite`; Postgres through PGlite on `drizzle-orm/pglite`. The asymmetry this section used to
+record was a jest constraint, not a fact about the problem - PGlite dynamic-imports inside jest's VM
+and needed `--experimental-vm-modules`, which then made jest treat `uuid@14` as a real ES Module and
+broke `base/d1/unit-of-work.spec.ts`. Vitest is ESM-native and needs no flag, so both suites now run
+in one command (see `jest-to-vitest-and-typecheck-gate`).
 
-So Postgres is verified on the **emitted SQL and its bound parameters** via `.toSQL()`, which needs no
-connection. What that still catches is the regression that actually threatens - this code, or drizzle,
-emitting the wrong operator or dropping the escape clause. What it gives up is catching Postgres
-itself changing semantics, which the spike above measured directly (2026-08-06: `LIKE` matched only
-`turbo deluxe`, `ILIKE` matched `Turbo` too, an unescaped `%` matched all four rows). Re-run that
-spike rather than trusting this paragraph if the question comes up again.
+Postgres is therefore asserted on **matched rows**, not emitted SQL: `contains 'turbo'` returns both
+`Turbo` and `turbo deluxe`, which a case-sensitive `LIKE` would not. Only the parameter-binding
+assertion stays on `.toSQL()`, because no execution can show that a pattern was bound rather than
+inlined.
 
 `between` keeps its open-ended form (`from` only -> `gte`, `to` only -> `lte`, both -> `between`);
 `notBetween` requires both bounds, because an open-ended exclusion is just the opposite comparison.
