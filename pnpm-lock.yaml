@@ -113,6 +113,10 @@ importers:
       zod:
         specifier: ^4.3.6
         version: 4.3.6
+    devDependencies:
+      '@zeroxsolutions/jsonapi':
+        specifier: workspace:*
+        version: link:../jsonapi
 
   packages/identity:
     dependencies:

@@ -2,50 +2,68 @@ import type { ZodType } from 'zod';
 import { BASE_ERROR_CODES } from '../errors/error-registry.js';
 import { JsonApiError } from '../errors/jsonapi-error.js';
 import { parseFields } from './fields.js';
-import { parseFilter } from './filter.js';
+import {
+  parseFilterTree,
+  type FilterTree,
+  type FilterTreeBounds,
+  type FilterTreeGroup,
+  type RawFilterCondition,
+} from './filter.js';
 import { parseInclude } from './include.js';
 import { parsePagination, type PaginationOptions } from './pagination.js';
+import { MalformedQueryParam, unprocessableQueryParams } from './query-params.js';
 import { parseSort, type SortField } from './sort.js';
+
+/** What a client may ask of one attribute. */
+export interface FilterableField {
+  /**
+   * Operators permitted here. Per-operator rather than per-field, because they differ in what they
+   * leak: `equals` on a code answers one guess, `contains` answers a prefix at a time.
+   */
+  operators: readonly string[];
+  /** The type this field holds. Query-string values are text until this reads them. */
+  type?: ZodType;
+}
 
 /**
  * What a client may address on a list endpoint.
  *
- * Every list is a permit-list, and an OMITTED list permits nothing. That inversion is the point: the
- * `parse*` functions are syntax only, so wiring them straight to a finder lets a caller sort by, filter
- * on, or `include` anything the storage happens to hold. Sorting alone is enough - paging a hidden
- * column's order reveals it without ever reading the field.
+ * Every list is a permit-list, and an OMITTED list permits nothing. That inversion is the point: a
+ * column added to a table later is refused until someone lists it, rather than exposed until someone
+ * hides it. Sorting is included - paging a hidden column's order reveals it without reading the field.
  */
-export interface JsonApiQuerySpec<FilterItem extends ZodType = ZodType> extends PaginationOptions {
+export interface JsonApiQuerySpec<FilterItem extends ZodType = ZodType>
+  extends PaginationOptions,
+    FilterTreeBounds {
   /** Attribute names a client may sort by. */
   sortable?: readonly string[];
+  /** Attributes a client may filter, each with the operators it permits. */
+  filterable?: Readonly<Record<string, FilterableField>>;
   /**
-   * Operators permitted per attribute. Per-operator rather than per-field, because the operators differ
-   * in what they leak: `equals` on a code answers one guess, `contains` answers a prefix at a time.
-   */
-  filterable?: Readonly<Record<string, readonly string[]>>;
-  /**
-   * Schema every decoded `filter` item must satisfy - pass the product's filter vocabulary (the house
-   * `filterValueSchema`, or your own). This package never names an operator: the vocabulary belongs to
-   * whoever executes the filter, and JSON:API leaves `filter` semantics undefined on purpose.
+   * Schema every condition must satisfy - pass the executor's filter vocabulary (the house
+   * `filterValueSchema`, or your own). This package never names an operator: the vocabulary belongs
+   * to whoever executes the filter, and the standard leaves `filter` semantics undefined on purpose.
    */
   filterItem?: FilterItem;
   /** Field names a client may request per resource type via `fields[TYPE]`. */
   fields?: Readonly<Record<string, readonly string[]>>;
-  /** Relationship paths a client may `include`. Each included resource is a separate authorization decision. */
+  /** Relationship paths a client may `include`. Each included resource is its own authorization decision. */
   include?: readonly string[];
+  /** Base names of custom parameter families this endpoint also accepts. */
+  customFamilies?: readonly string[];
 }
 
-/** A parsed query, narrowed to what the spec permits. */
+/** A parsed query, narrowed to what the declaration permits. */
 export interface GuardedJsonApiQuery<FilterItem> {
   offset: number;
   limit: number;
   sort: SortField[];
-  filter: FilterItem[];
+  filter: FilterTree<FilterItem>[];
   fields: Record<string, string[]>;
   include: string[];
 }
 
-/** Parses a raw query-string map, refusing anything the spec does not permit. */
+/** Parses a raw query-string map, refusing anything the declaration does not permit. */
 export interface JsonApiQueryParser<FilterItem> {
   parse(raw: Record<string, string | undefined>): GuardedJsonApiQuery<FilterItem>;
 }
@@ -58,28 +76,38 @@ const badRequest = (parameter: string, detail: string) =>
     source: { parameter },
   });
 
-/** A decoded `filter` item, before the caller's own schema has had a say. */
-interface FilterShape {
-  field: string;
-  operator: string;
-}
+const isGroup = <Leaf>(node: FilterTree<Leaf>): node is FilterTreeGroup<Leaf> =>
+  typeof node === 'object' && node !== null && 'conjunction' in node;
 
-function assertFilterShape(item: unknown): asserts item is FilterShape {
-  const shape = item as Partial<FilterShape> | null;
-  if (!shape || typeof shape.field !== 'string' || typeof shape.operator !== 'string') {
-    throw badRequest('filter', 'Each `filter` item must carry a `field` and an `operator`.');
+/**
+ * Reads a value in the type its field was declared to hold, member by member - `in` carries a list
+ * and `between` a pair, and comparing a number against its text is the defect this prevents.
+ */
+function typeValue(type: ZodType | undefined, value: unknown, field: string): unknown {
+  if (type === undefined || value === undefined) return value;
+  const read = (member: unknown): unknown => {
+    const result = type.safeParse(member);
+    if (!result.success) {
+      throw badRequest('filter', `"${String(member)}" is not a valid value for "${field}".`);
+    }
+    return result.data;
+  };
+  if (Array.isArray(value)) return value.map(read);
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(Object.entries(value).map(([key, member]) => [key, read(member)]));
   }
+  return read(value);
 }
 
 /**
- * Builds a query parser bound to a permit-list, so an unlisted field, operator, type or relationship is
- * refused with a `400` instead of reaching the code that executes it.
+ * Builds a query parser bound to a permit-list, so an unlisted field, operator, type or relationship
+ * is refused with a `400` before the code that would execute it runs.
  *
- * This is the wire half of the guard and does not replace the persistence half: a repository that builds
- * SQL still refuses what it can build, because it cannot see who its caller is.
+ * This is the wire half of the guard and does not replace the persistence half: a repository that
+ * builds SQL still refuses what it cannot resolve, because it cannot see who its caller is.
  *
  * @param spec - what this endpoint permits; an omitted list permits nothing
- * @throws {@link JsonApiError} `400` from the returned `parse`, on any value outside the permit-list
+ * @throws {@link JsonApiError} `400` from the returned `parse`, on anything outside the permit-list
  */
 export function defineJsonApiQuery<FilterItem extends ZodType>(
   spec: JsonApiQuerySpec<FilterItem> & { filterItem: FilterItem },
@@ -90,9 +118,45 @@ export function defineJsonApiQuery(spec: JsonApiQuerySpec = {}): JsonApiQueryPar
   const filterable = spec.filterable ?? {};
   const fields = spec.fields ?? {};
   const include = spec.include ?? [];
+  const customFamilies = spec.customFamilies ?? [];
+
+  const guardCondition = (condition: RawFilterCondition): unknown => {
+    const declared = filterable[condition.field];
+    if (!declared) {
+      throw badRequest('filter', `Filtering by "${condition.field}" is not supported.`);
+    }
+    if (!declared.operators.includes(condition.operator)) {
+      throw badRequest(
+        'filter',
+        `Operator "${condition.operator}" is not supported on "${condition.field}".`,
+      );
+    }
+    const typed = {
+      ...condition,
+      value: typeValue(declared.type, condition.value, condition.field),
+    };
+    // `isNull` and its kind carry no value; dropping the key keeps a discriminated union parseable.
+    if (typed.value === undefined) delete (typed as { value?: unknown }).value;
+    return spec.filterItem ? (spec.filterItem.parse(typed) as unknown) : typed;
+  };
+
+  const guardTree = (nodes: FilterTree<RawFilterCondition>[]): FilterTree<unknown>[] =>
+    nodes.map((node) =>
+      isGroup(node)
+        ? { conjunction: node.conjunction, children: guardTree(node.children) }
+        : guardCondition(node),
+    );
 
   return {
     parse(raw) {
+      const unprocessable = unprocessableQueryParams(Object.keys(raw), customFamilies);
+      if (unprocessable.length > 0) {
+        // The standard makes this a MUST: an ignored parameter answers a different question from the
+        // one asked, and a typo in `filter` reads as "no filter" - every row rather than none.
+        const [first] = unprocessable as [string];
+        throw badRequest(first, `The query parameter "${first}" cannot be processed.`);
+      }
+
       const { offset, limit } = parsePagination(raw, spec);
 
       const sort = parseSort(raw['sort']);
@@ -102,30 +166,16 @@ export function defineJsonApiQuery(spec: JsonApiQuerySpec = {}): JsonApiQueryPar
         }
       }
 
-      // `parseFilter` surfaces malformed JSON as a SyntaxError, which no error registry maps - it would
-      // leave the endpoint answering 500 to a mistyped query string.
-      let decoded: unknown[];
+      let filter: FilterTree<unknown>[];
       try {
-        decoded = parseFilter(raw['filter']);
-      } catch {
-        throw badRequest('filter', 'The `filter` parameter must be a JSON-encoded array.');
+        filter = guardTree(parseFilterTree(raw, spec));
+      } catch (error) {
+        if (error instanceof MalformedQueryParam) {
+          throw badRequest(error.parameter, error.message);
+        }
+        if (error instanceof JsonApiError) throw error;
+        throw badRequest('filter', 'The `filter` parameter could not be read.');
       }
-
-      const filter = decoded.map((item) => {
-        const parsed: unknown = spec.filterItem ? spec.filterItem.parse(item) : item;
-        assertFilterShape(parsed);
-        const operators = filterable[parsed.field];
-        if (!operators) {
-          throw badRequest('filter', `Filtering by "${parsed.field}" is not supported.`);
-        }
-        if (!operators.includes(parsed.operator)) {
-          throw badRequest(
-            'filter',
-            `Operator "${parsed.operator}" is not supported on "${parsed.field}".`,
-          );
-        }
-        return parsed as unknown;
-      });
 
       const requestedFields = parseFields(raw);
       for (const [type, names] of Object.entries(requestedFields)) {

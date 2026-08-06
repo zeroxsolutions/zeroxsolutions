@@ -2,6 +2,8 @@ import {
   isCustomFamilyBase,
   isInFamily,
   isMemberName,
+  MalformedQueryParam,
+  parseBracketFamily,
   unprocessableQueryParams,
 } from './query-params.js';
 
@@ -103,5 +105,55 @@ describe('unprocessableQueryParams', () => {
 
   it('refuses an undeclared custom family even when it is well named', () => {
     expect(unprocessableQueryParams(['myFilter[x]'])).toEqual(['myFilter[x]']);
+  });
+});
+
+describe('parseBracketFamily', () => {
+  it('decomposes one segment', () => {
+    expect(parseBracketFamily({ 'filter[status]': 'active' }, 'filter')).toEqual({
+      status: 'active',
+    });
+  });
+
+  it('decomposes the nesting the long form needs', () => {
+    expect(
+      parseBracketFamily(
+        {
+          'filter[cheap][condition][path]': 'price',
+          'filter[cheap][condition][operator]': 'lt',
+          'filter[cheap][condition][value]': '100',
+          'filter[cheap][condition][memberOf]': 'any',
+          'filter[any][group][conjunction]': 'or',
+        },
+        'filter',
+      ),
+    ).toEqual({
+      cheap: { condition: { path: 'price', operator: 'lt', value: '100', memberOf: 'any' } },
+      any: { group: { conjunction: 'or' } },
+    });
+  });
+
+  it('ignores parameters outside the family', () => {
+    expect(parseBracketFamily({ 'page[limit]': '5', sort: '-name' }, 'filter')).toEqual({});
+  });
+
+  it('ignores the bare base name, which addresses nothing within the family', () => {
+    expect(parseBracketFamily({ filter: 'x' }, 'filter')).toEqual({});
+  });
+
+  it('refuses a key that is both a value and a branch', () => {
+    expect(() =>
+      parseBracketFamily({ 'filter[a]': '1', 'filter[a][b]': '2' }, 'filter'),
+    ).toThrow(MalformedQueryParam);
+  });
+
+  it('refuses a branch that is also a value, whichever order they arrive in', () => {
+    expect(() =>
+      parseBracketFamily({ 'filter[a][b]': '2', 'filter[a]': '1' }, 'filter'),
+    ).toThrow(MalformedQueryParam);
+  });
+
+  it('refuses an empty segment, which names nothing', () => {
+    expect(() => parseBracketFamily({ 'filter[]': '1' }, 'filter')).toThrow(MalformedQueryParam);
   });
 });

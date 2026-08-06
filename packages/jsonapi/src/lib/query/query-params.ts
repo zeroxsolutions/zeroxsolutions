@@ -12,6 +12,22 @@ const MEMBER_NAME = new RegExp(`^[${GLOBAL}](?:[${GLOBAL}${MIDDLE}]*[${GLOBAL}])
 /** A bracketed segment: `[]`, `[member]`, or `[member.member...]`. */
 const SEGMENT = /\[([^\]]*)\]/gu;
 
+/** A query parameter within a known family whose bracket structure cannot be read. */
+export class MalformedQueryParam extends Error {
+  constructor(
+    readonly parameter: string,
+    detail: string,
+  ) {
+    super(`The query parameter "${parameter}" is malformed: ${detail}.`);
+  }
+}
+
+/** A decomposed family: a leaf value, or a branch of further segments. */
+export type BracketNode = string | BracketBranch;
+export interface BracketBranch {
+  [segment: string]: BracketNode;
+}
+
 /** Whether a string is a legal JSON:API member name (spec: Document Member Names). */
 export function isMemberName(name: string): boolean {
   return MEMBER_NAME.test(name);
@@ -45,6 +61,55 @@ export function isInFamily(name: string, base: string): boolean {
  */
 export function isCustomFamilyBase(base: string): boolean {
   return isMemberName(base) && /[^a-z]/u.test(base);
+}
+
+/**
+ * Decomposes every parameter of one family into nested segments.
+ *
+ * The platform hands over a flat map - Hono's `c.req.query()` and `hc`'s `$get({ query })` alike -
+ * so `filter[a][condition][path]` arrives as one opaque key and nothing decomposes it. A dotted
+ * segment stays one key: `filter[a.b]` names a relationship path, which the permit-list refuses.
+ *
+ * @param raw - the flat query-string map
+ * @param base - the family's base name (`filter`, `page`, `fields`)
+ * @throws {@link MalformedQueryParam} on an empty segment, or a key used as both a value and a branch
+ */
+export function parseBracketFamily(
+  raw: Record<string, string | undefined>,
+  base: string,
+): BracketBranch {
+  const root: BracketBranch = {};
+
+  for (const [name, value] of Object.entries(raw)) {
+    if (value === undefined || !isInFamily(name, base)) continue;
+    const segments = [...name.slice(base.length).matchAll(SEGMENT)].map((match) => match[1] ?? '');
+    // The bare base name is in its own family but addresses nothing within it.
+    if (segments.length === 0) continue;
+    if (segments.some((segment) => segment === '')) {
+      throw new MalformedQueryParam(name, 'a bracketed segment names nothing');
+    }
+
+    let branch = root;
+    for (const segment of segments.slice(0, -1)) {
+      const existing = branch[segment];
+      if (typeof existing === 'string') {
+        throw new MalformedQueryParam(name, `"${segment}" is already a value`);
+      }
+      branch = existing ?? (branch[segment] = {});
+    }
+
+    const leaf = segments[segments.length - 1] as string;
+    const occupied = branch[leaf];
+    if (occupied !== undefined) {
+      throw new MalformedQueryParam(
+        name,
+        typeof occupied === 'string' ? `"${leaf}" is set twice` : `"${leaf}" is already a branch`,
+      );
+    }
+    branch[leaf] = value;
+  }
+
+  return root;
 }
 
 /** The families this specification defines, so a server knows how to process them. */
