@@ -13,7 +13,7 @@ already uses. Two runners is not the steady state and not a deliberate split.
 | `@zeroxsolutions/typeid` | vitest |
 | `@zeroxsolutions/cosmic` | vitest |
 | `@zeroxsolutions/db` | vitest |
-| `@zeroxsolutions/jsonapi` | jest |
+| `@zeroxsolutions/jsonapi` | vitest |
 
 **What closes the split:** every project on vitest, the jest dependencies and every
 `jest.config.cts` / `.spec.swcrc` / `jest.preset.js` removed, and this section deleted - leaving only
