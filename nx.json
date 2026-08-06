@@ -71,7 +71,8 @@
   "release": {
     "projectsRelationship": "independent",
     "version": {
-      "fallbackCurrentVersionResolver": "disk"
+      "fallbackCurrentVersionResolver": "disk",
+      "conventionalCommits": true
     },
     "git": {
       "commit": true,
