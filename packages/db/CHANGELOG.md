@@ -1,3 +1,27 @@
+# 2.0.0 (2026-08-06)
+
+### 🚀 Features
+
+- **db:** hold FilterNode to the wire package's FilterTree at typecheck ([fb2a9a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/fb2a9a6))
+- ⚠️  **db:** carry filters as a tree and refuse an inapplicable one ([1706c52](https://github.com/zeroxsolutions/zeroxsolutions/commit/1706c52))
+
+### ⚠️  Breaking Changes
+
+- **db:** carry filters as a tree and refuse an inapplicable one  ([1706c52](https://github.com/zeroxsolutions/zeroxsolutions/commit/1706c52))
+  `buildFilterConditions` takes one options object;
+  `filters` is a `FilterNode[]` tree; `baseQuerySchema` validates decoded
+  objects and has no `search`; `serializeQuery` is removed - rendering the
+  wire belongs to whoever owns the wire.
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/jsonapi to 0.2.0
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 1.4.0 (2026-07-08)
 
 ### 🚀 Features

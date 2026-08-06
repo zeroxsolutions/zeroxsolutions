@@ -1,3 +1,24 @@
+## 0.2.0 (2026-08-06)
+
+### 🚀 Features
+
+- ⚠️  **jsonapi:** bind the list query to a permit-list and parse the filter tree ([2c212b0](https://github.com/zeroxsolutions/zeroxsolutions/commit/2c212b0))
+- **jsonapi:** screen query parameters against the standard's grammar ([e7bd26c](https://github.com/zeroxsolutions/zeroxsolutions/commit/e7bd26c))
+- **jsonapi:** refuse a query the endpoint did not permit ([1dd1df6](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dd1df6))
+
+### ⚠️  Breaking Changes
+
+- **jsonapi:** bind the list query to a permit-list and parse the filter tree  ([2c212b0](https://github.com/zeroxsolutions/zeroxsolutions/commit/2c212b0))
+  `parseJsonApiQuery` and `parseFilter` are removed;
+  `filterable` entries are `{ operators, type }` rather than a bare operator
+  list; `filter` is a bracketed family, not a JSON-encoded array; queries
+  that previously passed unnoticed now receive 400.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 0.1.1 (2026-07-15)
 
 ### 🚀 Features
