@@ -1,3 +1,4 @@
+import type { FilterTree } from '@zeroxsolutions/jsonapi';
 import type { SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePgProxy } from 'drizzle-orm/pg-proxy';
@@ -14,6 +15,7 @@ import {
   buildOrderBy,
   filterValueSchema,
   type FilterNode,
+  type FilterValue,
   type OrderByValue,
 } from './filter.js';
 
@@ -247,6 +249,33 @@ describe('buildFilterConditions', () => {
         'secret',
       );
     });
+  });
+});
+
+/**
+ * The wire package parses into `FilterTree` and this toolkit executes `FilterNode`, with no import
+ * between them at runtime - they agree by structure alone. These two assignments are the only thing
+ * that reports a drift, and they report it at typecheck, not here: the runtime assertions below
+ * always hold. Delete them, or the type-only devDependency they need, and the two shapes are free to
+ * diverge silently.
+ */
+describe('FilterNode conforms to the wire package FilterTree', () => {
+  it('takes a tree the parser produced', () => {
+    const parsed: FilterTree<FilterValue> = {
+      conjunction: 'or',
+      children: [{ field: 'name', operator: 'equals', value: 'x' }],
+    };
+    const executable: FilterNode = parsed;
+    expect(executable).toBe(parsed);
+  });
+
+  it('hands a node back as a tree', () => {
+    const executable: FilterNode = {
+      conjunction: 'and',
+      children: [{ field: 'name', operator: 'contains', value: 'x' }],
+    };
+    const parsed: FilterTree<FilterValue> = executable;
+    expect(parsed).toBe(executable);
   });
 });
 

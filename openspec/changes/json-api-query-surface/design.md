@@ -69,9 +69,10 @@ keys the bracket by field path, so `filter[price][operator]` can only ever hold 
 
 The shorthand `?filter[status]=active` stays as sugar for an `eq` condition in the root group.
 
-**Operator tokens are the lowercase names `db` already uses** (`eq`, `ne`, `lt`, `gt`, `contains`,
-`between`, `notBetween`, `isNull`, ...) rather than Drupal's `CONTAINS` / `IS NULL`. Two vocabularies
-with a mapping table between them is a table that goes stale; one vocabulary cannot.
+**Operator tokens are the lowercase names `db` already uses** (`equals`, `notEquals`, `lt`, `gt`,
+`contains`, `between`, `notBetween`, `isNull`, ...) rather than Drupal's `CONTAINS` / `IS NULL`. Two
+vocabularies with a mapping table between them is a table that goes stale; one vocabulary cannot. The
+shorthand `filter[field]=value` therefore means `equals`.
 
 ### Deep parsing is ours, in `jsonapi`
 
