@@ -11,7 +11,7 @@ already uses. Two runners is not the steady state and not a deliberate split.
 | --- | --- |
 | `@zeroxsolutions/routing` | vitest |
 | `@zeroxsolutions/typeid` | vitest |
-| `@zeroxsolutions/cosmic` | jest |
+| `@zeroxsolutions/cosmic` | vitest |
 | `@zeroxsolutions/db` | jest |
 | `@zeroxsolutions/jsonapi` | jest |
 
