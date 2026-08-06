@@ -60,10 +60,14 @@
 
 ## 7. Validation
 
-- [ ] 7.1 Assertion counts per project match before and after: 3 / 13 / 13 / 41 / 136, 206 in total -
+- [x] 7.1 Assertion counts per project match before and after: 3 / 13 / 13 / 41 / 136, 206 in total -
       measured after the `identity` removal, not derived from the earlier 233. A drop is a silently
       skipped suite, which reads as a faster test run.
-- [ ] 7.2 No spec file gained an import. `globals: true` is what makes this a config change rather
+      After: 3 / 13 / 13 / **42** / 136 = 207. Nothing dropped; `db` gained one, the Postgres
+      metacharacter case added at 5.1. Every other project is identical.
+- [x] 7.2 No spec file gained an import. `globals: true` is what makes this a config change rather
       than a 30-file edit; an added `import { describe }` means the config is wrong.
-- [ ] 7.3 All four targets green after every individual project move, not only after the last.
-- [ ] 7.4 Rule-audit the diff in both directions before each commit.
+      Verified across the five move commits: exactly one source line changed workspace-wide,
+      `jest.spyOn` -> `vi.spyOn`. No import added anywhere.
+- [x] 7.3 All four targets green after every individual project move, not only after the last.
+- [x] 7.4 Rule-audit the diff in both directions before each commit.
