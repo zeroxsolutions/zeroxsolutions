@@ -71,19 +71,15 @@
   "release": {
     "projectsRelationship": "independent",
     "version": {
-      "fallbackCurrentVersionResolver": "disk",
-      "git": {
-        "commit": true,
-        "tag": true
-      }
+      "fallbackCurrentVersionResolver": "disk"
+    },
+    "git": {
+      "commit": true,
+      "tag": true
     },
     "changelog": {
       "workspaceChangelog": false,
-      "projectChangelogs": true,
-      "git": {
-        "commit": true,
-        "tag": true
-      }
+      "projectChangelogs": true
     }
   },
   "analytics": false
