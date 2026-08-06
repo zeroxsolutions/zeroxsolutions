@@ -1,12 +1,14 @@
 ## 1. Clear the way for the fourth target
 
-- [ ] 1.1 Raise `@types/node` to `^24`, the major `.tool-versions` pins (`nodejs 24.14.1`). Confirm
+- [x] 1.1 Raise `@types/node` to `^24`, the major `.tool-versions` pins (`nodejs 24.14.1`). Confirm
       the two `node:sqlite` TS2591 errors clear, and that no project gained an error from the jump.
       Commit alone - a four-major bump touching every project deserves its own revert.
-- [ ] 1.2 Fix `db`'s remaining error: the unused `id` in `base/d1/unit-of-work.spec.ts:113`.
+      Done at `^24.13.3`. The jump DID gain errors: three TS2345 in the same spec, because a typed
+      `node:sqlite` makes the fake's use of it checkable for the first time. Fixed at the seam.
+- [x] 1.2 Fix `db`'s remaining error: the unused `id` in `base/d1/unit-of-work.spec.ts:113`.
 - [x] 1.3 `identity` removed in a preceding commit, taking its two `src/bindings/hono.spec.ts` errors
       with it. Five projects remain.
-- [ ] 1.4 Confirm `pnpm nx run-many -t typecheck` is green across the five remaining projects.
+- [x] 1.4 Confirm `pnpm nx run-many -t typecheck` is green across the five remaining projects.
 
 ## 2. Close the gate
 

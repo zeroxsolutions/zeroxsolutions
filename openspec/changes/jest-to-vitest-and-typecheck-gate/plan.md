@@ -58,8 +58,10 @@ existing tests without changing what they assert; its check is the assertion cou
 
 ## Validation Per Step
 
-1. The error list shrinks by exactly the two `node:sqlite` TS2591 entries and gains nothing. A new
-   error anywhere means the major jump moved something else - report it before continuing.
+1. The two `node:sqlite` TS2591 entries clear. Measured: the list then GAINED three TS2345 in the same
+   spec, because a typed `node:sqlite` makes the fake's use of it checkable - reported before
+   continuing, per this step. A new error in any OTHER project would be the major jump moving
+   something unrelated, and none appeared.
 2. `db` typecheck reports only what step 1 left.
 3. Already observed: `identity` gone from `nx show projects`, nothing else moved.
 4. Five projects, zero errors.

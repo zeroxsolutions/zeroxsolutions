@@ -22,10 +22,13 @@ Measured against installed artifacts and the registry, not recalled:
   22.20.1 (1) and 24.13.3 (1). The root declares `20.19.9`; AffiTrack declares `^22.0.0`.
 - **`.tool-versions` pins `nodejs 24.14.1`** in this repo, in AffiTrack, and in nx-scaffold. That file
   is the authority on which Node actually runs, and it says 24 everywhere.
-- **The errors are now 3, not 5.** `identity` was removed in a preceding commit (`@nx/workspace:remove`),
-  taking its two with it, so this change inherits a five-project workspace and a shorter list: `db`'s
+- **The errors were 3, and clearing them uncovered 3 more.** `identity` was removed in a preceding
+  commit (`@nx/workspace:remove`), taking its two with it, leaving `db`'s
   `base/d1/unit-of-work.spec.ts` (TS2591 `node:sqlite`, TS6138 unused `id`) and `utils/filter.spec.ts`
-  (TS2591 `node:sqlite`). Two of the three are the same missing declaration.
+  (TS2591 `node:sqlite`). Raising `@types/node` then took the count to **4**, not 1: an untyped
+  `node:sqlite` had also made the fake's *use* of it uncheckable, and three `bind`/`run`/`all` call
+  sites passing `unknown[]` where `SQLInputValue[]` is required became visible at once. Six errors
+  were really in the tree, not five - and the count could only be known after the declaration arrived.
 
 ## Goals / Non-Goals
 
@@ -115,9 +118,10 @@ pair jest could not satisfy at once.
 
 ## Migration Plan
 
-1. Raise `@types/node` to `^24`, matching the `nodejs 24.14.1` that `.tool-versions` pins; confirm the
-   two `node:sqlite` errors clear and nothing else moves.
-2. Fix `db`'s remaining spec-file type error - the unused `id`.
+1. Raise `@types/node` to `^24`, matching the `nodejs 24.14.1` that `.tool-versions` pins. Expect the
+   two `node:sqlite` errors to clear - and expect the count to rise, not fall to 1: the declaration
+   also makes the spec's use of the module checkable.
+2. Fix what step 1 exposed, and `db`'s unused `id`.
 3. Add `typecheck` to `.husky/pre-commit`; prove it by reintroducing one fixed error and watching the
    commit be refused.
 4. Install `@nx/vitest` and `vitest`; register the plugin in `nx.json`.

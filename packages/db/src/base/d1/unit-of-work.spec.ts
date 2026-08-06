@@ -111,7 +111,6 @@ class LinkCreated {
  */
 class LinkAggregate {
   private readonly events: DomainEvent[] = [];
-  constructor(private readonly id: string) {}
   protected raise(event: DomainEvent): void {
     this.events.push(event);
   }
@@ -119,7 +118,7 @@ class LinkAggregate {
     return this.events.splice(0);
   }
   static create(id: string): LinkAggregate {
-    const agg = new LinkAggregate(id);
+    const agg = new LinkAggregate();
     agg.raise(new LinkCreated(id));
     return agg;
   }
