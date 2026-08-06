@@ -35,9 +35,9 @@
 
 ## 4. Remove what jest left
 
-- [ ] 4.1 Drop `jest`, `@swc/jest`, `ts-jest`, `@types/jest`, `jest-environment-node` and `jest-util`
+- [x] 4.1 Drop `jest`, `@swc/jest`, `ts-jest`, `@types/jest`, `jest-environment-node` and `jest-util`
       from the root; confirm no `jest.config.cts`, `.spec.swcrc`, or `jest.preset.js` remains.
-- [ ] 4.2 Remove the two `eslint-disable` directives eslint already reports as unused in
+- [x] 4.2 Remove the two `eslint-disable` directives eslint already reports as unused in
       `cosmic/jest.config.cts` and `typeid/jest.config.cts` - they go with the files, which clears the
       only two lint warnings the workspace currently emits.
 
@@ -54,7 +54,7 @@
 
 - [x] 6.1 While sections 3 to 5 are in flight, keep an `AGENTS.md` naming which projects have moved
       and what closes the split.
-- [ ] 6.2 Once every project has moved, reduce it to the steady-state statement: one runner, vitest,
+- [x] 6.2 Once every project has moved, reduce it to the steady-state statement: one runner, vitest,
       and the four gate targets. A document written as temporary scaffolding is the kind that
       survives stale.
 
