@@ -12,9 +12,11 @@
 
 ## 2. Close the gate
 
-- [ ] 2.1 Add `typecheck` to `.husky/pre-commit`, between `lint` and `build`.
-- [ ] 2.2 Prove it refuses: reintroduce one error fixed in section 1, attempt a commit, confirm the
+- [x] 2.1 Add `typecheck` to `.husky/pre-commit`, between `lint` and `build`.
+- [x] 2.2 Prove it refuses: reintroduce one error fixed in section 1, attempt a commit, confirm the
       hook rejects it and names the file and line, remove the error, confirm the commit proceeds.
+      Proven in three steps, not two: the error was first committed successfully under the
+      three-target hook, so the hole is observed rather than asserted. Output in the 2.1 commit body.
 
 ## 3. Move the runner, project by project
 
