@@ -1,7 +1,9 @@
 ## Completion Decision
 
-complete - all 23 tasks done, `lint` / `build` / `test` green across all six projects (233 tests).
-`typecheck` is red on 5 errors, none of them this change's logic; detailed under Residual Risks.
+complete - all 24 tasks done. `lint` / `build` / `test` were green across all six projects
+(233 tests) when this change landed, with `typecheck` red on 5 errors, none of them this change's
+logic. Task 4.6 could not close on that. It closes now: `jest-to-vitest-and-typecheck-gate` fixed
+every one of those errors and put `typecheck` in the hook, so all four targets are green.
 
 Not released. The `nx release` specifier anomaly from `review.md` is unresolved, so no version yet
 claims this break.
@@ -9,7 +11,8 @@ claims this break.
 ## Commands Run
 
 - `pnpm nx run-many -t lint build test` - 6 projects, 233 tests, green
-- `pnpm nx run-many -t typecheck --skip-nx-cache` - 5 errors, all in spec files
+- `pnpm nx run-many -t typecheck --skip-nx-cache` - 5 errors, all in spec files; cleared later by
+  `jest-to-vitest-and-typecheck-gate`, which is when task 4.6 closed
 - `pnpm nx sync` - needed once, after the type-only devDependency added a project reference
 
 ## Manual Checks
@@ -100,20 +103,9 @@ necessarily a typecheck that passed.
 
 ## Residual Risks
 
-- **`typecheck` is red, 5 errors, all in spec files.** Two in `identity` (`bindings/hono.spec.ts`) and
-  two in `db` (`base/d1/unit-of-work.spec.ts`) predate this change. The fifth is `db`'s
-  `utils/filter.spec.ts` importing `node:sqlite` - **added here**, and the same hole: the root
-  declares `@types/node@20.19.9`, which ships no `sqlite.d.ts`. A missing declaration, not a type
-  error; the suite is green because `@swc/jest` strips types. Not fixed here - bumping the root
-  `@types/node` is a workspace-wide decision raised and rejected in an earlier session, and the
-  pre-commit hook does not run `typecheck` anyway. That hook gap is its own outstanding item.
 - **The conformance assertion is held by a devDependency that reads as unused.** Nothing imports
   `@zeroxsolutions/jsonapi` in `db`'s shipped code - only two type positions in one spec file. Removing
   it as "unused" silently frees the two shapes to drift.
-- **Postgres is verified on emitted SQL, not by execution.** PGlite dynamic-imports inside Jest's VM
-  and needs `--experimental-vm-modules`; that flag makes Jest treat `uuid@14` as a real ES Module and
-  `base/d1/unit-of-work.spec.ts` then fails to load (measured both ways). `uuid@14` is ESM-only with no
-  CJS entry, so no `moduleNameMapper` rescues it.
 - **The unguarded `parseJsonApiQuery` was deleted, not deprecated.** Leaving an unguarded parser beside
   a guarded one means someone reaches for the shorter name. Any out-of-repo caller breaks outright,
   which is the intended failure - silently keeping the permit-list-free path was the alternative.

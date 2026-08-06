@@ -61,11 +61,13 @@
 - [x] 4.2 Separate the three fieldset states in one test: `fields[TYPE]=` empty, `fields[TYPE]=a,b`,
       and the type unmentioned.
 - [x] 4.3 Execute `contains` / `startsWith` / `endsWith` against a real SQLite and assert a value of
-      `%` matches one row, not all. Postgres is verified on the emitted SQL and its bound parameters
-      instead - `design.md` records why an in-process Postgres cannot run under this Jest setup.
+      `%` matches one row, not all. Postgres was verified on the emitted SQL and its bound parameters
+      at the time, a jest constraint; it runs against a real Postgres now - see
+      `jest-to-vitest-and-typecheck-gate`.
 - [x] 4.4 Round-trip a query object carrying a page window, sort clauses and a group of alternatives
       through render then parse, and assert equality with the original.
 - [x] 4.5 Assert `(a OR b) AND c` reaches SQL as one nested condition, and that an unresolvable field
       throws rather than returning rows - for a filter condition and for a sort clause alike.
-- [ ] 4.6 Run `pnpm nx run-many -t lint typecheck build test` and rule-audit the staged diff in both
-      directions before committing.
+- [x] 4.6 Run `pnpm nx run-many -t lint typecheck build test` and rule-audit the staged diff in both
+      directions before committing. Held open while `typecheck` was red on 5 pre-existing spec-file
+      errors; all four green since `jest-to-vitest-and-typecheck-gate`.
