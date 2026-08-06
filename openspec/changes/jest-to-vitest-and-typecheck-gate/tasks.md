@@ -4,8 +4,8 @@
       the two `node:sqlite` TS2591 errors clear, and that no project gained an error from the jump.
       Commit alone - a four-major bump touching every project deserves its own revert.
 - [ ] 1.2 Fix `db`'s remaining error: the unused `id` in `base/d1/unit-of-work.spec.ts:113`.
-- [ ] 1.3 Rebase onto the commit deleting `identity`, which another session is pushing. Its two errors
-      in `src/bindings/hono.spec.ts` leave with it; touch neither its code nor its tests.
+- [x] 1.3 `identity` removed in a preceding commit, taking its two `src/bindings/hono.spec.ts` errors
+      with it. Five projects remain.
 - [ ] 1.4 Confirm `pnpm nx run-many -t typecheck` is green across the five remaining projects.
 
 ## 2. Close the gate
@@ -54,9 +54,9 @@
 
 ## 7. Validation
 
-- [ ] 7.1 Assertion counts per project match before and after: 3 / 13 / 13 / 41 / 136. Re-measure the
-      baseline after the `identity` deletion lands rather than subtracting its 27 from 233. A drop is
-      a silently skipped suite, which reads as a faster test run.
+- [ ] 7.1 Assertion counts per project match before and after: 3 / 13 / 13 / 41 / 136, 206 in total -
+      measured after the `identity` removal, not derived from the earlier 233. A drop is a silently
+      skipped suite, which reads as a faster test run.
 - [ ] 7.2 No spec file gained an import. `globals: true` is what makes this a config change rather
       than a 30-file edit; an added `import { describe }` means the config is wrong.
 - [ ] 7.3 All four targets green after every individual project move, not only after the last.

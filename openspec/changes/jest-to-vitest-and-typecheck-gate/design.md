@@ -1,8 +1,8 @@
 ## Context
 
-Six library projects on jest 30 with `@swc/jest`, consumed by one product on vitest. The pre-commit
+Five library projects on jest 30 with `@swc/jest`, consumed by one product on vitest. The pre-commit
 hook runs `lint build test` - three of the four targets the rules name - and the missing one is the
-only target that reads a spec file. Five type errors sit in spec files right now, none ever reported
+only target that reads a spec file. Three type errors sit in spec files right now, none ever reported
 by a commit.
 
 ### Confirmed facts
@@ -22,11 +22,10 @@ Measured against installed artifacts and the registry, not recalled:
   22.20.1 (1) and 24.13.3 (1). The root declares `20.19.9`; AffiTrack declares `^22.0.0`.
 - **`.tool-versions` pins `nodejs 24.14.1`** in this repo, in AffiTrack, and in nx-scaffold. That file
   is the authority on which Node actually runs, and it says 24 everywhere.
-- **The current 5 errors**: `identity/src/bindings/hono.spec.ts` (TS2571 `Object is of type 'unknown'`,
-  TS2769 no overload matches) and `db` (`base/d1/unit-of-work.spec.ts` TS2591 `node:sqlite` + TS6138
-  unused `id`; `utils/filter.spec.ts` TS2591 `node:sqlite`). **Two of the five leave with the
-  package**: `identity` is being deleted by a separate session, so this change touches neither its
-  code nor its tests and inherits a five-project workspace.
+- **The errors are now 3, not 5.** `identity` was removed in a preceding commit (`@nx/workspace:remove`),
+  taking its two with it, so this change inherits a five-project workspace and a shorter list: `db`'s
+  `base/d1/unit-of-work.spec.ts` (TS2591 `node:sqlite`, TS6138 unused `id`) and `utils/filter.spec.ts`
+  (TS2591 `node:sqlite`). Two of the three are the same missing declaration.
 
 ## Goals / Non-Goals
 
@@ -46,7 +45,7 @@ Measured against installed artifacts and the registry, not recalled:
 
 ### `@types/node` follows `.tool-versions`, which says 24
 
-`20.x` cannot supply `node:sqlite` at any patch, so two of the five errors are unfixable while it
+`20.x` cannot supply `node:sqlite` at any patch, so two of the three errors are unfixable while it
 stands. The version to move to is **not** a judgement call: `.tool-versions` pins `nodejs 24.14.1`,
 so `@types/node` goes to `^24`. Types describe the runtime, and the runtime is pinned in a file.
 
@@ -61,7 +60,7 @@ its repo, and this repo's `.tool-versions` pins no `pnpm` where AffiTrack and nx
 
 ### The typecheck errors are fixed BEFORE the hook gains its fourth target
 
-The hook gates every commit, including this change's own. Adding `typecheck` while five errors stand
+The hook gates every commit, including this change's own. Adding `typecheck` while any error stands
 means nothing commits, so the order is forced: fix, then gate, then migrate. The reverse order has no
 green state to work from.
 
@@ -100,10 +99,9 @@ pair jest could not satisfy at once.
 
 ## Risks / Trade-offs
 
-- **`identity` blocks the gate and is slated for removal.** Two of the five errors are in a package
-  the user has said will be deleted. Fixing a package on its way out is wasted work; leaving it red
-  blocks the fourth target for every other project. See Open Questions - this needs a decision before
-  the gate step, not during it.
+- **One project's red typecheck blocks the hook for every other project.** That is what `identity`
+  demonstrated before it was removed, and it stays true of the three remaining errors: the gate is
+  all-or-nothing, so `db` alone can hold the fourth target back from the whole workspace.
 - **`globals: true` hides a real difference.** It keeps specs unedited, which is the goal, but it also
   means nothing in the diff records that the globals now come from vitest. A reader grepping for
   `describe` finds no import in either world.
@@ -112,15 +110,14 @@ pair jest could not satisfy at once.
   would leave the hole open under a new name.
 - **The hook gets slower by one target.** `typecheck` depends on `build`, so it is not free. That is
   the cost of the gate being honest about what it proves.
-- **Six `tsconfig.spec.json` files change `types`** from `["jest", "node"]` to the vitest set. A
+- **Five `tsconfig.spec.json` files change `types`** from `["jest", "node"]` to the vitest set. A
   project whose spec relied on a jest-only global fails at that step rather than at the end.
 
 ## Migration Plan
 
 1. Raise `@types/node` to `^24`, matching the `nodejs 24.14.1` that `.tool-versions` pins; confirm the
    two `node:sqlite` errors clear and nothing else moves.
-2. Fix `db`'s remaining spec-file type error. Wait for the `identity` deletion to land; its two errors
-   leave with it, and nothing here edits that package.
+2. Fix `db`'s remaining spec-file type error - the unused `id`.
 3. Add `typecheck` to `.husky/pre-commit`; prove it by reintroducing one fixed error and watching the
    commit be refused.
 4. Install `@nx/vitest` and `vitest`; register the plugin in `nx.json`.
@@ -135,11 +132,10 @@ Rollback is per step: every commit is green on four targets, so any step can be 
 
 ## Open Questions
 
-- **Does deleting `identity` reach AffiTrack?** No, measured: AffiTrack pins
-  `'@zeroxsolutions/identity': '0.1.0'` in its catalog and resolves it from the registry, where 0.1.0
-  is published. Its 8 import sites keep compiling against the published artifact after the source
-  leaves this repo. What is NOT settled is when AffiTrack stops depending on a package nobody
-  maintains - that is the Better Auth migration, and it is not this change.
+- **When does AffiTrack stop depending on `identity`?** Its source is gone from this repo, but
+  AffiTrack still resolves `0.1.0` from the registry at 8 sites including the auth gate and RBAC, and
+  0.1.0 stays published. So nothing is broken and nothing is maintained either. Answering it is the
+  Better Auth migration, not this change.
 - **Should `nx.json` register `@nx/vitest` once or twice?** AffiTrack needs two because it has `*-e2e`
   projects. This workspace has none today, so one registration is correct now - and will be wrong the
   day an e2e project appears.

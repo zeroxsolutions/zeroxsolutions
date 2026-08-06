@@ -1,11 +1,10 @@
 ## Readiness Decision
 
-ready with conditions
+ready
 
-The runner half is fully specified and every fact it rests on was measured - the generator's output
-read from AffiTrack's generated config, `@nx/vitest@23.1.1`'s existence, and which `@types/node`
-majors ship `sqlite.d.ts`. The gate half has one unanswered question that blocks a specific step, not
-the change: see Blocked By.
+Every fact this rests on was measured - the generator's output read from AffiTrack's generated config,
+`@nx/vitest@23.1.1`'s existence, and which `@types/node` majors ship `sqlite.d.ts`. The one condition
+it carried, the `identity` deletion, has been discharged.
 
 ## Execution Mode
 
@@ -34,10 +33,10 @@ Every step edits shared root config - `package.json`, `nx.json`, `tsconfig.base.
 the husky hook. Two projects converted in parallel conflict on that surface even though the projects
 are unrelated.
 
-**A second session is working in this repository**, deleting `identity`. That commit touches the same
-shared surface, so rebase onto it before starting step 1 rather than merging around it later - and do
-not begin the `@types/node` bump while it is in flight, since both rewrite the root manifest and the
-lockfile.
+**Another session was reported to be working in this repository.** It had not landed the `identity`
+deletion, so this session did it. Worth keeping in mind for the rest of the change: every step here
+rewrites the root manifest and the lockfile, which is the surface two sessions cannot share - check
+for incoming commits before starting a step rather than merging around one afterwards.
 
 ## Worktree Mode
 
@@ -48,25 +47,23 @@ its whole method is landing on the shared config one step at a time.
 
 ## Blocked By
 
-- **Another session's commit deleting `identity`, and only for the hook step.** Its two type errors
-  leave with the package, so this change edits neither its code nor its tests. Until that commit
-  lands, adding `typecheck` to the hook would stop every commit in the workspace, including this
-  change's own. Everything else is unblocked.
+none
 
-  Confirmed safe to delete, and it was worth confirming: AffiTrack imports `identity` at 8 sites
-  including the auth gate and RBAC, but pins it at `0.1.0` **from the registry** through its catalog,
-  where 0.1.0 is published. Those sites keep compiling against the published artifact after the source
-  leaves. What that does not settle is when AffiTrack stops depending on a package nobody maintains -
-  that is the Better Auth migration, and it is not this change.
+The `identity` blocker is gone: the package was removed in a preceding commit and its two type errors
+went with it. Confirming that deletion was safe was worth doing rather than assuming - AffiTrack
+imports it at 8 sites including the auth gate and RBAC, but pins `0.1.0` **from the registry** through
+its catalog, and 0.1.0 stays published, so those sites keep compiling against the published artifact.
+
+Three errors remain, all in `db`, and this change fixes them. Nothing is waiting on anyone.
 
 ## Validation Focus
 
 - **The gate refuses.** Reintroduce one fixed type error, attempt a commit, confirm refusal names the
   file and line, remove it, confirm the commit proceeds. Nothing else proves the fourth target is
   wired.
-- **Assertion counts per project, before and after each move.** 3 / 13 / 13 / 41 / 136 once `identity`
-  and its 27 are gone - re-measure after that commit rather than subtracting. A drop is a silently
-  skipped suite, which reads as a faster test run.
+- **Assertion counts per project, before and after each move.** Measured after the `identity` removal:
+  3 / 13 / 13 / 41 / 136, 206 in total. A drop is a silently skipped suite, which reads as a faster
+  test run.
 - **All four targets after every single project move**, not only after the last. A step that leaves
   `typecheck` red has broken the workspace for the next step.
 - **PGlite and `unit-of-work.spec.ts` green in the same run.** Separately proves nothing: jest could
@@ -84,7 +81,7 @@ its whole method is landing on the shared config one step at a time.
   judgement call - `.tool-versions` pins `nodejs 24.14.1` - but a four-major jump can surface
   unrelated type errors anywhere the moment it lands. That is why it is step 1, alone and committed
   on its own.
-- **Six `tsconfig.spec.json` files change their `types` array.** A spec relying on a jest-only global
+- **Five `tsconfig.spec.json` files change their `types` array.** A spec relying on a jest-only global
   fails at its own project's step - which is the design working, but it will look like the migration
   breaking things.
 - **`AGENTS.md` is added to be deleted.** A document written as temporary scaffolding is exactly the

@@ -6,9 +6,11 @@ Two separate problems that share one fix, and neither is visible from a green bu
 `lint build test`. `typecheck` is missing, and it is the one target that reads a spec file: the lib
 build excludes `*.spec.ts`, and `@swc/jest` transpiles per file, stripping types without checking
 them. So a type error in a spec passes every check this repo runs, and errors accumulate there
-silently because nothing ever reports them. Measured today: **5 errors, all in spec files**, in two
-projects - two in `identity/src/bindings/hono.spec.ts`, three in `db` (two in
-`base/d1/unit-of-work.spec.ts`, one in `utils/filter.spec.ts`). None was reported by a commit.
+silently because nothing ever reports them. Measured: **5 errors, all in spec files**, in two projects
+- and none had ever been reported by a commit. Two left with `identity` when that package was removed,
+so **3 remain**, all in `db`: two in `base/d1/unit-of-work.spec.ts`, one in `utils/filter.spec.ts`.
+That an unrelated deletion cleared 40% of them is the point, not a consolation - nobody was tracking
+the number because nothing was counting it.
 
 **The workspace runs a different test runner from the product that consumes it.** These libraries are
 on jest; AffiTrack, the only consumer, is on vitest. That split costs twice - every tooling decision
@@ -25,9 +27,9 @@ touch the same files, and doing them separately means editing every `tsconfig.sp
 ## What Changes
 
 **The gate gains its fourth target.** `typecheck` joins `lint build test` in the husky hook, and the
-5 existing errors are fixed rather than suppressed. One of them - `node:sqlite` having no type
-declarations - is not a code defect but a `@types/node@20.19.9` that predates the module; resolving
-it is a version decision, made explicitly rather than by a bare bump.
+3 remaining errors are fixed rather than suppressed. Two of them - `node:sqlite` having no type
+declarations - are not a code defect but a `@types/node@20.19.9` that predates the module; resolving
+that is a version decision, made explicitly rather than by a bare bump.
 
 **Every project moves from jest to vitest**, through `@nx/vitest`'s configuration generator rather
 than by hand-written config, matching what AffiTrack already runs. `jest.config.cts`, `.spec.swcrc`,
@@ -45,7 +47,7 @@ closes the split - and it is deleted or reduced to the steady state once every p
 - `pnpm nx run-many -t lint typecheck build test` is green, and the husky hook runs all four.
 - Deleting a `typecheck` fix and committing is refused by the hook - the gate is proven by failing.
 - Every project's `test` target runs vitest; no `jest.config.cts` and no jest dependency remains.
-- Test count does not drop: 233 assertions pass before and after, per project.
+- Test count does not drop: 206 assertions pass before and after, per project.
 - A PGlite-backed Postgres test runs, and `base/d1/unit-of-work.spec.ts` still passes alongside it -
   the pair that jest could not satisfy at once.
 - Each intermediate commit is green on all four targets, not just the last one.
@@ -75,8 +77,8 @@ closes the split - and it is deleted or reduced to the steady state once every p
 
 ## Impact
 
-- **Every project.** All six get a new test config and lose their jest one; all six `tsconfig.spec.json`
-  files are touched.
+- **Every project.** All five get a new test config and lose their jest one; all five
+  `tsconfig.spec.json` files are touched.
 - **The pre-commit hook**, which gets slower by one target. That is the cost of the gate being honest.
 - **Root `package.json`**: jest, `@swc/jest`, `ts-jest`, `@types/jest`, `jest-environment-node` and
   `jest-util` out; `vitest` and `@nx/vitest` in. `@types/node` is a decision this change must make,

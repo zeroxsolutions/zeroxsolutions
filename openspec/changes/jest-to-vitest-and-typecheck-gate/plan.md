@@ -1,8 +1,8 @@
 ## Scope
 
-The whole change: clear the five spec-file type errors, add `typecheck` to the pre-commit hook, move
-all six projects from jest to vitest one at a time, remove jest, and collect the one payoff the runner
-change buys - a Postgres test that executes.
+The whole change: clear the three remaining spec-file type errors, add `typecheck` to the pre-commit
+hook, move all five projects from jest to vitest one at a time, remove jest, and collect the one
+payoff the runner change buys - a Postgres test that executes.
 
 ## Covers
 
@@ -28,11 +28,10 @@ existing tests without changing what they assert; its check is the assertion cou
 
 **Phase A - clear the way (the hook still runs three targets, so these can land)**
 
-1. Raise `@types/node` to `^24`. Run typecheck across all six projects and diff the error list against
-   today's five. `(1.1)`
+1. Raise `@types/node` to `^24`. Run typecheck across all five projects and diff the error list against
+   today's three. `(1.1)`
 2. Fix `db`'s unused `id` at `base/d1/unit-of-work.spec.ts:113`. `(1.2)`
-3. **Wait for the `identity` deletion** another session is pushing, and rebase onto it. Its two errors
-   leave with the package; edit neither its code nor its tests. `(1.3)`
+3. Done: `identity` was removed in a preceding commit and its two errors left with it. `(1.3)`
 4. Confirm `nx run-many -t typecheck` is green across the five remaining projects. `(1.4)`
 
 **Phase B - close the gate (red first, and deliberately)**
@@ -62,8 +61,7 @@ existing tests without changing what they assert; its check is the assertion cou
 1. The error list shrinks by exactly the two `node:sqlite` TS2591 entries and gains nothing. A new
    error anywhere means the major jump moved something else - report it before continuing.
 2. `db` typecheck reports only what step 1 left.
-3. `identity` is gone from `nx show projects` and from the workspace globs; nothing in this repo
-   referenced it, so nothing else should move.
+3. Already observed: `identity` gone from `nx show projects`, nothing else moved.
 4. Five projects, zero errors.
 5. Hook file lists four targets in order.
 6. Red: commit refused, message names file and line. Green: same commit accepted once the error is
@@ -85,10 +83,10 @@ existing tests without changing what they assert; its check is the assertion cou
 - `package.json` - `@types/node`, the vitest deps in, the jest deps out
 - `.husky/pre-commit` - the fourth target
 - `nx.json` - the `@nx/vitest` registration
-- `packages/*/vitest.config.mts` - generated, six of them
+- `packages/*/vitest.config.mts` - generated, five of them
 - `packages/*/tsconfig.spec.json` - `types` moves from `["jest", "node"]` to the vitest set
 - `packages/*/jest.config.cts`, `packages/*/.spec.swcrc`, `jest.preset.js` - deleted
-- `packages/identity/src/bindings/hono.spec.ts`, `packages/db/src/base/d1/unit-of-work.spec.ts` - the fixes
+- `packages/db/src/base/d1/unit-of-work.spec.ts` - the fix
 - `packages/db/src/utils/filter.spec.ts` - Postgres raised to execution
 - `openspec/changes/json-api-query-surface/design.md` - the claim step 12 falsifies
 - `AGENTS.md` - new, then reduced
@@ -117,6 +115,5 @@ Verification Mode is retained-required, so the evidence stays executable in the 
 
 ## Execution Notes
 
-Phase A can land before the `identity` decision arrives - steps 1 and 2 are independent of it. Only
-step 5 must wait, because adding `typecheck` to the hook while any error stands means nothing in the
-workspace can commit, including the fix itself.
+Step 5 is the only ordering constraint left: adding `typecheck` to the hook while any error stands
+means nothing in the workspace can commit, including the fix itself.
