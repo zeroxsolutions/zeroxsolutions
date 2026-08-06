@@ -27,7 +27,7 @@
       `ciTargetName: test-ci` AffiTrack's older 23.0.1 registration lacks - kept as generated.
 - [x] 3.2 `routing` (3 tests): `nx g @nx/vitest:configuration --dry-run` first, read the file list,
       then run it; delete `jest.config.cts` and `.spec.swcrc`; all four targets green; commit.
-- [ ] 3.3 `typeid` (13 tests), same sequence.
+- [x] 3.3 `typeid` (13 tests), same sequence.
 - [ ] 3.4 `cosmic` (13 tests), same sequence.
 - [ ] 3.5 `db` (41 tests), same sequence.
 - [ ] 3.6 `jsonapi` (136 tests), same sequence. Largest last, so a systemic problem surfaces on the

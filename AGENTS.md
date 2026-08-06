@@ -10,7 +10,7 @@ already uses. Two runners is not the steady state and not a deliberate split.
 | Project | Runner |
 | --- | --- |
 | `@zeroxsolutions/routing` | vitest |
-| `@zeroxsolutions/typeid` | jest |
+| `@zeroxsolutions/typeid` | vitest |
 | `@zeroxsolutions/cosmic` | jest |
 | `@zeroxsolutions/db` | jest |
 | `@zeroxsolutions/jsonapi` | jest |
