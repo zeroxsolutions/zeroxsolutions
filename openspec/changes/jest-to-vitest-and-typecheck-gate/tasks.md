@@ -1,0 +1,63 @@
+## 1. Clear the way for the fourth target
+
+- [ ] 1.1 Raise `@types/node` to `^24`, the major `.tool-versions` pins (`nodejs 24.14.1`). Confirm
+      the two `node:sqlite` TS2591 errors clear, and that no project gained an error from the jump.
+      Commit alone - a four-major bump touching every project deserves its own revert.
+- [ ] 1.2 Fix `db`'s remaining error: the unused `id` in `base/d1/unit-of-work.spec.ts:113`.
+- [ ] 1.3 Resolve `identity`'s two errors in `src/bindings/hono.spec.ts` (TS2571, TS2769). Deleting
+      the package is ruled out - AffiTrack's `packages/api` imports it at 8 sites - so this is either
+      a fix or a documented exclusion. **Needs the user's decision; see `review.md` Blocked By.**
+- [ ] 1.4 Confirm `pnpm nx run-many -t typecheck` is green across all six projects.
+
+## 2. Close the gate
+
+- [ ] 2.1 Add `typecheck` to `.husky/pre-commit`, between `lint` and `build`.
+- [ ] 2.2 Prove it refuses: reintroduce one error fixed in section 1, attempt a commit, confirm the
+      hook rejects it and names the file and line, remove the error, confirm the commit proceeds.
+
+## 3. Move the runner, project by project
+
+- [ ] 3.1 Install `vitest` and `@nx/vitest` at the root and register `@nx/vitest` once in `nx.json`
+      with `testTargetName: test`. One registration, not AffiTrack's two - it needs the second only
+      for its `*-e2e` projects, and this workspace has none.
+- [ ] 3.2 `routing` (3 tests): `nx g @nx/vitest:configuration --dry-run` first, read the file list,
+      then run it; delete `jest.config.cts` and `.spec.swcrc`; all four targets green; commit.
+- [ ] 3.3 `typeid` (13 tests), same sequence.
+- [ ] 3.4 `cosmic` (13 tests), same sequence.
+- [ ] 3.5 `identity` (27 tests), same sequence.
+- [ ] 3.6 `db` (41 tests), same sequence.
+- [ ] 3.7 `jsonapi` (136 tests), same sequence. Largest last, so a systemic problem surfaces on the
+      3-test project rather than the 136-test one.
+
+## 4. Remove what jest left
+
+- [ ] 4.1 Drop `jest`, `@swc/jest`, `ts-jest`, `@types/jest`, `jest-environment-node` and `jest-util`
+      from the root; confirm no `jest.config.cts`, `.spec.swcrc`, or `jest.preset.js` remains.
+- [ ] 4.2 Remove the two `eslint-disable` directives eslint already reports as unused in
+      `cosmic/jest.config.cts` and `typeid/jest.config.cts` - they go with the files.
+
+## 5. Collect the payoff
+
+- [ ] 5.1 Re-add `@electric-sql/pglite` to `db` and raise the Postgres assertions in
+      `utils/filter.spec.ts` from emitted-SQL back to execution.
+- [ ] 5.2 Run `db`'s whole suite in one command and confirm the PGlite tests and
+      `base/d1/unit-of-work.spec.ts` pass together - the pair jest could not satisfy at once.
+- [ ] 5.3 Update `openspec/changes/json-api-query-surface/design.md`, whose "Confirmed API shapes"
+      section records that an in-process Postgres cannot run here. That stops being true at 5.2.
+
+## 6. Record where the split ended
+
+- [ ] 6.1 While sections 3 to 5 are in flight, keep an `AGENTS.md` naming which projects have moved
+      and what closes the split.
+- [ ] 6.2 Once every project has moved, reduce it to the steady-state statement: one runner, vitest,
+      and the four gate targets. A document written as temporary scaffolding is the kind that
+      survives stale.
+
+## 7. Validation
+
+- [ ] 7.1 Assertion counts per project match before and after: 3 / 13 / 13 / 27 / 41 / 136. A drop is
+      a silently skipped suite, which reads as a faster test run.
+- [ ] 7.2 No spec file gained an import. `globals: true` is what makes this a config change rather
+      than a 30-file edit; an added `import { describe }` means the config is wrong.
+- [ ] 7.3 All four targets green after every individual project move, not only after the last.
+- [ ] 7.4 Rule-audit the diff in both directions before each commit.
