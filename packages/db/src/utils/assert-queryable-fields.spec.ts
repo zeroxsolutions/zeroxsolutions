@@ -49,4 +49,65 @@ describe('assertQueryableFields', () => {
       assertQueryableFields<Row>({ filters: [{ field: 'accessCode', operator: 'equals', value: 'x' }] }, ALLOW),
     ).toThrow('Filtering by "accessCode" is not supported.');
   });
+
+  it('rejects a hidden field nested inside a group', () => {
+    expect(() =>
+      assertQueryableFields<Row>(
+        {
+          filters: [
+            {
+              conjunction: 'or',
+              children: [
+                { field: 'name', operator: 'equals', value: 'x' },
+                { field: 'accessCode', operator: 'equals', value: 'x' },
+              ],
+            },
+          ],
+        },
+        ALLOW,
+      ),
+      // Asserting the message, not just the type: a group node has no `field`, so a flat walk throws
+      // `InvalidQueryFilter(undefined)` and passes a type-only assertion without ever reading the child.
+    ).toThrow('Filtering by "accessCode" is not supported.');
+  });
+
+  it('accepts a group whose children are all whitelisted', () => {
+    expect(() =>
+      assertQueryableFields<Row>(
+        {
+          filters: [
+            {
+              conjunction: 'or',
+              children: [
+                { field: 'name', operator: 'equals', value: 'x' },
+                { field: 'name', operator: 'equals', value: 'y' },
+              ],
+            },
+          ],
+        },
+        ALLOW,
+      ),
+    ).not.toThrow();
+  });
+
+  it('rejects a hidden field nested two groups deep', () => {
+    expect(() =>
+      assertQueryableFields<Row>(
+        {
+          filters: [
+            {
+              conjunction: 'and',
+              children: [
+                {
+                  conjunction: 'or',
+                  children: [{ field: 'accessCode', operator: 'equals', value: 'x' }],
+                },
+              ],
+            },
+          ],
+        },
+        ALLOW,
+      ),
+    ).toThrow('Filtering by "accessCode" is not supported.');
+  });
 });

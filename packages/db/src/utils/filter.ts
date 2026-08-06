@@ -9,16 +9,20 @@ import {
   getTableColumns,
   gt,
   gte,
-  ilike,
   inArray,
+  is,
   isNotNull,
   isNull,
   lt,
   lte,
   ne,
-  notInArray
+  notBetween,
+  notInArray,
+  or,
+  sql
 } from 'drizzle-orm';
-import type { PgTable, TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
+import type { TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
+import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 
@@ -36,6 +40,7 @@ export const filterOperatorSchema = z.enum([
   'lt',
   'lte',
   'between',
+  'notBetween',
   'isNull',
   'isNotNull',
 ]);
@@ -64,6 +69,12 @@ export const filterValueSchema = z.discriminatedUnion('operator', [
       })
       .default({}),
   }),
+  // `notBetween` needs both bounds: an open-ended exclusion is `lt` or `gt`, which the set already has.
+  z.object({
+    field: z.string(),
+    operator: z.literal('notBetween'),
+    value: z.object({ from: primitiveValue, to: primitiveValue }),
+  }),
   z.object({
     field: z.string(),
     operator: z.enum(['isNull', 'isNotNull']),
@@ -71,27 +82,52 @@ export const filterValueSchema = z.discriminatedUnion('operator', [
   }),
 ]);
 
+/**
+ * A group joining child nodes by one conjunction. Its presence is what makes `(a OR b) AND c`
+ * expressible; a flat list of clauses can only ever be an `AND`.
+ */
+export interface FilterGroup {
+  conjunction: 'and' | 'or';
+  children: FilterNode[];
+}
+
+/** A node of a filter tree: a condition on a field, or a group of nodes. */
+export type FilterNode = z.infer<typeof filterValueSchema> | FilterGroup;
+
+export const filterGroupSchema: z.ZodType<FilterGroup> = z.object({
+  conjunction: z.enum(['and', 'or']),
+  get children() {
+    return z.array(filterNodeSchema);
+  },
+});
+
+/** A filter tree node: {@link filterValueSchema} or {@link filterGroupSchema}. */
+export const filterNodeSchema: z.ZodType<FilterNode> = z.union([
+  filterValueSchema,
+  filterGroupSchema,
+]);
+
+/** Whether a node joins children rather than comparing a field. */
+export function isFilterGroup(node: FilterNode): node is FilterGroup {
+  return 'conjunction' in node;
+}
+
 /** A single sort clause: a field and an `asc`/`desc` direction (defaults to `asc`). */
 export const orderByValueSchema = z.object({
   field: z.string(),
   direction: z.enum(['asc', 'desc']).default('asc'),
 });
 
-/** Shared list-query params — `search`, `limit`, `offset`, plus JSON-encoded `filters`/`orderBy` decoded into arrays. */
+/**
+ * Shared list-query params, already decoded. Decoding the wire belongs to whoever owns the wire; this
+ * schema validates the vocabulary. There is no `search`: a free-text term hides which field it
+ * searched, and the standard forbids the name outright - it is a `contains` condition on a named field.
+ */
 export const baseQuerySchema = z.object({
-  search: z.string().trim().optional(),
-  limit: z.coerce.number().int().max(200).positive().default(20).optional(),
-  offset: z.coerce.number().int().min(0).default(0).optional(),
-  filters: z
-    .string()
-    .transform((raw) => JSON.parse(raw))
-    .pipe(z.array(filterValueSchema))
-    .optional(),
-  orderBy: z
-    .string()
-    .transform((raw) => JSON.parse(raw))
-    .pipe(z.array(orderByValueSchema))
-    .optional(),
+  limit: z.number().int().max(200).positive().default(20).optional(),
+  offset: z.number().int().min(0).default(0).optional(),
+  filters: z.array(filterNodeSchema).optional(),
+  orderBy: z.array(orderByValueSchema).optional(),
 });
 
 /** A filter operator — inferred from {@link filterOperatorSchema}. */
@@ -114,21 +150,6 @@ export interface QueryableFields<TSelect> {
   sortable: readonly (keyof TSelect & string)[];
 }
 
-/**
- * Converts a parsed BaseQuery (with filters/orderBy as arrays) back to
- * the raw string format expected by hono hc clients.
- */
-export function serializeQuery<T extends Partial<BaseQuery>>(
-  query: T,
-): Omit<T, 'filters' | 'orderBy'> & { filters?: string; orderBy?: string } {
-  const { filters, orderBy, ...rest } = query;
-  return {
-    ...rest,
-    ...(filters !== undefined ? { filters: JSON.stringify(filters) } : {}),
-    ...(orderBy !== undefined ? { orderBy: JSON.stringify(orderBy) } : {}),
-  } as Omit<T, 'filters' | 'orderBy'> & { filters?: string; orderBy?: string };
-}
-
 /** Coerce string values to Date for timestamp/date columns */
 function coerceForColumn(column: Column, value: unknown): unknown {
   if (column.dataType === 'date' && typeof value === 'string') {
@@ -138,76 +159,147 @@ function coerceForColumn(column: Column, value: unknown): unknown {
   return value;
 }
 
+/** Any table this toolkit builds conditions against. */
+export type FilterableTable = PgTable<PgTableConfig> | SQLiteTable<SQLiteTableConfig>;
+
 /**
- * Build filter conditions from FilterValue array
+ * A `filter` or `sort` named a field the table does not hold. Raised rather than skipped: skipping a
+ * condition widens the result and skipping a sort reorders it, both silently answering a question
+ * nobody asked. A permit-list makes this unreachable from the wire, which is why reaching it is a
+ * programming error and not a client one.
+ */
+export class UnknownQueryField extends Error {
+  constructor(field: string) {
+    super(`No column resolves the field "${field}".`);
+  }
+}
+
+/**
+ * What a filter may reach. An options object rather than positional arguments, so widening the reach
+ * later - a `relations` field for dot-paths - adds to what is declared instead of breaking callers.
+ */
+export interface FilterQuery<TTable extends FilterableTable = FilterableTable> {
+  table: TTable;
+  filters?: FilterNode[] | undefined;
+}
+
+type Columns = Record<string, Column>;
+
+/** What the tree walk needs at every node: how to resolve a field, and which dialect will run it. */
+interface BuildContext {
+  columns: Columns;
+  caseInsensitiveOperator: boolean;
+}
+
+/**
+ * The character that makes the next one literal. Doubling as its own escape is why it is substituted
+ * first below - escaping `%` before `\` would then escape the backslash the first pass just added.
+ */
+const LIKE_ESCAPE = '\\';
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `${LIKE_ESCAPE}${character}`);
+}
+
+/**
+ * Postgres `LIKE` is case-sensitive and needs `ILIKE`; SQLite has no `ILIKE` at all and its `LIKE`
+ * is already case-insensitive for ASCII. Emitting one operator for both is what made these three
+ * operators a syntax error on D1.
+ */
+function textMatch(context: BuildContext, column: Column, pattern: string): SQL {
+  return context.caseInsensitiveOperator
+    ? sql`${column} ilike ${pattern} escape '\\'`
+    : sql`${column} like ${pattern} escape '\\'`;
+}
+
+function buildCondition(context: BuildContext, filter: FilterValue): SQL | undefined {
+  const column = context.columns[filter.field];
+  if (!column) throw new UnknownQueryField(filter.field);
+
+  switch (filter.operator) {
+    case 'equals':
+      return eq(column, filter.value);
+    case 'notEquals':
+      return ne(column, filter.value);
+    case 'contains':
+      return textMatch(context, column, `%${escapeLikePattern(String(filter.value))}%`);
+    case 'startsWith':
+      return textMatch(context, column, `${escapeLikePattern(String(filter.value))}%`);
+    case 'endsWith':
+      return textMatch(context, column, `%${escapeLikePattern(String(filter.value))}`);
+    case 'in':
+      return filter.value.length > 0 ? inArray(column, filter.value) : undefined;
+    case 'notIn':
+      return filter.value.length > 0 ? notInArray(column, filter.value) : undefined;
+    case 'gt':
+      return gt(column, coerceForColumn(column, filter.value));
+    case 'gte':
+      return gte(column, coerceForColumn(column, filter.value));
+    case 'lt':
+      return lt(column, coerceForColumn(column, filter.value));
+    case 'lte':
+      return lte(column, coerceForColumn(column, filter.value));
+    case 'between': {
+      const from =
+        filter.value.from !== undefined
+          ? gte(column, coerceForColumn(column, filter.value.from))
+          : undefined;
+      const to =
+        filter.value.to !== undefined
+          ? lte(column, coerceForColumn(column, filter.value.to))
+          : undefined;
+      return from && to ? and(from, to) : (from ?? to);
+    }
+    case 'notBetween':
+      return notBetween(
+        column,
+        coerceForColumn(column, filter.value.from),
+        coerceForColumn(column, filter.value.to),
+      );
+    case 'isNull':
+      return isNull(column);
+    case 'isNotNull':
+      return isNotNull(column);
+  }
+}
+
+function buildNodes(context: BuildContext, nodes: readonly FilterNode[]): SQL[] {
+  const conditions: SQL[] = [];
+  for (const node of nodes) {
+    const condition = isFilterGroup(node)
+      ? buildGroup(context, node)
+      : buildCondition(context, node);
+    if (condition) conditions.push(condition);
+  }
+  return conditions;
+}
+
+function buildGroup(context: BuildContext, group: FilterGroup): SQL | undefined {
+  const children = buildNodes(context, group.children);
+  if (children.length === 0) return undefined;
+  return group.conjunction === 'or' ? or(...children) : and(...children);
+}
+
+/**
+ * Builds one SQL condition from a filter tree. Nodes at the root join conjunctively; a group joins
+ * its children by its own conjunction.
  *
- * @param table - The drizzle table schema or map of table schemas
- * @param filters - Array of filter values to apply
- * @returns SQL condition or undefined if no valid filters
+ * @param query - the table to resolve fields against, and the tree to build
+ * @returns the condition, or `undefined` when the tree is empty
  * @example
  * ```ts
- * const filterCondition = buildFilterConditions(assessments, filters);
+ * buildFilterConditions({ table: assessments, filters });
  * ```
  */
-export function buildFilterConditions<TTable extends PgTable<PgTableConfig> | SQLiteTable<SQLiteTableConfig>>(
-  table: TTable,
-  filters: FilterValue[] | undefined,
-): SQL | undefined {
+export function buildFilterConditions<TTable extends FilterableTable>({
+  table,
+  filters,
+}: FilterQuery<TTable>): SQL | undefined {
   if (!filters || filters.length === 0) return undefined;
-  const conditions: SQL[] = [];
-  const columns = getTableColumns(table);
-
-  for (const filter of filters) {
-    const column = columns[filter.field];
-    if (!column) continue;
-
-    switch (filter.operator) {
-      case 'equals':
-        conditions.push(eq(column, filter.value));
-        break;
-      case 'notEquals':
-        conditions.push(ne(column, filter.value));
-        break;
-      case 'contains':
-        conditions.push(ilike(column, `%${filter.value}%`));
-        break;
-      case 'startsWith':
-        conditions.push(ilike(column, `${filter.value}%`));
-        break;
-      case 'endsWith':
-        conditions.push(ilike(column, `%${filter.value}`));
-        break;
-      case 'in':
-        if (filter.value.length > 0) conditions.push(inArray(column, filter.value));
-        break;
-      case 'notIn':
-        if (filter.value.length > 0) conditions.push(notInArray(column, filter.value));
-        break;
-      case 'gt':
-        conditions.push(gt(column, coerceForColumn(column, filter.value)));
-        break;
-      case 'gte':
-        conditions.push(gte(column, coerceForColumn(column, filter.value)));
-        break;
-      case 'lt':
-        conditions.push(lt(column, coerceForColumn(column, filter.value)));
-        break;
-      case 'lte':
-        conditions.push(lte(column, coerceForColumn(column, filter.value)));
-        break;
-      case 'between':
-        if (filter.value.from !== undefined) conditions.push(gte(column, coerceForColumn(column, filter.value.from)));
-        if (filter.value.to !== undefined) conditions.push(lte(column, coerceForColumn(column, filter.value.to)));
-        break;
-      case 'isNull':
-        conditions.push(isNull(column));
-        break;
-      case 'isNotNull':
-        conditions.push(isNotNull(column));
-        break;
-    }
-  }
-
+  const conditions = buildNodes(
+    { columns: getTableColumns(table) as Columns, caseInsensitiveOperator: is(table, PgTable) },
+    filters,
+  );
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
 
@@ -234,7 +326,7 @@ export function buildOrderBy<TTable extends PgTable<PgTableConfig> | SQLiteTable
   for (const item of orderBy) {
     const column = columns[item.field];
 
-    if (!column) continue;
+    if (!column) throw new UnknownQueryField(item.field);
 
     if (item.direction === 'desc') clauses.push(desc(column));
     else clauses.push(asc(column));

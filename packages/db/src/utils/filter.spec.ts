@@ -1,0 +1,272 @@
+import type { SQL } from 'drizzle-orm';
+import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
+import { drizzle as drizzlePgProxy } from 'drizzle-orm/pg-proxy';
+import {
+  integer as sqliteInteger,
+  sqliteTable,
+  text as sqliteText,
+} from 'drizzle-orm/sqlite-core';
+import { drizzle as drizzleSqlite } from 'drizzle-orm/sqlite-proxy';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  baseQuerySchema,
+  buildFilterConditions,
+  buildOrderBy,
+  filterValueSchema,
+  type FilterNode,
+  type OrderByValue,
+} from './filter.js';
+
+const ROWS = [
+  { id: '1', name: 'Turbo', price: 10, tag: 'a' },
+  { id: '2', name: 'turbo deluxe', price: 50, tag: 'b' },
+  { id: '3', name: '100% cotton', price: 5, tag: 'a' },
+  { id: '4', name: 'a_b plain', price: 99, tag: 'b' },
+];
+
+const sqliteItems = sqliteTable('items', {
+  id: sqliteText('id').primaryKey(),
+  name: sqliteText('name'),
+  price: sqliteInteger('price'),
+  tag: sqliteText('tag'),
+});
+
+const pgItems = pgTable('items', {
+  id: pgText('id').primaryKey(),
+  name: pgText('name'),
+  price: pgInteger('price'),
+  tag: pgText('tag'),
+});
+
+/**
+ * A real SQLite, so a condition that only type-checks is caught. `sqlite-proxy` over `node:sqlite`
+ * needs no dependency and no Jest ESM flag - see `design.md` for why Postgres cannot follow suit.
+ */
+function sqliteDb() {
+  const raw = new DatabaseSync(':memory:');
+  raw.exec('create table items (id text primary key, name text, price integer, tag text)');
+  for (const row of ROWS) {
+    raw.prepare('insert into items values (?, ?, ?, ?)').run(row.id, row.name, row.price, row.tag);
+  }
+  return drizzleSqlite(async (query, params, method) => {
+    const statement = raw.prepare(query);
+    if (method === 'run') return { rows: [] };
+    const rows = method === 'all' ? statement.all(...params) : [statement.get(...params)];
+    return { rows: rows.filter(Boolean).map((row: unknown) => Object.values(row as object)) };
+  });
+}
+
+const sqlite = sqliteDb();
+
+/** Never executes - the callback exists only so `.toSQL()` has a builder to come from. */
+const postgres = drizzlePgProxy(async () => {
+  throw new Error('the Postgres harness inspects SQL; it never runs a query');
+});
+
+const BY_ID: OrderByValue[] = [{ field: 'id', direction: 'asc' }];
+
+/** Ids of the rows a filter tree matches, from a real SQLite. Ordered, so a result is not row order. */
+function matching(filters: FilterNode[], orderBy: OrderByValue[] = BY_ID): Promise<string[]> {
+  return sqlite
+    .select()
+    .from(sqliteItems)
+    .where(buildFilterConditions({ table: sqliteItems, filters }))
+    .orderBy(...buildOrderBy(sqliteItems, orderBy))
+    .then((rows) => rows.map((row) => row.id));
+}
+
+/** The SQL and bound params a filter tree emits for Postgres. */
+function postgresSql(filters: FilterNode[]): { sql: string; params: unknown[] } {
+  return postgres
+    .select()
+    .from(pgItems)
+    .where(buildFilterConditions({ table: pgItems, filters }) as SQL)
+    .toSQL();
+}
+
+describe('buildFilterConditions', () => {
+  describe('a filter is a tree', () => {
+    it('joins a bare list of conditions conjunctively', async () => {
+      expect(
+        await matching([
+          { field: 'tag', operator: 'equals', value: 'a' },
+          { field: 'price', operator: 'gt', value: 6 },
+        ]),
+      ).toEqual(['1']);
+    });
+
+    it('joins a group of alternatives to a further condition', async () => {
+      expect(
+        await matching([
+          { field: 'tag', operator: 'equals', value: 'b' },
+          {
+            conjunction: 'or',
+            children: [
+              { field: 'price', operator: 'equals', value: 10 },
+              { field: 'price', operator: 'equals', value: 99 },
+            ],
+          },
+        ]),
+      ).toEqual(['4']);
+    });
+
+    it('preserves a group nested within a group', async () => {
+      expect(
+        await matching([
+          { field: 'tag', operator: 'equals', value: 'a' },
+          {
+            conjunction: 'or',
+            children: [
+              { field: 'price', operator: 'lt', value: 6 },
+              {
+                conjunction: 'and',
+                children: [
+                  { field: 'price', operator: 'gt', value: 6 },
+                  { field: 'price', operator: 'lt', value: 60 },
+                ],
+              },
+            ],
+          },
+        ]),
+      ).toEqual(['1', '3']);
+    });
+  });
+
+  describe('the operator set covers the deployed convention', () => {
+    it('excludes a range with notBetween', async () => {
+      expect(
+        await matching([{ field: 'price', operator: 'notBetween', value: { from: 10, to: 60 } }]),
+      ).toEqual(['3', '4']);
+    });
+
+    it('keeps between open-ended at the lower bound', async () => {
+      expect(
+        await matching([{ field: 'price', operator: 'between', value: { from: 50 } }]),
+      ).toEqual(['2', '4']);
+    });
+
+    it('keeps between open-ended at the upper bound', async () => {
+      expect(await matching([{ field: 'price', operator: 'between', value: { to: 10 } }])).toEqual([
+        '1',
+        '3',
+      ]);
+    });
+
+    it('accepts a notBetween carrying both bounds', () => {
+      expect(() =>
+        filterValueSchema.parse({
+          field: 'price',
+          operator: 'notBetween',
+          value: { from: 10, to: 60 },
+        }),
+      ).not.toThrow();
+    });
+
+    it('refuses a notBetween missing a bound, which is just the opposite comparison', () => {
+      expect(() =>
+        filterValueSchema.parse({ field: 'price', operator: 'notBetween', value: { from: 10 } }),
+      ).toThrow();
+    });
+  });
+
+  describe('text matching works on every supported dialect', () => {
+    it('runs contains on SQLite, case-insensitively', async () => {
+      expect(await matching([{ field: 'name', operator: 'contains', value: 'turbo' }])).toEqual([
+        '1',
+        '2',
+      ]);
+    });
+
+    it('runs startsWith on SQLite', async () => {
+      expect(await matching([{ field: 'name', operator: 'startsWith', value: 'TURBO D' }])).toEqual(
+        ['2'],
+      );
+    });
+
+    it('runs endsWith on SQLite', async () => {
+      expect(await matching([{ field: 'name', operator: 'endsWith', value: 'DELUXE' }])).toEqual([
+        '2',
+      ]);
+    });
+
+    it('reaches Postgres with its own case-insensitive operator and an escape clause', () => {
+      const { sql } = postgresSql([{ field: 'name', operator: 'contains', value: 'turbo' }]);
+      expect(sql).toContain('ilike');
+      expect(sql).toContain('escape');
+    });
+
+    it('binds the pattern as a parameter rather than inlining it', () => {
+      const { params } = postgresSql([{ field: 'name', operator: 'contains', value: 'turbo' }]);
+      expect(params).toEqual(['%turbo%']);
+    });
+  });
+
+  describe('pattern metacharacters in a value are literal', () => {
+    it('matches a percent sign literally instead of matching everything', async () => {
+      expect(await matching([{ field: 'name', operator: 'contains', value: '%' }])).toEqual(['3']);
+    });
+
+    it('matches an underscore literally instead of matching any character', async () => {
+      expect(await matching([{ field: 'name', operator: 'contains', value: '_' }])).toEqual(['4']);
+    });
+
+    it('escapes the escape character itself', () => {
+      const { params } = postgresSql([
+        { field: 'name', operator: 'contains', value: '50%\\_off' },
+      ]);
+      expect(params).toEqual(['%50\\%\\\\\\_off%']);
+    });
+  });
+
+  describe('an inapplicable filter or sort fails the query', () => {
+    it('throws rather than widening the result when a filter field cannot be resolved', () => {
+      expect(() =>
+        buildFilterConditions({
+          table: sqliteItems,
+          filters: [{ field: 'secret', operator: 'equals', value: 'x' }],
+        }),
+      ).toThrow('secret');
+    });
+
+    it('throws for an unresolvable field nested inside a group', () => {
+      expect(() =>
+        buildFilterConditions({
+          table: sqliteItems,
+          filters: [
+            {
+              conjunction: 'or',
+              children: [{ field: 'secret', operator: 'equals', value: 'x' }],
+            },
+          ],
+        }),
+      ).toThrow('secret');
+    });
+
+    it('throws rather than reordering when a sort field cannot be resolved', () => {
+      expect(() => buildOrderBy(sqliteItems, [{ field: 'secret', direction: 'asc' }])).toThrow(
+        'secret',
+      );
+    });
+  });
+});
+
+describe('baseQuerySchema', () => {
+  it('carries no free-text search term', () => {
+    expect(baseQuerySchema.parse({ search: 'anything' })).not.toHaveProperty('search');
+  });
+
+  it('takes a decoded filter tree rather than a JSON string', () => {
+    const filters: FilterNode[] = [{ field: 'name', operator: 'equals', value: 'x' }];
+    expect(baseQuerySchema.parse({ filters }).filters).toEqual(filters);
+  });
+
+  it('refuses a JSON-encoded filters string, which is the wire format it no longer owns', () => {
+    expect(() =>
+      baseQuerySchema.parse({ filters: '[{"field":"name","operator":"equals","value":"x"}]' }),
+    ).toThrow();
+  });
+
+  it('refuses a JSON-encoded orderBy string', () => {
+    expect(() => baseQuerySchema.parse({ orderBy: '[{"field":"name"}]' })).toThrow();
+  });
+});

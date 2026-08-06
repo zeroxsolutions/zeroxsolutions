@@ -1,4 +1,5 @@
-import type { BaseQuery, QueryableFields } from './filter.js';
+import type { BaseQuery, FilterNode, QueryableFields } from './filter.js';
+import { isFilterGroup } from './filter.js';
 
 // The whitelist guard's typed errors — a `filter`/`sort` on a field outside the entity's whitelist. Plain
 // `Error` subclasses carrying only the offending field name (no wire `code`, no HTTP status): a consuming
@@ -20,6 +21,20 @@ export class InvalidQuerySort extends Error {
 }
 
 /**
+ * Walks the filter tree so a condition nested in a group is checked too - a flat walk reads a group's
+ * absent `field` as the offending name and never reaches the child hiding under it.
+ */
+function assertFilterNodes(nodes: readonly FilterNode[], filterable: readonly string[]): void {
+  for (const node of nodes) {
+    if (isFilterGroup(node)) {
+      assertFilterNodes(node.children, filterable);
+    } else if (!filterable.includes(node.field)) {
+      throw new InvalidQueryFilter(node.field);
+    }
+  }
+}
+
+/**
  * Rejects a `filter`/`sort` on any field outside a listable entity's {@link QueryableFields} whitelist by
  * raising a typed {@link InvalidQueryFilter} / {@link InvalidQuerySort}, so a client can never filter or
  * order by a hidden column (e.g. an access code); a no-op when every field is allowed. A repository finder
@@ -37,11 +52,7 @@ export function assertQueryableFields<TSelect>(
   // client-supplied field names (which are arbitrary strings).
   const filterable = allow.filterable as readonly string[];
   const sortable = allow.sortable as readonly string[];
-  for (const condition of query?.filters ?? []) {
-    if (!filterable.includes(condition.field)) {
-      throw new InvalidQueryFilter(condition.field);
-    }
-  }
+  assertFilterNodes(query?.filters ?? [], filterable);
   for (const order of query?.orderBy ?? []) {
     if (!sortable.includes(order.field)) {
       throw new InvalidQuerySort(order.field);
