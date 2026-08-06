@@ -20,9 +20,11 @@
 
 ## 3. Move the runner, project by project
 
-- [ ] 3.1 Install `vitest` and `@nx/vitest` at the root and register `@nx/vitest` once in `nx.json`
+- [x] 3.1 Install `vitest` and `@nx/vitest` at the root and register `@nx/vitest` once in `nx.json`
       with `testTargetName: test`. One registration, not AffiTrack's two - it needs the second only
       for its `*-e2e` projects, and this workspace has none.
+      Done via `nx add @nx/vitest@23.1.1`, whose init generator wrote the registration. It carries a
+      `ciTargetName: test-ci` AffiTrack's older 23.0.1 registration lacks - kept as generated.
 - [ ] 3.2 `routing` (3 tests): `nx g @nx/vitest:configuration --dry-run` first, read the file list,
       then run it; delete `jest.config.cts` and `.spec.swcrc`; all four targets green; commit.
 - [ ] 3.3 `typeid` (13 tests), same sequence.
