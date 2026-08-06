@@ -31,9 +31,9 @@ existing tests without changing what they assert; its check is the assertion cou
 1. Raise `@types/node` to `^24`. Run typecheck across all six projects and diff the error list against
    today's five. `(1.1)`
 2. Fix `db`'s unused `id` at `base/d1/unit-of-work.spec.ts:113`. `(1.2)`
-3. **Stop and get the `identity` decision.** Fix its two errors, or exclude it with the exclusion
-   written down. Do not pick silently - one option reopens the hole this change exists to close. `(1.3)`
-4. Confirm `nx run-many -t typecheck` is green everywhere. `(1.4)`
+3. **Wait for the `identity` deletion** another session is pushing, and rebase onto it. Its two errors
+   leave with the package; edit neither its code nor its tests. `(1.3)`
+4. Confirm `nx run-many -t typecheck` is green across the five remaining projects. `(1.4)`
 
 **Phase B - close the gate (red first, and deliberately)**
 
@@ -45,8 +45,8 @@ existing tests without changing what they assert; its check is the assertion cou
 
 7. Install `vitest` and `@nx/vitest`; register the plugin once in `nx.json`. `(3.1)`
 8. `routing` - dry-run, read the file list, generate, delete the jest config, four targets, commit. `(3.2)`
-9. `typeid`, then `cosmic`, then `identity`, then `db`, then `jsonapi` - the same sequence each time,
-   ascending by test count. `(3.3-3.7)`
+9. `typeid`, then `cosmic`, then `db`, then `jsonapi` - the same sequence each time, ascending by test
+   count. `(3.3-3.6)`
 
 **Phase D - remove and collect**
 
@@ -62,15 +62,16 @@ existing tests without changing what they assert; its check is the assertion cou
 1. The error list shrinks by exactly the two `node:sqlite` TS2591 entries and gains nothing. A new
    error anywhere means the major jump moved something else - report it before continuing.
 2. `db` typecheck reports only what step 1 left.
-3. `nx run-many -t typecheck` green, or the exclusion recorded with its reason.
-4. Six projects, zero errors.
+3. `identity` is gone from `nx show projects` and from the workspace globs; nothing in this repo
+   referenced it, so nothing else should move.
+4. Five projects, zero errors.
 5. Hook file lists four targets in order.
 6. Red: commit refused, message names file and line. Green: same commit accepted once the error is
    gone. Both observed, not assumed.
 7. `nx show project @zeroxsolutions/routing --json` reports a `test` target from the new plugin.
 8. `routing`: 3 assertions pass; `lint typecheck build test` all green; no `import { describe }`
    appeared in any spec.
-9. Per project: assertion count matches (13 / 13 / 27 / 41 / 136), four targets green, no spec import
+9. Per project: assertion count matches (13 / 13 / 41 / 136), four targets green, no spec import
    added. A project that fails here leaves the previously moved ones green and committable.
 10. No `jest` string in any `package.json`; no `jest.config.cts`, `.spec.swcrc` or `jest.preset.js` on
     disk; full gate green.

@@ -34,6 +34,11 @@ Every step edits shared root config - `package.json`, `nx.json`, `tsconfig.base.
 the husky hook. Two projects converted in parallel conflict on that surface even though the projects
 are unrelated.
 
+**A second session is working in this repository**, deleting `identity`. That commit touches the same
+shared surface, so rebase onto it before starting step 1 rather than merging around it later - and do
+not begin the `@types/node` bump while it is in flight, since both rewrite the root manifest and the
+lockfile.
+
 ## Worktree Mode
 
 same-tree
@@ -43,20 +48,25 @@ its whole method is landing on the shared config one step at a time.
 
 ## Blocked By
 
-- **`identity`'s two type errors, and only for step 3.** They must be resolved before `typecheck`
-  joins the hook, because until then nothing in the workspace can commit. Deleting the package is
-  ruled out by measurement - AffiTrack's `packages/api` imports it at 8 sites including the auth gate
-  and RBAC. The remaining two options differ in kind, not degree: fixing them costs a small edit to a
-  package that is load-bearing today; excluding `identity` from `typecheck` reopens, for one project,
-  the exact hole this change exists to close. Steps 1, 2 (for `db`), and 4 onward are not blocked.
+- **Another session's commit deleting `identity`, and only for the hook step.** Its two type errors
+  leave with the package, so this change edits neither its code nor its tests. Until that commit
+  lands, adding `typecheck` to the hook would stop every commit in the workspace, including this
+  change's own. Everything else is unblocked.
+
+  Confirmed safe to delete, and it was worth confirming: AffiTrack imports `identity` at 8 sites
+  including the auth gate and RBAC, but pins it at `0.1.0` **from the registry** through its catalog,
+  where 0.1.0 is published. Those sites keep compiling against the published artifact after the source
+  leaves. What that does not settle is when AffiTrack stops depending on a package nobody maintains -
+  that is the Better Auth migration, and it is not this change.
 
 ## Validation Focus
 
 - **The gate refuses.** Reintroduce one fixed type error, attempt a commit, confirm refusal names the
   file and line, remove it, confirm the commit proceeds. Nothing else proves the fourth target is
   wired.
-- **Assertion counts per project, before and after each move.** 3 / 13 / 13 / 27 / 41 / 136 today. A
-  drop is a silently skipped suite, which reads as a faster test run.
+- **Assertion counts per project, before and after each move.** 3 / 13 / 13 / 41 / 136 once `identity`
+  and its 27 are gone - re-measure after that commit rather than subtracting. A drop is a silently
+  skipped suite, which reads as a faster test run.
 - **All four targets after every single project move**, not only after the last. A step that leaves
   `typecheck` red has broken the workspace for the next step.
 - **PGlite and `unit-of-work.spec.ts` green in the same run.** Separately proves nothing: jest could

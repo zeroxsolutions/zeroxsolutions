@@ -4,10 +4,9 @@
       the two `node:sqlite` TS2591 errors clear, and that no project gained an error from the jump.
       Commit alone - a four-major bump touching every project deserves its own revert.
 - [ ] 1.2 Fix `db`'s remaining error: the unused `id` in `base/d1/unit-of-work.spec.ts:113`.
-- [ ] 1.3 Resolve `identity`'s two errors in `src/bindings/hono.spec.ts` (TS2571, TS2769). Deleting
-      the package is ruled out - AffiTrack's `packages/api` imports it at 8 sites - so this is either
-      a fix or a documented exclusion. **Needs the user's decision; see `review.md` Blocked By.**
-- [ ] 1.4 Confirm `pnpm nx run-many -t typecheck` is green across all six projects.
+- [ ] 1.3 Rebase onto the commit deleting `identity`, which another session is pushing. Its two errors
+      in `src/bindings/hono.spec.ts` leave with it; touch neither its code nor its tests.
+- [ ] 1.4 Confirm `pnpm nx run-many -t typecheck` is green across the five remaining projects.
 
 ## 2. Close the gate
 
@@ -24,9 +23,8 @@
       then run it; delete `jest.config.cts` and `.spec.swcrc`; all four targets green; commit.
 - [ ] 3.3 `typeid` (13 tests), same sequence.
 - [ ] 3.4 `cosmic` (13 tests), same sequence.
-- [ ] 3.5 `identity` (27 tests), same sequence.
-- [ ] 3.6 `db` (41 tests), same sequence.
-- [ ] 3.7 `jsonapi` (136 tests), same sequence. Largest last, so a systemic problem surfaces on the
+- [ ] 3.5 `db` (41 tests), same sequence.
+- [ ] 3.6 `jsonapi` (136 tests), same sequence. Largest last, so a systemic problem surfaces on the
       3-test project rather than the 136-test one.
 
 ## 4. Remove what jest left
@@ -34,7 +32,8 @@
 - [ ] 4.1 Drop `jest`, `@swc/jest`, `ts-jest`, `@types/jest`, `jest-environment-node` and `jest-util`
       from the root; confirm no `jest.config.cts`, `.spec.swcrc`, or `jest.preset.js` remains.
 - [ ] 4.2 Remove the two `eslint-disable` directives eslint already reports as unused in
-      `cosmic/jest.config.cts` and `typeid/jest.config.cts` - they go with the files.
+      `cosmic/jest.config.cts` and `typeid/jest.config.cts` - they go with the files, which clears the
+      only two lint warnings the workspace currently emits.
 
 ## 5. Collect the payoff
 
@@ -55,7 +54,8 @@
 
 ## 7. Validation
 
-- [ ] 7.1 Assertion counts per project match before and after: 3 / 13 / 13 / 27 / 41 / 136. A drop is
+- [ ] 7.1 Assertion counts per project match before and after: 3 / 13 / 13 / 41 / 136. Re-measure the
+      baseline after the `identity` deletion lands rather than subtracting its 27 from 233. A drop is
       a silently skipped suite, which reads as a faster test run.
 - [ ] 7.2 No spec file gained an import. `globals: true` is what makes this a config change rather
       than a 30-file edit; an added `import { describe }` means the config is wrong.
