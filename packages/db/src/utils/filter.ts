@@ -119,13 +119,16 @@ export const orderByValueSchema = z.object({
 });
 
 /**
- * Shared list-query params, already decoded. Decoding the wire belongs to whoever owns the wire; this
- * schema validates the vocabulary. There is no `search`: a free-text term hides which field it
- * searched, and the standard forbids the name outright - it is a `contains` condition on a named field.
+ * Shared list-query params. There is no `search`: a free-text term hides which field it searched, and
+ * the standard forbids the name outright - it is a `contains` condition on a named field.
+ *
+ * `limit`/`offset` coerce because this schema is used directly as a transport query schema, where the
+ * wire's type for a number is a string; `filters`/`orderBy` do not, because bracket grammar
+ * (`filter[name][contains]`) is not expressible as a flat field and needs a real parser upstream.
  */
 export const baseQuerySchema = z.object({
-  limit: z.number().int().max(200).positive().default(20).optional(),
-  offset: z.number().int().min(0).default(0).optional(),
+  limit: z.coerce.number().int().max(200).positive().default(20).optional(),
+  offset: z.coerce.number().int().min(0).default(0).optional(),
   filters: z.array(filterNodeSchema).optional(),
   orderBy: z.array(orderByValueSchema).optional(),
 });

@@ -330,4 +330,24 @@ describe('baseQuerySchema', () => {
   it('refuses a JSON-encoded orderBy string', () => {
     expect(() => baseQuerySchema.parse({ orderBy: '[{"field":"name"}]' })).toThrow();
   });
+
+  it('takes limit and offset in the string form a query string always delivers', () => {
+    expect(baseQuerySchema.parse({ limit: '20', offset: '40' })).toEqual({
+      limit: 20,
+      offset: 40,
+    });
+  });
+
+  it('still takes limit and offset already decoded to numbers', () => {
+    expect(baseQuerySchema.parse({ limit: 20, offset: 40 })).toEqual({
+      limit: 20,
+      offset: 40,
+    });
+  });
+
+  it('holds the bounds against the string form, which must not widen what is accepted', () => {
+    expect(() => baseQuerySchema.parse({ limit: '201' })).toThrow();
+    expect(() => baseQuerySchema.parse({ offset: '-1' })).toThrow();
+    expect(() => baseQuerySchema.parse({ limit: 'twenty' })).toThrow();
+  });
 });
