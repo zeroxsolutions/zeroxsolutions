@@ -1,3 +1,14 @@
+## 2.0.3 (2026-08-07)
+
+### 🩹 Fixes
+
+- **db:** drop the undefined-valued filter branch that no OpenAPI doc can carry ([a545440](https://github.com/zeroxsolutions/zeroxsolutions/commit/a545440))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 2.0.2 (2026-08-07)
 
 ### 🩹 Fixes
