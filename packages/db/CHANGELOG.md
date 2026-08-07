@@ -1,3 +1,14 @@
+## 2.0.2 (2026-08-07)
+
+### 🩹 Fixes
+
+- **db:** coerce limit and offset, which arrive as strings on the wire ([2eb5f29](https://github.com/zeroxsolutions/zeroxsolutions/commit/2eb5f29))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 2.0.1 (2026-08-07)
 
 ### 🧱 Updated Dependencies
