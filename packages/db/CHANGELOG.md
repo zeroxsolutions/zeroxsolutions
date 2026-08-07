@@ -1,3 +1,9 @@
+## 2.0.1 (2026-08-07)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/cosmic to 0.1.1
+
 # 2.0.0 (2026-08-06)
 
 ### 🚀 Features
