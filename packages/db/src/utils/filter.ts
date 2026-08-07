@@ -75,10 +75,11 @@ export const filterValueSchema = z.discriminatedUnion('operator', [
     operator: z.literal('notBetween'),
     value: z.object({ from: primitiveValue, to: primitiveValue }),
   }),
+  // No `value` key at all, not an optional undefined one: `undefined` has no JSON Schema
+  // representation, and one unrepresentable branch makes the whole document unemittable.
   z.object({
     field: z.string(),
     operator: z.enum(['isNull', 'isNotNull']),
-    value: z.undefined().optional(),
   }),
 ]);
 

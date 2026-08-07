@@ -10,6 +10,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { drizzle as drizzleSqlite } from 'drizzle-orm/sqlite-proxy';
 import { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
 import {
   baseQuerySchema,
   buildFilterConditions,
@@ -343,6 +344,12 @@ describe('baseQuerySchema', () => {
       limit: 20,
       offset: 40,
     });
+  });
+
+  // An OpenAPI 3.1 document IS JSON Schema, so a schema that cannot render into one cannot appear in
+  // a route contract at all - the emitter refuses the whole document, not just the field.
+  it('renders to JSON Schema, which is what an OpenAPI document is made of', () => {
+    expect(() => z.toJSONSchema(baseQuerySchema, { io: 'input' })).not.toThrow();
   });
 
   it('holds the bounds against the string form, which must not widen what is accepted', () => {
