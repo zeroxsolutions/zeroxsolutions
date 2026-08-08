@@ -49,8 +49,6 @@ export interface JsonApiQuerySpec<FilterItem extends ZodType = ZodType>
   fields?: Readonly<Record<string, readonly string[]>>;
   /** Relationship paths a client may `include`. Each included resource is its own authorization decision. */
   include?: readonly string[];
-  /** Base names of custom parameter families this endpoint also accepts. */
-  customFamilies?: readonly string[];
 }
 
 /** A parsed query, narrowed to what the declaration permits. */
@@ -118,7 +116,6 @@ export function defineJsonApiQuery(spec: JsonApiQuerySpec = {}): JsonApiQueryPar
   const filterable = spec.filterable ?? {};
   const fields = spec.fields ?? {};
   const include = spec.include ?? [];
-  const customFamilies = spec.customFamilies ?? [];
 
   const guardCondition = (condition: RawFilterCondition): unknown => {
     const declared = filterable[condition.field];
@@ -149,7 +146,7 @@ export function defineJsonApiQuery(spec: JsonApiQuerySpec = {}): JsonApiQueryPar
 
   return {
     parse(raw) {
-      const unprocessable = unprocessableQueryParams(Object.keys(raw), customFamilies);
+      const unprocessable = unprocessableQueryParams(Object.keys(raw));
       if (unprocessable.length > 0) {
         // The standard makes this a MUST: an ignored parameter answers a different question from the
         // one asked, and a typo in `filter` reads as "no filter" - every row rather than none.

@@ -55,15 +55,6 @@ export function isInFamily(name: string, base: string): boolean {
 }
 
 /**
- * Whether a custom family's base name is one the spec permits: a legal member name that also carries
- * at least one non `a-z` character, which is what keeps it from colliding with a name the spec may
- * define later.
- */
-export function isCustomFamilyBase(base: string): boolean {
-  return isMemberName(base) && /[^a-z]/u.test(base);
-}
-
-/**
  * Decomposes every parameter of one family into nested segments.
  *
  * The platform hands over a flat map - Hono's `c.req.query()` and `hc`'s `$get({ query })` alike -
@@ -120,26 +111,23 @@ const SPEC_NAMES = ['sort', 'include'] as const;
 
 /**
  * Names every query parameter the request carries that this server cannot process - a spec-defined
- * name it does not recognise, a malformed `fields[...]`, or anything outside the declared custom
- * families.
+ * name it does not recognise, a malformed `fields[...]`, or anything the standard does not define.
  *
  * The spec is unambiguous that this is a `400` rather than something to ignore: an ignored parameter
  * silently gives the client a different result from the one it asked for, and a typo in `filter`
  * reads as "no filter" - every row rather than none.
  *
+ * The standard also permits a custom family whose base name carries a non `a-z` character; this
+ * package accepts none, and there is no declaration that would add one.
+ *
  * @param names - the request's query-parameter names
- * @param customFamilies - base names this endpoint additionally accepts
  */
-export function unprocessableQueryParams(
-  names: Iterable<string>,
-  customFamilies: readonly string[] = [],
-): string[] {
+export function unprocessableQueryParams(names: Iterable<string>): string[] {
   const rejected: string[] = [];
   for (const name of names) {
     if ((SPEC_NAMES as readonly string[]).includes(name)) continue;
     if (SPEC_FAMILIES.some((base) => isInFamily(name, base))) continue;
     if (isInFamily(name, 'fields') && name !== 'fields') continue;
-    if (customFamilies.some((base) => isCustomFamilyBase(base) && isInFamily(name, base))) continue;
     rejected.push(name);
   }
   return rejected;

@@ -1,5 +1,4 @@
 import {
-  isCustomFamilyBase,
   isInFamily,
   isMemberName,
   MalformedQueryParam,
@@ -55,19 +54,6 @@ describe('isInFamily', () => {
   });
 });
 
-describe('isCustomFamilyBase', () => {
-  it.each(['myFilter', 'filter-x', 'X'])('accepts %p, which carries a non a-z character', (base) => {
-    expect(isCustomFamilyBase(base)).toBe(true);
-  });
-
-  it.each(['search', 'filter', 'sort'])(
-    'refuses %p, an all-lowercase name the standard reserves for itself',
-    (base) => {
-      expect(isCustomFamilyBase(base)).toBe(false);
-    },
-  );
-});
-
 describe('unprocessableQueryParams', () => {
   it('accepts every parameter this specification defines', () => {
     expect(
@@ -95,15 +81,9 @@ describe('unprocessableQueryParams', () => {
     expect(unprocessableQueryParams(['fields'])).toEqual(['fields']);
   });
 
-  it('accepts a declared custom family', () => {
-    expect(unprocessableQueryParams(['myFilter[x]'], ['myFilter'])).toEqual([]);
-  });
-
-  it('refuses a custom family whose base name carries no non a-z character', () => {
-    expect(unprocessableQueryParams(['search'], ['search'])).toEqual(['search']);
-  });
-
-  it('refuses an undeclared custom family even when it is well named', () => {
+  it('refuses a custom family the standard would have permitted', () => {
+    // `myFilter` is exactly the shape the standard reserves for a custom family - a legal member
+    // name carrying a non a-z character. It is still refused: this package accepts none.
     expect(unprocessableQueryParams(['myFilter[x]'])).toEqual(['myFilter[x]']);
   });
 });

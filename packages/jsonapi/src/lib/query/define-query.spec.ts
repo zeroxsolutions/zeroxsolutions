@@ -120,9 +120,18 @@ describe('defineJsonApiQuery', () => {
       expect(refusal({ fitler: 'x' }).message).toContain('fitler');
     });
 
-    it('accepts a declared custom family', () => {
+    it('offers no declaration that would permit one', () => {
+      // The standard permits an implementation to accept custom families; this package does not.
+      // Every custom parameter this codebase wanted turned out to be a value the server already
+      // determined, and an escape hatch is where those land.
+      //
+      // `@ts-expect-error` is the assertion: it fails the gate if the option comes back, which is
+      // the only way to state "this cannot be declared" in a test.
+      // @ts-expect-error - a spec cannot name a custom family
       const withCustom = defineJsonApiQuery({ customFamilies: ['myFlag'] });
-      expect(() => withCustom.parse({ 'myFlag[x]': '1' })).not.toThrow();
+      // `myFlag` is exactly the shape the standard reserves for a custom family. The message must
+      // name it, or this passes on a refusal that happened for some other reason entirely.
+      expect(() => withCustom.parse({ 'myFlag[x]': '1' })).toThrow(/myFlag\[x\]/u);
     });
   });
 
