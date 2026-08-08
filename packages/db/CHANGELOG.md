@@ -1,3 +1,15 @@
+## 2.0.5 (2026-08-08)
+
+### 🩹 Fixes
+
+- **db:** declare the query types once, in the package that owns the wire ([1c3498c](https://github.com/zeroxsolutions/zeroxsolutions/commit/1c3498c))
+- **db:** cap limit at the page size the repository actually serves ([8fd0feb](https://github.com/zeroxsolutions/zeroxsolutions/commit/8fd0feb))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 2.0.4 (2026-08-08)
 
 ### 🧱 Updated Dependencies
