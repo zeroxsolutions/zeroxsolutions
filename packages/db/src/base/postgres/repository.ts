@@ -14,9 +14,9 @@ import {
   type InferSelectModel,
 } from 'drizzle-orm';
 import type { PgColumn, PgTable, PgTransaction, TableConfig} from 'drizzle-orm/pg-core';
+import type { SortField } from '@zeroxsolutions/jsonapi';
 import { type PgMaterializedView } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase, PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
-import type { OrderByValue } from '../../utils/index.js';
 import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
 
 /**
@@ -52,7 +52,7 @@ export type FindAllOptions<
   softDeleted?: boolean;
   with?: DBQueryConfig<'many', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
 
-  orderBy?: OrderByValue[];
+  sort?: SortField[];
 };
 
 /**
@@ -233,10 +233,10 @@ export abstract class BaseRepository<
         limit: _options.limit,
         offset: _options.offset,
         with: _options.with,
-        orderBy: buildOrderBy(this.table, _options.orderBy),
+        orderBy: buildOrderBy(this.table, _options.sort),
       });
     }
-    const orderClauses = buildOrderBy(this.table, _options.orderBy);
+    const orderClauses = buildOrderBy(this.table, _options.sort);
     const rows = await executor
       .select()
       .from(this.table as PgTable<TableConfig>)

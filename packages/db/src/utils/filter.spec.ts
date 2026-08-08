@@ -1,4 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
+import { defineJsonApiQuery, type SortField } from '@zeroxsolutions/jsonapi';
 import type { SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
@@ -9,15 +10,13 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { drizzle as drizzleSqlite } from 'drizzle-orm/sqlite-proxy';
 import { DatabaseSync } from 'node:sqlite';
-import { z } from 'zod';
-import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './constants.js';
+import type { FindAllOptions as D1FindAllOptions } from '../base/d1/repository.js';
+import type { FindAllOptions as PgFindAllOptions } from '../base/postgres/repository.js';
 import {
-  baseQuerySchema,
   buildFilterConditions,
   buildOrderBy,
   filterValueSchema,
   type FilterNode,
-  type OrderByValue,
 } from './filter.js';
 
 const ROWS = [
@@ -79,34 +78,34 @@ beforeAll(async () => {
   postgres = drizzlePglite(client);
 });
 
-const BY_ID: OrderByValue[] = [{ field: 'id', direction: 'asc' }];
+const BY_ID: SortField[] = [{ field: 'id', direction: 'asc' }];
 
 /** Ids of the rows a filter tree matches, from a real SQLite. Ordered, so a result is not row order. */
-function matching(filters: FilterNode[], orderBy: OrderByValue[] = BY_ID): Promise<string[]> {
+function matching(filter: FilterNode[], sort: SortField[] = BY_ID): Promise<string[]> {
   return sqlite
     .select()
     .from(sqliteItems)
-    .where(buildFilterConditions({ table: sqliteItems, filters }))
-    .orderBy(...buildOrderBy(sqliteItems, orderBy))
+    .where(buildFilterConditions({ table: sqliteItems, filter }))
+    .orderBy(...buildOrderBy(sqliteItems, sort))
     .then((rows) => rows.map((row) => row.id));
 }
 
 /** Ids of the rows a filter tree matches, from a real Postgres. */
-function matchingPg(filters: FilterNode[], orderBy: OrderByValue[] = BY_ID): Promise<string[]> {
+function matchingPg(filter: FilterNode[], sort: SortField[] = BY_ID): Promise<string[]> {
   return postgres
     .select()
     .from(pgItems)
-    .where(buildFilterConditions({ table: pgItems, filters }))
-    .orderBy(...buildOrderBy(pgItems, orderBy))
+    .where(buildFilterConditions({ table: pgItems, filter }))
+    .orderBy(...buildOrderBy(pgItems, sort))
     .then((rows) => rows.map((row) => row.id));
 }
 
 /** The SQL and bound params a filter tree emits for Postgres - for what execution cannot show. */
-function postgresSql(filters: FilterNode[]): { sql: string; params: unknown[] } {
+function postgresSql(filter: FilterNode[]): { sql: string; params: unknown[] } {
   return postgres
     .select()
     .from(pgItems)
-    .where(buildFilterConditions({ table: pgItems, filters }) as SQL)
+    .where(buildFilterConditions({ table: pgItems, filter }) as SQL)
     .toSQL();
 }
 
@@ -257,7 +256,7 @@ describe('buildFilterConditions', () => {
       expect(() =>
         buildFilterConditions({
           table: sqliteItems,
-          filters: [{ field: 'secret', operator: 'equals', value: 'x' }],
+          filter: [{ field: 'secret', operator: 'equals', value: 'x' }],
         }),
       ).toThrow('secret');
     });
@@ -266,7 +265,7 @@ describe('buildFilterConditions', () => {
       expect(() =>
         buildFilterConditions({
           table: sqliteItems,
-          filters: [
+          filter: [
             {
               conjunction: 'or',
               children: [{ field: 'secret', operator: 'equals', value: 'x' }],
@@ -284,64 +283,37 @@ describe('buildFilterConditions', () => {
   });
 });
 
-describe('baseQuerySchema', () => {
-  it('carries no free-text search term', () => {
-    expect(baseQuerySchema.parse({ search: 'anything' })).not.toHaveProperty('search');
+describe('a parsed wire query is the finder options', () => {
+  const parser = defineJsonApiQuery({
+    sortable: ['name', 'price'],
+    filterable: { name: { operators: ['equals'] } },
+    filterItem: filterValueSchema,
   });
 
-  it('takes a decoded filter tree rather than a JSON string', () => {
-    const filters: FilterNode[] = [{ field: 'name', operator: 'equals', value: 'x' }];
-    expect(baseQuerySchema.parse({ filters }).filters).toEqual(filters);
+  it('reaches the filter builder with no renaming at the call site', async () => {
+    const parsed = parser.parse({ 'filter[name]': 'Turbo' });
+    // Spread, never destructure: the parse result IS the options object. A call site that renames
+    // members by hand type-checks whether it got them right or wrong, which is the whole defect.
+    const ids = await postgres
+      .select()
+      .from(pgItems)
+      .where(buildFilterConditions({ table: pgItems, ...parsed }))
+      .then((rows) => rows.map((row) => row.id));
+    expect(ids).toEqual(['1']);
   });
 
-  it('refuses a JSON-encoded filters string, which is the wire format it no longer owns', () => {
-    expect(() =>
-      baseQuerySchema.parse({ filters: '[{"field":"name","operator":"equals","value":"x"}]' }),
-    ).toThrow();
+  it('is the only shape that describes a list query', async () => {
+    // `baseQuerySchema` was the older flat query object, predating the parser and stating the same
+    // four things under its own names. Two entry points for one query is what produced the
+    // hand-written rename at every call site; one of them had to go, and the wire owns the names.
+    expect(Object.keys(await import('./filter.js'))).not.toContain('baseQuerySchema');
   });
 
-  it('refuses a JSON-encoded orderBy string', () => {
-    expect(() => baseQuerySchema.parse({ orderBy: '[{"field":"name"}]' })).toThrow();
-  });
-
-  it('takes limit and offset in the string form a query string always delivers', () => {
-    expect(baseQuerySchema.parse({ limit: '20', offset: '40' })).toEqual({
-      limit: 20,
-      offset: 40,
-    });
-  });
-
-  it('still takes limit and offset already decoded to numbers', () => {
-    expect(baseQuerySchema.parse({ limit: 20, offset: 40 })).toEqual({
-      limit: 20,
-      offset: 40,
-    });
-  });
-
-  // An OpenAPI 3.1 document IS JSON Schema, so a schema that cannot render into one cannot appear in
-  // a route contract at all - the emitter refuses the whole document, not just the field.
-  it('renders to JSON Schema, which is what an OpenAPI document is made of', () => {
-    expect(() => z.toJSONSchema(baseQuerySchema, { io: 'input' })).not.toThrow();
-  });
-
-  // These state the numbers rather than reading the constants back: an assertion whose both sides
-  // resolve the same constant moves with it and can never go red (see `test-proves-by-failing`).
-  it('caps limit at the size the repository actually serves', () => {
-    // `findAllAndCount` clamps a larger limit to MAX_PAGE_SIZE and returns the short page with no
-    // signal, so a schema accepting more promises rows the read will never hand back.
-    expect(MAX_PAGE_SIZE).toBe(100);
-    expect(baseQuerySchema.parse({ limit: '100' }).limit).toBe(100);
-    expect(() => baseQuerySchema.parse({ limit: '101' })).toThrow();
-  });
-
-  it('takes its page defaults from the one place that declares them', () => {
-    expect([DEFAULT_PAGE_SIZE, DEFAULT_OFFSET]).toEqual([20, 0]);
-    expect(baseQuerySchema.parse({})).toEqual({ limit: 20, offset: 0 });
-  });
-
-  it('holds the bounds against the string form, which must not widen what is accepted', () => {
-    expect(() => baseQuerySchema.parse({ limit: '201' })).toThrow();
-    expect(() => baseQuerySchema.parse({ offset: '-1' })).toThrow();
-    expect(() => baseQuerySchema.parse({ limit: 'twenty' })).toThrow();
+  it('names its sort what both dialects name theirs', () => {
+    const parsed = parser.parse({ sort: '-price' });
+    const forPostgres: PgFindAllOptions = parsed;
+    const forD1: D1FindAllOptions = parsed;
+    expect([forPostgres.sort, forD1.sort]).toEqual([parsed.sort, parsed.sort]);
   });
 });
+

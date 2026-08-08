@@ -1,4 +1,5 @@
-import type { BaseQuery, FilterNode, QueryableFields } from './filter.js';
+import type { GuardedJsonApiQuery } from '@zeroxsolutions/jsonapi';
+import type { FilterNode, FilterValue, QueryableFields } from './filter.js';
 import { isFilterGroup } from './filter.js';
 
 // The whitelist guard's typed errors — a `filter`/`sort` on a field outside the entity's whitelist. Plain
@@ -41,19 +42,19 @@ function assertFilterNodes(nodes: readonly FilterNode[], filterable: readonly st
  * calls this before building SQL. The guard is transport-agnostic — it throws a plain `Error`; the calling
  * service's transport maps each error type to the wire.
  *
- * @param query - the request's parsed `filters` / `orderBy` (a no-op when `undefined`)
+ * @param query - the parsed wire query, read for its `filter` / `sort` (a no-op when `undefined`)
  * @param allow - the entity's filterable/sortable whitelist, keyed to its row type
  */
 export function assertQueryableFields<TSelect>(
-  query: Pick<BaseQuery, 'filters' | 'orderBy'> | undefined,
+  query: Partial<Pick<GuardedJsonApiQuery<FilterValue>, 'filter' | 'sort'>> | undefined,
   allow: QueryableFields<TSelect>,
 ): void {
   // The typed key-unions widen to `string` for the runtime membership check against the
   // client-supplied field names (which are arbitrary strings).
   const filterable = allow.filterable as readonly string[];
   const sortable = allow.sortable as readonly string[];
-  assertFilterNodes(query?.filters ?? [], filterable);
-  for (const order of query?.orderBy ?? []) {
+  assertFilterNodes(query?.filter ?? [], filterable);
+  for (const order of query?.sort ?? []) {
     if (!sortable.includes(order.field)) {
       throw new InvalidQuerySort(order.field);
     }

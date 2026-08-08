@@ -26,7 +26,6 @@ import type { TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
 import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
-import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './constants.js';
 
 /** The set of comparison operators a filter clause may use (`equals`, `in`, `between`, `isNull`, …). */
 export const filterOperatorSchema = z.enum([
@@ -113,45 +112,10 @@ export function isFilterGroup(node: FilterNode): node is FilterGroup {
   return 'conjunction' in node;
 }
 
-/** A single sort clause: a field and an `asc`/`desc` direction (defaults to `asc`). */
-export const orderByValueSchema = z.object({
-  field: z.string(),
-  direction: z.enum(['asc', 'desc']).default('asc'),
-});
-
-/**
- * Shared list-query params. There is no `search`: a free-text term hides which field it searched, and
- * the standard forbids the name outright - it is a `contains` condition on a named field.
- *
- * `limit`/`offset` coerce because this schema is used directly as a transport query schema, where the
- * wire's type for a number is a string; `filters`/`orderBy` do not, because bracket grammar
- * (`filter[name][contains]`) is not expressible as a flat field and needs a real parser upstream.
- *
- * The bounds are the repository's own constants, not literals: `findAllAndCount` clamps a larger
- * limit to {@link MAX_PAGE_SIZE} and returns the short page silently, so a schema that accepted more
- * described a page size no read would ever serve.
- */
-export const baseQuerySchema = z.object({
-  limit: z.coerce
-    .number()
-    .int()
-    .max(MAX_PAGE_SIZE)
-    .positive()
-    .default(DEFAULT_PAGE_SIZE)
-    .optional(),
-  offset: z.coerce.number().int().min(0).default(DEFAULT_OFFSET).optional(),
-  filters: z.array(filterNodeSchema).optional(),
-  orderBy: z.array(orderByValueSchema).optional(),
-});
-
 /** A filter operator — inferred from {@link filterOperatorSchema}. */
 export type FilterOperator = z.infer<typeof filterOperatorSchema>;
 /** A parsed filter clause — inferred from {@link filterValueSchema}. */
 export type FilterValue = z.infer<typeof filterValueSchema>;
-/** A parsed sort clause - the wire package's `SortField`, which {@link orderByValueSchema} parses into. */
-export type OrderByValue = SortField;
-/** Parsed shared list-query params — inferred from {@link baseQuerySchema}. */
-export type BaseQuery = z.infer<typeof baseQuerySchema>;
 
 /**
  * The `filter`/`sort` fields a listable entity permits — keyed to its row (`$inferSelect`) type, so a
@@ -194,7 +158,7 @@ export class UnknownQueryField extends Error {
  */
 export interface FilterQuery<TTable extends FilterableTable = FilterableTable> {
   table: TTable;
-  filters?: FilterNode[] | undefined;
+  filter?: FilterNode[] | undefined;
 }
 
 type Columns = Record<string, Column>;
@@ -302,26 +266,26 @@ function buildGroup(context: BuildContext, group: FilterGroup): SQL | undefined 
  * @returns the condition, or `undefined` when the tree is empty
  * @example
  * ```ts
- * buildFilterConditions({ table: assessments, filters });
+ * buildFilterConditions({ table: assessments, ...parsedQuery });
  * ```
  */
 export function buildFilterConditions<TTable extends FilterableTable>({
   table,
-  filters,
+  filter,
 }: FilterQuery<TTable>): SQL | undefined {
-  if (!filters || filters.length === 0) return undefined;
+  if (!filter || filter.length === 0) return undefined;
   const conditions = buildNodes(
     { columns: getTableColumns(table) as Columns, caseInsensitiveOperator: is(table, PgTable) },
-    filters,
+    filter,
   );
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
 
 /**
- * Build order by clauses from OrderByValue array
+ * Build order by clauses from a parsed sort.
  *
  * @param table - The drizzle table schema
- * @param orderBy - Array of order by values (field and direction)
+ * @param sort - the parsed sort clauses (field and direction)
  * @returns Array of SQL expressions for ordering
  * @example
  * ```ts
@@ -330,14 +294,14 @@ export function buildFilterConditions<TTable extends FilterableTable>({
  */
 export function buildOrderBy<TTable extends PgTable<PgTableConfig> | SQLiteTable<SQLiteTableConfig>>(
   table: TTable,
-  orderBy: OrderByValue[] | undefined,
+  sort: SortField[] | undefined,
 ): SQL[] {
-  if (!orderBy || orderBy.length === 0) return [];
+  if (!sort || sort.length === 0) return [];
 
   const columns = getTableColumns(table);
   const clauses: SQL[] = [];
 
-  for (const item of orderBy) {
+  for (const item of sort) {
     const column = columns[item.field];
 
     if (!column) throw new UnknownQueryField(item.field);

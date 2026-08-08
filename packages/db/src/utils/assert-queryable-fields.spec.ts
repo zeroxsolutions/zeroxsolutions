@@ -20,8 +20,8 @@ describe('assertQueryableFields', () => {
     expect(() =>
       assertQueryableFields<Row>(
         {
-          filters: [{ field: 'name', operator: 'equals', value: 'x' }],
-          orderBy: [{ field: 'name', direction: 'asc' }],
+          filter: [{ field: 'name', operator: 'equals', value: 'x' }],
+          sort: [{ field: 'name', direction: 'asc' }],
         },
         ALLOW,
       ),
@@ -34,19 +34,19 @@ describe('assertQueryableFields', () => {
 
   it('rejects a filter on a hidden field with InvalidQueryFilter', () => {
     expect(() =>
-      assertQueryableFields<Row>({ filters: [{ field: 'accessCode', operator: 'equals', value: 'x' }] }, ALLOW),
+      assertQueryableFields<Row>({ filter: [{ field: 'accessCode', operator: 'equals', value: 'x' }] }, ALLOW),
     ).toThrow(InvalidQueryFilter);
   });
 
   it('rejects a sort on a hidden field with InvalidQuerySort', () => {
     expect(() =>
-      assertQueryableFields<Row>({ orderBy: [{ field: 'accessCode', direction: 'asc' }] }, ALLOW),
+      assertQueryableFields<Row>({ sort: [{ field: 'accessCode', direction: 'asc' }] }, ALLOW),
     ).toThrow(InvalidQuerySort);
   });
 
   it('names the offending field in the error message', () => {
     expect(() =>
-      assertQueryableFields<Row>({ filters: [{ field: 'accessCode', operator: 'equals', value: 'x' }] }, ALLOW),
+      assertQueryableFields<Row>({ filter: [{ field: 'accessCode', operator: 'equals', value: 'x' }] }, ALLOW),
     ).toThrow('Filtering by "accessCode" is not supported.');
   });
 
@@ -54,7 +54,7 @@ describe('assertQueryableFields', () => {
     expect(() =>
       assertQueryableFields<Row>(
         {
-          filters: [
+          filter: [
             {
               conjunction: 'or',
               children: [
@@ -75,7 +75,7 @@ describe('assertQueryableFields', () => {
     expect(() =>
       assertQueryableFields<Row>(
         {
-          filters: [
+          filter: [
             {
               conjunction: 'or',
               children: [
@@ -94,7 +94,7 @@ describe('assertQueryableFields', () => {
     expect(() =>
       assertQueryableFields<Row>(
         {
-          filters: [
+          filter: [
             {
               conjunction: 'and',
               children: [

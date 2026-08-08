@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm';
 import type { D1Transaction, DrizzleD1Database } from 'drizzle-orm/d1';
 import type { SQLiteColumn, SQLiteInsertValue, SQLiteTable, TableConfig } from 'drizzle-orm/sqlite-core';
-import type { OrderByValue } from '../../utils/index.js';
+import type { SortField } from '@zeroxsolutions/jsonapi';
 import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
 
 /** Tables and their relations extracted from a full drizzle schema, used to type relational (`with`) queries. */
@@ -42,7 +42,7 @@ export type FindAllOptions<
   softDeleted?: boolean;
   with?: DBQueryConfig<'many', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
 
-  orderBy?: OrderByValue[];
+  sort?: SortField[];
 };
 
 /** Paging, soft-delete, relation, and ordering controls for {@link BaseRepository.findAllAndCount}. */
@@ -201,7 +201,7 @@ export abstract class BaseRepository<
         limit: _options.limit,
         offset: _options.offset,
         with: _options.with,
-        orderBy: buildOrderBy(this.table, _options.orderBy),
+        orderBy: buildOrderBy(this.table, _options.sort),
       });
     }
     const rows = await executor
@@ -210,7 +210,7 @@ export abstract class BaseRepository<
       .limit(_options.limit ?? DEFAULT_PAGE_SIZE)
       .offset(_options.offset ?? DEFAULT_OFFSET)
       .where(_where)
-      .orderBy(...buildOrderBy(this.table, _options.orderBy));
+      .orderBy(...buildOrderBy(this.table, _options.sort));
     return rows as unknown as R[];
   }
 
