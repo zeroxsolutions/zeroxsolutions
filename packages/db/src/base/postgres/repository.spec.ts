@@ -90,6 +90,13 @@ describe('an include path list reaches the relational fetch', () => {
     expect(book).not.toHaveProperty('author');
   });
 
+  it('reaches findOne too, which takes the same option', async () => {
+    const book = await books.findOne<BookWith<{ author?: { name: string } }>>(undefined, {
+      include: ['author'],
+    });
+    expect(book?.author?.name).toBe('Le Guin');
+  });
+
   it('refuses a path the schema cannot resolve, naming it', async () => {
     // Drizzle does raise on a relation it does not hold, but with "Cannot read properties of
     // undefined (reading 'referencedTable')" - which names neither the path nor that a relation
