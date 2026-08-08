@@ -39,17 +39,25 @@ the option itself goes - which makes this group breaking rather than purely addi
       declaration remains. They became tautologies the moment the alias landed and could no longer
       fail, so the alias was proved load-bearing another way: pointing it at the wrong leaf
       (`FilterTree<string>`) fails typecheck with 9 errors
-- [ ] 3.5 Gate green, then release
+- [x] 3.5 Gate green, then release - `db@2.0.5`, scoped with an explicit specifier so the release
+      did not widen to the four projects this change never touched
 
 ## 4. `db` speaks the wire package's names - the breaking step, alone
 
-- [ ] 4.1 Red: a parsed query object handed to a finder does not type-check
-- [ ] 4.2 Rename `orderBy` to `sort` and `filters` to `filter` across the query utilities and both
-      dialects' find options, leaving no alias behind
-- [ ] 4.3 Red: two objects still describe a list query
-- [ ] 4.4 Remove `baseQuerySchema` and its inferred `BaseQuery`
-- [ ] 4.5 Update the `repo-extend-baserepository` rule text, which names the current API and is read
-      by five repositories
+- [x] 4.1 Red: a parsed query object handed to a finder does not type-check - and, worse, the
+      runtime half returned every row, the filter silently dropped
+- [x] 4.2 Rename `orderBy` to `sort` and `filters` to `filter` across the query utilities and both
+      dialects' find options, leaving no alias behind - which also took `OrderByValue`, a pure
+      rename of `SortField` adding nothing, and `orderByValueSchema`, dead once `baseQuerySchema`
+      went. `FilterNode` / `FilterGroup` stay: they bind the generic to this toolkit's leaf
+      vocabulary rather than merely renaming it
+- [x] 4.3 Red: two objects still describe a list query
+- [x] 4.4 Remove `baseQuerySchema` and its inferred `BaseQuery` - and replace the page-cap assertion
+      it carried with one that executes the read, since the clamp lives in the repository and was
+      otherwise left untested
+- [x] 4.5 Update the `repo-extend-baserepository` rule text, which names the current API and is read
+      by five repositories - it named no renamed symbol, so what it gained is the property the
+      rename created: the parse result is the finder's options, never mapped member by member
 - [ ] 4.6 Gate green, then release, with each moved member named in the release
 
 ## 5. `db` executes an include path list
