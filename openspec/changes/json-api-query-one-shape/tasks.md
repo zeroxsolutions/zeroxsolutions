@@ -58,16 +58,19 @@ the option itself goes - which makes this group breaking rather than purely addi
 - [x] 4.5 Update the `repo-extend-baserepository` rule text, which names the current API and is read
       by five repositories - it named no renamed symbol, so what it gained is the property the
       rename created: the parse result is the finder's options, never mapped member by member
-- [ ] 4.6 Gate green, then release, with each moved member named in the release
+- [x] 4.6 Gate green, then release, with each moved member named in the release - `db@3.0.0`
 
 ## 5. `db` executes an include path list
 
-- [ ] 5.1 Red: a finder given a single-segment relationship path fetches no related rows
-- [ ] 5.2 Resolve a flat path list into the relational fetch, preserving nesting for a path reached
-      through another relation
-- [ ] 5.3 Red: a path the schema cannot resolve returns rows as though it had been fetched
-- [ ] 5.4 Raise on an unresolvable path, naming it, consistent with how an unresolvable filter field
-      already fails
+- [x] 5.1 Red: a finder given a single-segment relationship path fetches no related rows
+- [x] 5.2 Resolve a flat path list into the relational fetch, preserving nesting for a path reached
+      through another relation - the one trap being that a relation names its target by TABLE name
+      while the relational schema is keyed by EXPORT name, so the two are mapped rather than
+      equated; the spec's tables give them different names for exactly that reason
+- [x] 5.3 Red: a path the schema cannot resolve returns rows as though it had been fetched
+- [x] 5.4 Raise on an unresolvable path, naming it, consistent with how an unresolvable filter field
+      already fails - naming the whole path, not the failing segment, which is what tells a caller
+      where in a nested path it went wrong
 - [ ] 5.5 Gate green, then release
 
 ## 6. Validation
