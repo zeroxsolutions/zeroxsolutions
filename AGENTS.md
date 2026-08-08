@@ -26,5 +26,13 @@ published tarball against `HEAD` showed it.
 
 **`--dry-run` does not tell you which packages will publish.** It writes no version bump, so every
 project reports "skipped, vX already published" - which reads as "not in this release" and means
-only "the version file has not moved". Read the *versioning* half of its output instead. Note also
-that a bump fans out to dependents: a `jsonapi` release bumps `db`, which depends on it.
+only "the version file has not moved". Read the *versioning* half of its output instead.
+
+Two things widen a release past the package you changed, and the versioning half is where both show
+up:
+
+- **A bump fans out to dependents.** A `jsonapi` release bumps `db`, which depends on it.
+- **A release-triggering commit that also touches a file outside every project is attributed to
+  every project.** `fix(db)` commits confined to `packages/db/` bumped db alone; the two that also
+  carried `pnpm-lock.yaml` or `AGENTS.md` made all five resolve a patch. Keep a `fix`/`feat` commit
+  inside its package, or scope the release: `nx release patch --projects=@zeroxsolutions/<pkg>`.
