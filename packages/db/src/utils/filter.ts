@@ -25,6 +25,7 @@ import type { TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
 import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
+import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './constants.js';
 
 /** The set of comparison operators a filter clause may use (`equals`, `in`, `between`, `isNull`, …). */
 export const filterOperatorSchema = z.enum([
@@ -126,10 +127,20 @@ export const orderByValueSchema = z.object({
  * `limit`/`offset` coerce because this schema is used directly as a transport query schema, where the
  * wire's type for a number is a string; `filters`/`orderBy` do not, because bracket grammar
  * (`filter[name][contains]`) is not expressible as a flat field and needs a real parser upstream.
+ *
+ * The bounds are the repository's own constants, not literals: `findAllAndCount` clamps a larger
+ * limit to {@link MAX_PAGE_SIZE} and returns the short page silently, so a schema that accepted more
+ * described a page size no read would ever serve.
  */
 export const baseQuerySchema = z.object({
-  limit: z.coerce.number().int().max(200).positive().default(20).optional(),
-  offset: z.coerce.number().int().min(0).default(0).optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .max(MAX_PAGE_SIZE)
+    .positive()
+    .default(DEFAULT_PAGE_SIZE)
+    .optional(),
+  offset: z.coerce.number().int().min(0).default(DEFAULT_OFFSET).optional(),
   filters: z.array(filterNodeSchema).optional(),
   orderBy: z.array(orderByValueSchema).optional(),
 });

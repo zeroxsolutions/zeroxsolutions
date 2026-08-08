@@ -11,6 +11,7 @@ import {
 import { drizzle as drizzleSqlite } from 'drizzle-orm/sqlite-proxy';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from './constants.js';
 import {
   baseQuerySchema,
   buildFilterConditions,
@@ -350,6 +351,21 @@ describe('baseQuerySchema', () => {
   // a route contract at all - the emitter refuses the whole document, not just the field.
   it('renders to JSON Schema, which is what an OpenAPI document is made of', () => {
     expect(() => z.toJSONSchema(baseQuerySchema, { io: 'input' })).not.toThrow();
+  });
+
+  // These state the numbers rather than reading the constants back: an assertion whose both sides
+  // resolve the same constant moves with it and can never go red (see `test-proves-by-failing`).
+  it('caps limit at the size the repository actually serves', () => {
+    // `findAllAndCount` clamps a larger limit to MAX_PAGE_SIZE and returns the short page with no
+    // signal, so a schema accepting more promises rows the read will never hand back.
+    expect(MAX_PAGE_SIZE).toBe(100);
+    expect(baseQuerySchema.parse({ limit: '100' }).limit).toBe(100);
+    expect(() => baseQuerySchema.parse({ limit: '101' })).toThrow();
+  });
+
+  it('takes its page defaults from the one place that declares them', () => {
+    expect([DEFAULT_PAGE_SIZE, DEFAULT_OFFSET]).toEqual([20, 0]);
+    expect(baseQuerySchema.parse({})).toEqual({ limit: 20, offset: 0 });
   });
 
   it('holds the bounds against the string form, which must not widen what is accepted', () => {

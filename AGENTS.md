@@ -16,3 +16,15 @@ Adding a project, two things `@nx/vitest:configuration` will not do for you:
   TS6307 - the spec program cannot see the sources its specs import.
 - **Pass `--testEnvironment=node`.** It defaults to `jsdom` and installs it; these are backend
   libraries and none of them wants a DOM.
+
+## Releasing
+
+`nx release` publishes `dist/`, and `dist/` is whatever the last build produced - the **working
+tree**, not `HEAD`. So release from a clean tree or the registry gets code that is in no commit.
+This is not hypothetical: `db@2.0.4` shipped a change still sitting unstaged, and only a diff of the
+published tarball against `HEAD` showed it.
+
+**`--dry-run` does not tell you which packages will publish.** It writes no version bump, so every
+project reports "skipped, vX already published" - which reads as "not in this release" and means
+only "the version file has not moved". Read the *versioning* half of its output instead. Note also
+that a bump fans out to dependents: a `jsonapi` release bumps `db`, which depends on it.
