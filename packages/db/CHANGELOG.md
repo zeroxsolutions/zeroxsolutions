@@ -1,3 +1,9 @@
+## 2.0.4 (2026-08-08)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/jsonapi to 0.3.0
+
 ## 2.0.3 (2026-08-07)
 
 ### 🩹 Fixes

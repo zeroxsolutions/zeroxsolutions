@@ -1,3 +1,22 @@
+## 0.3.0 (2026-08-08)
+
+### 🚀 Features
+
+- ⚠️  **jsonapi:** shape the document by the query, and close the escape hatch ([79da0f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/79da0f2))
+
+### ⚠️  Breaking Changes
+
+- **jsonapi:** shape the document by the query, and close the escape hatch  ([79da0f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/79da0f2))
+  `customFamilies` removed from `JsonApiQuerySpec`, its
+  argument removed from `unprocessableQueryParams`, and `isCustomFamilyBase` no
+  longer exported. No declaration can accept a parameter outside the families
+  the wire standard defines.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 0.2.0 (2026-08-06)
 
 ### 🚀 Features
