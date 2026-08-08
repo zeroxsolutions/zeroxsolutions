@@ -25,17 +25,20 @@ the option itself goes - which makes this group breaking rather than purely addi
 - [x] 2.6 Assemble `included` from the related resources handed to the serializer, present even when
       the relationship holds nothing
 - [x] 2.7 Confirm the undeclared cases still refuse with `400`, unchanged
-- [ ] 2.8 Gate green, then release
+- [x] 2.8 Gate green, then release - `jsonapi@0.3.0`. The break bumps the minor because nx follows
+      semver's 0.x convention, not the major this change first assumed
 
 ## 3. `db` consumes the wire package's types - no rename yet
 
-- [ ] 3.1 Move `@zeroxsolutions/jsonapi` from devDependencies to dependencies
-- [ ] 3.2 Alias `FilterGroup` / `FilterNode` / `OrderByValue` to `FilterTreeGroup<FilterValue>` /
+- [x] 3.1 Move `@zeroxsolutions/jsonapi` from devDependencies to dependencies
+- [x] 3.2 Alias `FilterGroup` / `FilterNode` / `OrderByValue` to `FilterTreeGroup<FilterValue>` /
       `FilterTree<FilterValue>` / `SortField`, keeping the current member names
-- [ ] 3.3 Run the existing structural-agreement assertions - they are the guard for exactly this
+- [x] 3.3 Run the existing structural-agreement assertions - they are the guard for exactly this
       step and must pass before they are removed
-- [ ] 3.4 Delete the structural-agreement describe block and the comment defending it, now that one
-      declaration remains
+- [x] 3.4 Delete the structural-agreement describe block and the comment defending it, now that one
+      declaration remains. They became tautologies the moment the alias landed and could no longer
+      fail, so the alias was proved load-bearing another way: pointing it at the wrong leaf
+      (`FilterTree<string>`) fails typecheck with 9 errors
 - [ ] 3.5 Gate green, then release
 
 ## 4. `db` speaks the wire package's names - the breaking step, alone

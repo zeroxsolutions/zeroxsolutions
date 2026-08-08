@@ -21,6 +21,7 @@ import {
   or,
   sql
 } from 'drizzle-orm';
+import type { FilterTree, FilterTreeGroup, SortField } from '@zeroxsolutions/jsonapi';
 import type { TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
 import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
@@ -85,16 +86,14 @@ export const filterValueSchema = z.discriminatedUnion('operator', [
 ]);
 
 /**
- * A group joining child nodes by one conjunction. Its presence is what makes `(a OR b) AND c`
- * expressible; a flat list of clauses can only ever be an `AND`.
+ * A group joining child nodes by one conjunction - the wire package's type, executed here as it
+ * stands. A group is what makes `(a OR b) AND c` expressible; a flat list of clauses can only ever
+ * be an `AND`.
  */
-export interface FilterGroup {
-  conjunction: 'and' | 'or';
-  children: FilterNode[];
-}
+export type FilterGroup = FilterTreeGroup<FilterValue>;
 
-/** A node of a filter tree: a condition on a field, or a group of nodes. */
-export type FilterNode = z.infer<typeof filterValueSchema> | FilterGroup;
+/** A node of that tree: a condition on a field, or a group of nodes. */
+export type FilterNode = FilterTree<FilterValue>;
 
 export const filterGroupSchema: z.ZodType<FilterGroup> = z.object({
   conjunction: z.enum(['and', 'or']),
@@ -149,8 +148,8 @@ export const baseQuerySchema = z.object({
 export type FilterOperator = z.infer<typeof filterOperatorSchema>;
 /** A parsed filter clause — inferred from {@link filterValueSchema}. */
 export type FilterValue = z.infer<typeof filterValueSchema>;
-/** A parsed sort clause — inferred from {@link orderByValueSchema}. */
-export type OrderByValue = z.infer<typeof orderByValueSchema>;
+/** A parsed sort clause - the wire package's `SortField`, which {@link orderByValueSchema} parses into. */
+export type OrderByValue = SortField;
 /** Parsed shared list-query params — inferred from {@link baseQuerySchema}. */
 export type BaseQuery = z.infer<typeof baseQuerySchema>;
 

@@ -92,6 +92,9 @@ importers:
       '@zeroxsolutions/cosmic':
         specifier: workspace:*
         version: link:../cosmic
+      '@zeroxsolutions/jsonapi':
+        specifier: workspace:*
+        version: link:../jsonapi
       drizzle-orm:
         specifier: ^0.45.1
         version: 0.45.1(@electric-sql/pglite@0.5.4)(@opentelemetry/api@1.9.1)
@@ -108,9 +111,6 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.5.4
         version: 0.5.4
-      '@zeroxsolutions/jsonapi':
-        specifier: workspace:*
-        version: link:../jsonapi
 
   packages/jsonapi:
     dependencies:
