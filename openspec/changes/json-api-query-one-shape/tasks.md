@@ -1,0 +1,73 @@
+## 1. Settle the two open questions by reading, not deciding
+
+- [x] 1.1 Read the serializer to establish whether its projection reaches relationship members or
+      attributes only; record the answer in design's Open Questions and write the fieldset scenarios
+      against what it actually does
+- [x] 1.2 Establish what an include path should do when it names something that is not a database
+      relation - `db` raises, or the consumer declares no such path - and record which
+
+## 2. `jsonapi` - remove the escape hatch, then connect the two dead members
+
+Returning a custom family's value was the original 2.1/2.2 and is gone: it was proposed while a
+consumer was still expected to send a `scope` parameter, and the design then placed that scope in
+the caller's role and in the path the gateway calls. Rather than leave an option no caller uses,
+the option itself goes - which makes this group breaking rather than purely additive.
+
+- [x] 2.1 Replace the spec asserting a declared custom family is accepted with one asserting no
+      declaration can permit a non-standard parameter
+- [x] 2.2 Remove `customFamilies` from the query declaration, the `customFamilies` argument of the
+      unrecognised-parameter check, and `isCustomFamilyBase` with its specs - then manufacture the
+      red by restoring the option and watching the new spec fail
+- [x] 2.3 Red: a restricted fieldset is parsed and the serialized document still carries every field
+- [x] 2.4 Apply the requested fieldset at serialization, honouring the empty-fieldset and
+      unmentioned-type cases - and the relationship half, which the standard counts as a field too
+- [x] 2.5 Red: a declared include path yields a document with no `included` member
+- [x] 2.6 Assemble `included` from the related resources handed to the serializer, present even when
+      the relationship holds nothing
+- [x] 2.7 Confirm the undeclared cases still refuse with `400`, unchanged
+- [ ] 2.8 Gate green, then release
+
+## 3. `db` consumes the wire package's types - no rename yet
+
+- [ ] 3.1 Move `@zeroxsolutions/jsonapi` from devDependencies to dependencies
+- [ ] 3.2 Alias `FilterGroup` / `FilterNode` / `OrderByValue` to `FilterTreeGroup<FilterValue>` /
+      `FilterTree<FilterValue>` / `SortField`, keeping the current member names
+- [ ] 3.3 Run the existing structural-agreement assertions - they are the guard for exactly this
+      step and must pass before they are removed
+- [ ] 3.4 Delete the structural-agreement describe block and the comment defending it, now that one
+      declaration remains
+- [ ] 3.5 Gate green, then release
+
+## 4. `db` speaks the wire package's names - the breaking step, alone
+
+- [ ] 4.1 Red: a parsed query object handed to a finder does not type-check
+- [ ] 4.2 Rename `orderBy` to `sort` and `filters` to `filter` across the query utilities and both
+      dialects' find options, leaving no alias behind
+- [ ] 4.3 Red: two objects still describe a list query
+- [ ] 4.4 Remove `baseQuerySchema` and its inferred `BaseQuery`
+- [ ] 4.5 Update the `repo-extend-baserepository` rule text, which names the current API and is read
+      by five repositories
+- [ ] 4.6 Gate green, then release, with each moved member named in the release
+
+## 5. `db` executes an include path list
+
+- [ ] 5.1 Red: a finder given a single-segment relationship path fetches no related rows
+- [ ] 5.2 Resolve a flat path list into the relational fetch, preserving nesting for a path reached
+      through another relation
+- [ ] 5.3 Red: a path the schema cannot resolve returns rows as though it had been fetched
+- [ ] 5.4 Raise on an unresolvable path, naming it, consistent with how an unresolvable filter field
+      already fails
+- [ ] 5.5 Gate green, then release
+
+## 6. Validation
+
+- [ ] 6.1 `pnpm nx run-many -t lint typecheck build test --skip-nx-cache` green after each of
+      groups 2, 3, 4 and 5 - not only at the end
+- [ ] 6.2 Every test added in groups 2, 4 and 5 observed failing for its own reason before its fix,
+      and for a test covering existing behaviour, the red manufactured by reintroducing the defect
+- [ ] 6.3 No assertion added here has both sides reading the same constant, and no guard asserts a
+      count where it should name the members it covers
+- [ ] 6.4 End to end against the built packages: a JSON:API query string parses, reaches a finder
+      unchanged, and produces a document whose `included` and field set match what was asked
+- [ ] 6.5 `openspec validate json-api-query-one-shape` passes and each published version's break is
+      stated in its release
