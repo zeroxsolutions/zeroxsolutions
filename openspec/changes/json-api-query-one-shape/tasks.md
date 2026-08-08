@@ -71,17 +71,23 @@ the option itself goes - which makes this group breaking rather than purely addi
 - [x] 5.4 Raise on an unresolvable path, naming it, consistent with how an unresolvable filter field
       already fails - naming the whole path, not the failing segment, which is what tells a caller
       where in a nested path it went wrong
-- [ ] 5.5 Gate green, then release
+- [x] 5.5 Gate green, then release - `db@3.1.0`
 
 ## 6. Validation
 
-- [ ] 6.1 `pnpm nx run-many -t lint typecheck build test --skip-nx-cache` green after each of
+- [x] 6.1 `pnpm nx run-many -t lint typecheck build test --skip-nx-cache` green after each of
       groups 2, 3, 4 and 5 - not only at the end
-- [ ] 6.2 Every test added in groups 2, 4 and 5 observed failing for its own reason before its fix,
-      and for a test covering existing behaviour, the red manufactured by reintroducing the defect
-- [ ] 6.3 No assertion added here has both sides reading the same constant, and no guard asserts a
-      count where it should name the members it covers
-- [ ] 6.4 End to end against the built packages: a JSON:API query string parses, reaches a finder
-      unchanged, and produces a document whose `included` and field set match what was asked
-- [ ] 6.5 `openspec validate json-api-query-one-shape` passes and each published version's break is
-      stated in its release
+- [x] 6.2 Every test added in groups 2, 4 and 5 observed failing for its own reason before its fix,
+      and for a test covering existing behaviour, the red manufactured by reintroducing the defect.
+      Two of those mutations first read as "the test does not bite" and were wrong: one had been
+      applied to a line an early return made unreachable, the other had not applied at all. A
+      mutation is evidence only once it is confirmed to have landed
+- [x] 6.3 No assertion added here has both sides reading the same constant, and no guard asserts a
+      count where it should name the members it covers - the surviving counts are row counts, where
+      the count IS the property (a silent page clamp)
+- [x] 6.4 End to end against the built packages: a JSON:API query string parses, reaches a finder
+      unchanged, and produces a document whose `included` and field set match what was asked. Proved
+      not vacuous by two negatives: dropping the spread at the filter call site returned both rows,
+      and withholding the parse from the serializer put `secret` on the wire
+- [x] 6.5 `openspec validate json-api-query-one-shape` passes and each published version's break is
+      stated in its release, member by member
