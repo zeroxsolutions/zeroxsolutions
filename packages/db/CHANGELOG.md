@@ -1,3 +1,14 @@
+## 3.1.0 (2026-08-08)
+
+### 🚀 Features
+
+- **db:** execute an include path list against the relational schema ([7a438e3](https://github.com/zeroxsolutions/zeroxsolutions/commit/7a438e3))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 # 3.0.0 (2026-08-08)
 
 ### 🚀 Features
