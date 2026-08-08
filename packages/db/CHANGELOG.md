@@ -1,3 +1,22 @@
+# 3.0.0 (2026-08-08)
+
+### 🚀 Features
+
+- ⚠️  **db:** speak the wire's query vocabulary, and only it ([12801f0](https://github.com/zeroxsolutions/zeroxsolutions/commit/12801f0))
+
+### ⚠️  Breaking Changes
+
+- **db:** speak the wire's query vocabulary, and only it  ([12801f0](https://github.com/zeroxsolutions/zeroxsolutions/commit/12801f0))
+  `FindAllOptions.orderBy` is now `sort` and `FilterQuery.filters`
+  is now `filter`, in both the Postgres and D1 dialects. `baseQuerySchema`,
+  `BaseQuery`, `OrderByValue` and `orderByValueSchema` are removed; a sort clause
+  is `SortField` from `@zeroxsolutions/jsonapi`. No alias is left behind.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 2.0.5 (2026-08-08)
 
 ### 🩹 Fixes
