@@ -1,4 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
+import { relations } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/pglite';
 import { MAX_PAGE_SIZE } from '../../utils/constants.js';
@@ -6,9 +7,29 @@ import { BaseRepository } from './repository.js';
 
 const rows = pgTable('rows', { id: text('id').primaryKey(), n: integer('n') });
 
+// The export names deliberately differ from the table names. A relation names its target by TABLE
+// name while the relational schema is keyed by EXPORT name, so an implementation that looks the
+// target up directly resolves nothing - and the nested include below is what catches it.
+const authorTable = pgTable('authors', { id: text('id').primaryKey(), name: text('name') });
+const bookTable = pgTable('books', {
+  id: text('id').primaryKey(),
+  authorId: text('author_id'),
+  title: text('title'),
+});
+const authorRelations = relations(authorTable, ({ many }) => ({ books: many(bookTable) }));
+const bookRelations = relations(bookTable, ({ one }) => ({
+  author: one(authorTable, { fields: [bookTable.authorId], references: [authorTable.id] }),
+}));
+const schema = { authorTable, bookTable, authorRelations, bookRelations };
+
 class RowRepository extends BaseRepository<typeof rows> {}
+class BookRepository extends BaseRepository<typeof bookTable, typeof schema, 'bookTable'> {}
+
+/** A book row plus whatever the include fetched alongside it. */
+type BookWith<T> = typeof bookTable.$inferSelect & T;
 
 let repository: RowRepository;
+let books: BookRepository;
 
 beforeAll(async () => {
   const client = new PGlite();
@@ -16,7 +37,14 @@ beforeAll(async () => {
   for (let n = 0; n < 150; n++) {
     await client.query('insert into rows values ($1, $2)', [String(n).padStart(3, '0'), n]);
   }
+  await client.exec('create table authors (id text primary key, name text)');
+  await client.exec('create table books (id text primary key, author_id text, title text)');
+  await client.exec("insert into authors values ('a1', 'Le Guin')");
+  await client.exec("insert into books values ('b1', 'a1', 'A Wizard of Earthsea')");
+  await client.exec("insert into books values ('b2', 'a1', 'The Dispossessed')");
+
   repository = new RowRepository(drizzle(client), rows);
+  books = new BookRepository(drizzle(client, { schema }), bookTable, 'bookTable');
 });
 
 describe('the page window the repository actually serves', () => {
@@ -39,5 +67,39 @@ describe('the page window the repository actually serves', () => {
       sort: [{ field: 'n', direction: 'desc' }],
     });
     expect(page.map((row) => row.n)).toEqual([149, 148, 147]);
+  });
+});
+
+describe('an include path list reaches the relational fetch', () => {
+  it('fetches the related row a single-segment path names', async () => {
+    const [book] = await books.findAll<BookWith<{ author?: { name: string } }>>(undefined, {
+      include: ['author'],
+    });
+    expect(book?.author?.name).toBe('Le Guin');
+  });
+
+  it('preserves the nesting of a path reached through another relation', async () => {
+    const [book] = await books.findAll<BookWith<{ author?: { books?: { id: string }[] } }>>(undefined, {
+      include: ['author.books'],
+    });
+    expect(book?.author?.books?.map((one) => one.id)).toEqual(['b1', 'b2']);
+  });
+
+  it('fetches nothing extra when no path was asked for', async () => {
+    const [book] = await books.findAll<BookWith<{ author?: unknown }>>(undefined, {});
+    expect(book).not.toHaveProperty('author');
+  });
+
+  it('refuses a path the schema cannot resolve, naming it', async () => {
+    // Drizzle does raise on a relation it does not hold, but with "Cannot read properties of
+    // undefined (reading 'referencedTable')" - which names neither the path nor that a relation
+    // was the problem. The check exists for the message.
+    await expect(books.findAll(undefined, { include: ['publisher'] })).rejects.toThrow('publisher');
+  });
+
+  it('names the whole path when the unresolvable segment is a nested one', async () => {
+    await expect(books.findAll(undefined, { include: ['author.publisher'] })).rejects.toThrow(
+      'author.publisher',
+    );
   });
 });

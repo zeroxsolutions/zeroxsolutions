@@ -15,6 +15,7 @@ import {
 } from 'drizzle-orm';
 import type { PgColumn, PgTable, PgTransaction, TableConfig} from 'drizzle-orm/pg-core';
 import type { SortField } from '@zeroxsolutions/jsonapi';
+import { buildRelationalWith, type RelationalTables } from '../../utils/index.js';
 import { type PgMaterializedView } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase, PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
 import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
@@ -53,6 +54,8 @@ export type FindAllOptions<
   with?: DBQueryConfig<'many', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
 
   sort?: SortField[];
+  /** Relationship paths to fetch, dot-separated as the wire states them. */
+  include?: readonly string[];
 };
 
 /**
@@ -73,6 +76,8 @@ export type FindOneOptions<
   tx?: Transaction<TSchema>;
   softDeleted?: boolean;
   with?: DBQueryConfig<'one', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
+  /** Relationship paths to fetch, dot-separated as the wire states them. */
+  include?: readonly string[];
 };
 
 /**
@@ -199,6 +204,22 @@ export abstract class BaseRepository<
     return executor;
   }
 
+  /**
+   * The relational config for one call: whatever `include` names, plus whatever `with` states
+   * outright. `with` is the richer form - it can also select columns, nest a where, cap a limit -
+   * so where both name one relation, what the caller spelled out wins.
+   */
+  protected relationalWith(
+    executor: Executor<TSchema>,
+    options: { with?: unknown; include?: readonly string[] } | undefined,
+  ): Record<string, unknown> | undefined {
+    const spelledOut = options?.with as Record<string, unknown> | undefined;
+    if (!options?.include?.length) return spelledOut;
+    if (!this.queryKey) throw new Error('queryKey must be provided to use the "include" option.');
+    const tables = (executor as unknown as { _: { schema?: RelationalTables } })._.schema ?? {};
+    return { ...buildRelationalWith(tables, String(this.queryKey), options.include), ...spelledOut };
+  }
+
   async findAll<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
     where: SQL | undefined,
     options?: FindAllOptions<TSchema, TTableName>,
@@ -213,7 +234,8 @@ export abstract class BaseRepository<
     let _where: SQL | undefined = where;
     if (!_options.softDeleted && columns.deletedAt) _where = and(where, isNull(columns.deletedAt));
     const executor = this.getExecutor(_options?.tx);
-    if (_options.with) {
+    const _with = this.relationalWith(executor, _options);
+    if (_with) {
       if (!this.queryKey) throw new Error('queryKey must be provided to use the "with" option.');
       type QueryDelegate = {
         findMany: (config: {
@@ -232,7 +254,7 @@ export abstract class BaseRepository<
         where: _where,
         limit: _options.limit,
         offset: _options.offset,
-        with: _options.with,
+        with: _with as typeof _options.with,
         orderBy: buildOrderBy(this.table, _options.sort),
       });
     }
@@ -262,7 +284,8 @@ export abstract class BaseRepository<
     let _where: SQL | undefined = where;
     if (!options?.softDeleted && columns.deletedAt) _where = and(where, isNull(columns.deletedAt));
     const executor = this.getExecutor(options?.tx);
-    if (options && options.with) {
+    const _with = this.relationalWith(executor, options);
+    if (_with) {
       if (!this.queryKey) throw new Error('queryKey must be provided to use the "with" option.');
       type QueryDelegate = {
         findFirst: (config: {
@@ -276,7 +299,7 @@ export abstract class BaseRepository<
       if (!queryDelegate) throw new Error(`Invalid queryKey: ${safeQueryKey}`);
       const result = await queryDelegate.findFirst({
         where: _where,
-        with: options.with,
+        with: _with as FindOneOptions<TSchema, TTableName>['with'],
       });
       return result ?? null;
     }

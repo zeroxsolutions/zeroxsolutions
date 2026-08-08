@@ -287,6 +287,7 @@ describe('a parsed wire query is the finder options', () => {
   const parser = defineJsonApiQuery({
     sortable: ['name', 'price'],
     filterable: { name: { operators: ['equals'] } },
+    include: ['author'],
     filterItem: filterValueSchema,
   });
 
@@ -309,11 +310,14 @@ describe('a parsed wire query is the finder options', () => {
     expect(Object.keys(await import('./filter.js'))).not.toContain('baseQuerySchema');
   });
 
-  it('names its sort what both dialects name theirs', () => {
-    const parsed = parser.parse({ sort: '-price' });
+  it('names its sort and its include what both dialects name theirs', () => {
+    // Both dialects, because wiring one and forgetting the other is a change that passes every
+    // test written against the one that was wired.
+    const parsed = parser.parse({ sort: '-price', include: 'author' });
     const forPostgres: PgFindAllOptions = parsed;
     const forD1: D1FindAllOptions = parsed;
     expect([forPostgres.sort, forD1.sort]).toEqual([parsed.sort, parsed.sort]);
+    expect([forPostgres.include, forD1.include]).toEqual([['author'], ['author']]);
   });
 });
 
