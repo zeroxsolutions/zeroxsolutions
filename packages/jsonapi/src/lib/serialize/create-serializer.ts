@@ -51,6 +51,12 @@ function narrowRelators(
  * that merge is deep, so a subset handed to a serializer already holding a wider set unions with it
  * and widens instead of narrowing (measured against ts-japi 1.12.3).
  *
+ * **Build the related types' serializers from the same `requested`.** A relator carries its own
+ * serializer, and this cannot narrow one built without the fieldset - so `fields[TYPE]` restricts an
+ * `included` resource of that type only if its serializer was built here too. Forget it and the
+ * request is answered with fields it asked to be spared, which is what the standard's MUST NOT
+ * forbids and what nothing else here reports.
+ *
  * @param type - the resource type (e.g. `'students'`)
  * @param options - ts-japi serializer options (projection, relators, linkers, metaizers, ...)
  * @param requested - the document-shaping half of a parsed JSON:API query

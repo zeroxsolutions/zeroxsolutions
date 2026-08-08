@@ -109,6 +109,23 @@ describe('a declared include produces a compound document', () => {
     expect(doc.included).toEqual([]);
   });
 
+  it('restricts an included resource to the fieldset asked for ITS type', async () => {
+    // The standard's MUST NOT covers every resource object of that type, `included` among them. It
+    // reaches them only because the related type's serializer is built from the same query - the
+    // relator holds its own serializer and nothing here can narrow one built without it.
+    const query = { fields: { students: ['org'], orgs: ['name'] }, include: ['org'] };
+    const scopedRelator = new Relator<Record<string, unknown>>(
+      async () => ({ id: 'o1', name: 'Acme', billingRef: 'secret' }),
+      createSerializer('orgs', { projection: { name: 1, billingRef: 1 } }, query),
+      { relatedName: 'org' },
+    );
+    const doc = await serializeResource(
+      createSerializer('students', { projection, relators: { org: scopedRelator } }, query),
+      row,
+    );
+    expect(doc.included).toEqual([{ type: 'orgs', id: 'o1', attributes: { name: 'Acme' } }]);
+  });
+
   it('includes nothing when the request asked for nothing', async () => {
     const doc = await serializeResource(
       createSerializer('students', { projection, relators: { org: orgRelator } }, {}),
