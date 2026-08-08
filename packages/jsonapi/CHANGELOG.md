@@ -1,3 +1,15 @@
+## 0.3.1 (2026-08-08)
+
+### 🩹 Fixes
+
+- **jsonapi:** state that an included resource needs its own serializer built from the query ([803aa30](https://github.com/zeroxsolutions/zeroxsolutions/commit/803aa30))
+- **db:** declare the query types once, in the package that owns the wire ([1c3498c](https://github.com/zeroxsolutions/zeroxsolutions/commit/1c3498c))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 0.3.0 (2026-08-08)
 
 ### 🚀 Features
