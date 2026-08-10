@@ -67,7 +67,10 @@ export type FindAllAndCountOptions<
 > = FindAllOptions<TSchema, TTableName>;
 
 /**
- * Soft-delete visibility, relation-loading, and transaction controls for {@link BaseRepository.findOne}.
+ * A single-resource read. No `sort` and no page window, by the standard's own scoping: Sorting and
+ * Pagination each apply "to any endpoint that responds with a resource collection as primary data",
+ * where Sparse Fieldsets and Inclusion apply to any primary data. Ordering a `where` that matches
+ * several rows is a list query of one - `findAll(where, { limit: 1, sort })` - and says so.
  */
 export type FindOneOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
