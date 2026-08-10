@@ -67,6 +67,11 @@ response MUST carry no field outside that set.
 Parsing a fieldset and emitting every field regardless is worse than refusing the parameter: the
 response reports success while carrying exactly the data the caller asked to be spared.
 
+"A resource object of that type" covers the ones under `included` as well as the primary data. A
+related resource is emitted by its own serializer, so the restriction reaches it only where that
+serializer is built from the same parsed query - a composition obligation on whoever assembles the
+document, which the primary type's serializer cannot discharge on its behalf.
+
 #### Scenario: A restricted fieldset is honoured
 
 - **WHEN** a request names a subset of a declared type's fields and the endpoint serializes matching
@@ -90,6 +95,13 @@ response reports success while carrying exactly the data the caller asked to be 
 - **WHEN** a request names a fieldset that omits a relationship the endpoint publishes
 - **THEN** that relationship is absent from the resource object
 - **AND** a relationship the fieldset does name is present
+
+#### Scenario: A fieldset restricts a resource under `included`
+
+- **WHEN** a request restricts the fields of a type that appears in the compound document's
+  `included` member
+- **THEN** those included resource objects carry only the named fields
+- **AND** a field that type publishes but the request omitted is absent from them
 
 ### Requirement: A declared include path produces a compound document
 
