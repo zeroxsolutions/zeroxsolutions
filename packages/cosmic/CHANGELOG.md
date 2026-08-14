@@ -1,3 +1,18 @@
+## 0.1.3 (2026-08-14)
+
+### 🚀 Features
+
+- **cosmic:** ship the composition root, wiring both handler families from one call ([fcb4313](https://github.com/zeroxsolutions/zeroxsolutions/commit/fcb4313))
+
+### 🩹 Fixes
+
+- **cosmic:** type bootstrap against tsyringe instead of a structural stand-in ([ca0263a](https://github.com/zeroxsolutions/zeroxsolutions/commit/ca0263a))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.1.2 (2026-08-14)
 
 ### 🚀 Features

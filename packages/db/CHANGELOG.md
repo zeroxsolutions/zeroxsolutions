@@ -1,3 +1,9 @@
+## 3.2.2 (2026-08-14)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/cosmic to 0.1.3
+
 ## 3.2.1 (2026-08-14)
 
 ### 🧱 Updated Dependencies
