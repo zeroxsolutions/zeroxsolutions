@@ -1,3 +1,24 @@
+## 0.4.0 (2026-08-14)
+
+### 🚀 Features
+
+- ⚠️  **jsonapi:** bind the permit-list to a row and an operator vocabulary, and pipe the schema through it ([5f824d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/5f824d0))
+- **jsonapi:** declare a list endpoint's query parameters from its permit-list ([bb3c3c8](https://github.com/zeroxsolutions/zeroxsolutions/commit/bb3c3c8))
+
+### ⚠️  Breaking Changes
+
+- **jsonapi:** bind the permit-list to a row and an operator vocabulary, and pipe the schema through it  ([5f824d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/5f824d0))
+  `jsonApiQuerySchema` now returns a piped schema whose output is
+  `GuardedJsonApiQuery`, not the raw query map. Unreleased, so no consumer is affected.
+  The two type-level checks are pinned by `@ts-expect-error` in a spec, watched failing
+  first: unbinding the generics turns both directives into "unused", which is the whole
+  failure mode a type test has.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.3.1 (2026-08-08)
 
 ### 🩹 Fixes
