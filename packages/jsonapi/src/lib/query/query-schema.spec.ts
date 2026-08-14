@@ -45,19 +45,29 @@ describe('jsonApiQuerySchema', () => {
     expect(Object.keys(documented({}).properties)).toEqual(['page[offset]', 'page[limit]']);
   });
 
-  it('keeps every parameter `renderJsonApiQuery` emits, positional filter labels included', () => {
-    // The one that decides the shape: a strict object drops the filter family silently, and a dropped
-    // filter is every row rather than the matching ones.
-    const rendered = renderJsonApiQuery({
+  it('reads back what `renderJsonApiQuery` wrote, positional filter labels included', () => {
+    // The one that decides the shape: the input side must stay loose, because a strict object drops
+    // the filter family silently - and a dropped filter is every row rather than the matching ones.
+    const query = {
       offset: 10,
       limit: 5,
-      sort: [{ field: 'createdAt', direction: 'desc' }],
+      sort: [{ field: 'createdAt' as const, direction: 'desc' as const }],
       filter: [{ field: 'price', operator: 'gt', value: 10 }],
       fields: { links: ['shortUrl'] },
       include: ['owner'],
-    });
+    };
+    const rendered = renderJsonApiQuery(query);
 
     expect(Object.keys(rendered)).toContain('filter[f0][condition][path]');
-    expect(jsonApiQuerySchema(SPEC).parse(rendered)).toEqual(rendered);
+    // Round-trips whole: what a caller composed as data is what the route reads back as data.
+    expect(jsonApiQuerySchema(SPEC).parse(rendered)).toEqual(query);
+  });
+
+  it('refuses through the schema, so a route cannot read the query past the permit-list', () => {
+    // Delete the pipe and `request.query` hands back the raw map: every unlisted field, operator and
+    // relationship is then permitted, because the guard was a second call somebody had to remember.
+    expect(() => jsonApiQuerySchema(SPEC).parse({ sort: 'secret' })).toThrow(
+      /Sorting by "secret" is not supported/,
+    );
   });
 });

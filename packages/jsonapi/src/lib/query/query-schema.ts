@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { JsonApiQuerySpec } from './define-query.js';
+import type { ZodType } from 'zod';
+import {
+  defineJsonApiQuery,
+  type FilterableField,
+  type GuardedJsonApiQuery,
+  type JsonApiQuerySpec,
+} from './define-query.js';
 
 /** A query string carries text, so every declared parameter is an optional string. */
 const param = (description: string) => z.string().optional().describe(description);
@@ -12,17 +18,28 @@ const listing = (names: readonly string[]) => names.join('`, `');
  * permitted. A list the spec omits gets no parameter, mirroring `defineJsonApiQuery`: an endpoint
  * that permits no sorting does not advertise `sort`.
  *
- * **This declares; it does not enforce.** The guard is `defineJsonApiQuery(spec).parse(raw)`, run on
- * the raw query map inside the handler. Two reasons it cannot be this schema instead. The result is
- * **loose**, because `renderJsonApiQuery` writes the filter family under positional labels
- * (`filter[f0][condition][path]`, `f1`, ...) that no fixed shape can enumerate - and a strict object
- * drops what it does not name, which for `filter` means every row instead of the matching ones.
- * And a schema strict enough to refuse would have to refuse the caller's own encoding.
+ * **Its input is the wire and its output is the guarded query**, because it pipes through
+ * `defineJsonApiQuery(spec)`. So a route hands this to `request.query` and reads a typed
+ * `GuardedJsonApiQuery` back - there is no second call to remember, and therefore no way to read the
+ * query while skipping the permit-list. Refusals leave as the `JsonApiError` the parser raises, which
+ * the transport's error handler already renders.
  *
- * Pair it with `renderJsonApiQuery` on the calling side: what that renders is what this describes.
+ * The **input** side is deliberately a loose map of strings: `renderJsonApiQuery` writes the filter
+ * family under positional labels (`filter[f0][condition][path]`, `f1`, ...) that no fixed shape can
+ * enumerate, and a strict object drops what it does not name - which for `filter` means every row
+ * instead of the matching ones. Naming the parameters is what the document needs; refusing them is
+ * the parser's job, one step later in the same pipe.
+ *
+ * Pair it with `renderJsonApiQuery` on the calling side: what that renders is what this accepts.
  *
  * @param spec - the same declaration handed to {@link defineJsonApiQuery}
  */
+export function jsonApiQuerySchema<FilterItem extends ZodType>(
+  spec: JsonApiQuerySpec<FilterItem> & { filterItem: FilterItem },
+): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedJsonApiQuery<ReturnType<FilterItem['parse']>>>>;
+export function jsonApiQuerySchema(
+  spec?: JsonApiQuerySpec,
+): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedJsonApiQuery<unknown>>>;
 export function jsonApiQuerySchema(spec: JsonApiQuerySpec = {}) {
   const { defaultLimit = 20, maxLimit = 100 } = spec;
   const shape: Record<string, z.ZodOptional<z.ZodString>> = {
@@ -38,7 +55,9 @@ export function jsonApiQuerySchema(spec: JsonApiQuerySpec = {}) {
     );
   }
 
-  const filterable = Object.entries(spec.filterable ?? {});
+  const filterable = Object.entries(spec.filterable ?? {}).filter(
+    (entry): entry is [string, FilterableField] => entry[1] !== undefined,
+  );
   if (filterable.length > 0) {
     // One parameter for the whole family: its keys are positional, so the permitted pairs are stated
     // here rather than enumerated as parameters that would not match what a caller actually sends.
@@ -64,5 +83,5 @@ export function jsonApiQuerySchema(spec: JsonApiQuerySpec = {}) {
     );
   }
 
-  return z.looseObject(shape);
+  return z.looseObject(shape).transform((raw) => defineJsonApiQuery(spec).parse(raw));
 }

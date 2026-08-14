@@ -15,12 +15,12 @@ import { MalformedQueryParam, unprocessableQueryParams } from './query-params.js
 import { parseSort, type SortField } from './sort.js';
 
 /** What a client may ask of one attribute. */
-export interface FilterableField {
+export interface FilterableField<Op extends string = string> {
   /**
    * Operators permitted here. Per-operator rather than per-field, because they differ in what they
    * leak: `equals` on a code answers one guess, `contains` answers a prefix at a time.
    */
-  operators: readonly string[];
+  operators: readonly Op[];
   /** The type this field holds. Query-string values are text until this reads them. */
   type?: ZodType;
 }
@@ -31,14 +31,30 @@ export interface FilterableField {
  * Every list is a permit-list, and an OMITTED list permits nothing. That inversion is the point: a
  * column added to a table later is refused until someone lists it, rather than exposed until someone
  * hides it. Sorting is included - paging a hidden column's order reveals it without reading the field.
+ *
+ * `Field` and `Op` default to `string`, which checks nothing. **Bind them**: pass the row's key union
+ * so dropping a column turns every list naming it red, and the executor's operator union so a typo is
+ * a compile error rather than a `400` nobody sees until a client sends that filter. They are type
+ * parameters and not a fixed vocabulary because this package still names no operator - the executor
+ * does, and a permit-list that hardcoded one executor's verbs could not describe another's.
+ *
+ * @example
+ * ```ts
+ * const spec: JsonApiQuerySpec<typeof filterValueSchema, keyof ClassRow & string, FilterOperator> = {
+ *   sortable: ['name'], filterable: { name: { operators: ['equals', 'contains'] } },
+ * };
+ * ```
  */
-export interface JsonApiQuerySpec<FilterItem extends ZodType = ZodType>
-  extends PaginationOptions,
+export interface JsonApiQuerySpec<
+  FilterItem extends ZodType = ZodType,
+  Field extends string = string,
+  Op extends string = string,
+> extends PaginationOptions,
     FilterTreeBounds {
   /** Attribute names a client may sort by. */
-  sortable?: readonly string[];
+  sortable?: readonly Field[];
   /** Attributes a client may filter, each with the operators it permits. */
-  filterable?: Readonly<Record<string, FilterableField>>;
+  filterable?: Readonly<Partial<Record<Field, FilterableField<Op>>>>;
   /**
    * Schema every condition must satisfy - pass the executor's filter vocabulary (the house
    * `filterValueSchema`, or your own). This package never names an operator: the vocabulary belongs
