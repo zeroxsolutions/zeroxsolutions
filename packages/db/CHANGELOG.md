@@ -1,3 +1,14 @@
+## 3.2.0 (2026-08-14)
+
+### 🚀 Features
+
+- **db:** add defaultResponseOmit for the wire read projection ([50b3681](https://github.com/zeroxsolutions/zeroxsolutions/commit/50b3681))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 3.1.1 (2026-08-08)
 
 ### 🧱 Updated Dependencies
