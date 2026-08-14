@@ -16,37 +16,53 @@ export interface HandlerTokens {
  * consumer, job - because the container it reads exists only per invocation.
  *
  * **Both families, one call.** A context that starts with commands and later reacts to an event names
- * the second token and changes nothing else. The guard is what allows that: `resolveAll` on a token
- * nothing has registered under **throws**, so a family named before its first handler exists would
- * otherwise take down every route in the context rather than simply being empty. A family that goes
- * empty by losing a decorator is caught by the context's bootstrap completeness test, which is where
- * that check belongs - it can name the missing message, and this cannot.
+ * the second token and changes nothing else.
+ *
+ * **Naming a family with nothing registered under it is an error, not an empty bus.** Handlers self-
+ * register as a side effect of loading the module they are declared in, so the usual cause is that the
+ * module was never imported - and the caller that forgets it sits one file away from this one. Skipping
+ * the family instead would make that a bus wired to nothing: every dispatch failing later with a message
+ * about the message rather than about the wiring, and no test seeing it, because a completeness test
+ * resolves the token itself and finds the handler that is there.
  *
  * `isRegistered` is called **recursively on purpose**: `@injectable` registers on the root container
  * while a transport hands this a per-request child, and the non-recursive default answers `false` for
- * every one of those - wiring an empty bus that no completeness test resolving the token directly would
- * notice.
+ * every one of those.
  *
  * Registering one handler at a time is enough on the event side: `onEvent` appends to that event's
  * existing list, so two handlers reacting to one event both land.
  *
  * @param scope - the per-invocation container the handlers registered themselves into
- * @param tokens - the token per family this context uses
+ * @param tokens - the token per family this context uses; omit a family the context does not have
+ * @throws {@link Error} when a named token has no registration to resolve
  */
+function resolveFamily<Handler>(
+  scope: DependencyContainer,
+  token: InjectionToken<Handler>,
+): Handler[] {
+  if (!scope.isRegistered(token, true)) {
+    throw new Error(
+      `bootstrap: nothing is registered under "${String(token)}". A context names a family only when ` +
+        'it has handlers in it, so the module declaring them was never imported.',
+    );
+  }
+  return scope.resolveAll(token);
+}
+
 export function bootstrap(
   scope: DependencyContainer,
   tokens: HandlerTokens,
 ): MessageBus {
   const bus = new MessageBus();
 
-  if (tokens.commandHandler && scope.isRegistered(tokens.commandHandler, true)) {
-    for (const handler of scope.resolveAll(tokens.commandHandler)) {
+  if (tokens.commandHandler) {
+    for (const handler of resolveFamily(scope, tokens.commandHandler)) {
       bus.onCommand(handler.command, (command) => handler.handle(command));
     }
   }
 
-  if (tokens.eventHandler && scope.isRegistered(tokens.eventHandler, true)) {
-    for (const handler of scope.resolveAll(tokens.eventHandler)) {
+  if (tokens.eventHandler) {
+    for (const handler of resolveFamily(scope, tokens.eventHandler)) {
       bus.onEvent(handler.event, [(event) => handler.handle(event)]);
     }
   }

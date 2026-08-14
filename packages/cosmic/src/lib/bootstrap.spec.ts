@@ -93,18 +93,15 @@ describe('bootstrap', () => {
     await expect(bus.send(new CreateThing())).resolves.toBe('thing-1');
   });
 
-  it('leaves a named-but-unregistered family empty instead of throwing', async () => {
-    // The reason one function can serve both families: a context names the token it is about to use,
-    // and `resolveAll` throws on a token nothing registered under. Drop the guard and this call takes
-    // down every entrypoint in that context.
+  it('names the empty family rather than wiring a bus to nothing', () => {
+    // Handlers register as a side effect of loading their module, and the caller doing that import
+    // sits in another file. Skip the family instead and every dispatch fails later complaining about
+    // the message, which says nothing about the import that was never written.
     const root = rootContainer();
     root.register(COMMAND_TOKEN, { useValue: commandHandler([]) });
 
-    const bus = bootstrap(root, {
-      commandHandler: COMMAND_TOKEN,
-      eventHandler: EVENT_TOKEN,
-    });
-
-    await expect(bus.publish(new ThingCreated())).resolves.toBeUndefined();
+    expect(() =>
+      bootstrap(root, { commandHandler: COMMAND_TOKEN, eventHandler: EVENT_TOKEN }),
+    ).toThrow(/nothing is registered under "ctx.eventHandler"/);
   });
 });
