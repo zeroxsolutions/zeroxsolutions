@@ -7,7 +7,8 @@ export type CommandHandler<TCommand extends DomainCommand = DomainCommand> = (co
 /** Reacts to a domain event; side-effecting, returns nothing. */
 export type EventHandler<TEvent extends DomainEvent = DomainEvent> = (event: TEvent) => Promise<void>;
 
-type MessageType<TMessage> = abstract new (...args: never[]) => TMessage;
+/** The class of a message, as the bus keys its routing table - what a handler names to declare itself. */
+export type MessageType<TMessage> = abstract new (...args: never[]) => TMessage;
 
 /**
  * The application core (Cosmic Ch9): the transport builds a DomainCommand and hands it to the bus, which routes
