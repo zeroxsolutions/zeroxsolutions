@@ -6,3 +6,4 @@ export * from './include.js';
 export * from './query-params.js';
 export * from './define-query.js';
 export * from './render-query.js';
+export * from './query-schema.js';
