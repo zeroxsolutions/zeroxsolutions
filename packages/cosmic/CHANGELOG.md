@@ -1,3 +1,20 @@
+## 0.2.0 (2026-08-14)
+
+### 🩹 Fixes
+
+- ⚠️  **cosmic:** name an empty handler family instead of wiring a bus to nothing ([296f5bd](https://github.com/zeroxsolutions/zeroxsolutions/commit/296f5bd))
+
+### ⚠️  Breaking Changes
+
+- **cosmic:** name an empty handler family instead of wiring a bus to nothing  ([296f5bd](https://github.com/zeroxsolutions/zeroxsolutions/commit/296f5bd))
+  naming a token with no registration now throws instead of wiring an empty
+  family. A context that named a family it does not have must drop that token.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.1.3 (2026-08-14)
 
 ### 🚀 Features
