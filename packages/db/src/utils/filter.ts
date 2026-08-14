@@ -27,7 +27,14 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 
-/** The set of comparison operators a filter clause may use (`equals`, `in`, `between`, `isNull`, …). */
+/**
+ * The set of comparison operators a filter clause may use (`equals`, `in`, `between`, `isNull`, …).
+ *
+ * Write each one as `filterOperatorSchema.enum.<op>` rather than a bare `'equals'`: that accessor is
+ * the member table zod already derives from this list, literal-typed, so a typo is a compile error and
+ * a renamed operator moves every call site with it. Declaring a second `FILTER_OPERATORS` const beside
+ * this would be that table copied by hand - one more thing to keep in step with the schema.
+ */
 export const filterOperatorSchema = z.enum([
   'equals',
   'notEquals',
