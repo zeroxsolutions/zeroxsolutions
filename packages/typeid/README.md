@@ -57,3 +57,10 @@ UserIdParam.safeParse('not-a-typeid').success;         // false
 
 `TypeIdMalformed` and `TypeIdPrefixMismatch` are plain `Error` subclasses carrying only the
 offending value - no wire format, no HTTP status. A transport maps them to a 400 by type.
+
+## Building & testing
+
+```sh
+pnpm nx build @zeroxsolutions/typeid
+pnpm nx test @zeroxsolutions/typeid
+```

@@ -7,31 +7,40 @@ A shared database library providing base entities, repository patterns, and quer
 - Base table schema with common audit columns (`id`, `createdAt`, `updatedAt`, `deletedAt`)
 - Abstract `BaseRepository` with full CRUD, soft-delete, pagination, and relation support
 - `BaseViewRepository` for PostgreSQL materialized views
-- Type-safe filter and ordering utilities with Zod validation, plus a `QueryableFields` whitelist guard (`assertQueryableFields`)
+- Type-safe filter and ordering utilities with Zod validation, plus a `QueryableFields` whitelist guard
+  (`assertQueryableFields`) keyed to the row type, so a removed column fails typecheck at the whitelist
+- The filter vocabulary the wire toolkit is generic over: `filterOperatorSchema` / `FilterOperator` (15 operators),
+  `filterValueSchema`, and typed refusals (`UnknownQueryField`, `InvalidQueryFilter`, `InvalidQuerySort`)
+- `buildRelationalWith` turns permitted `include` paths into a Drizzle relational `with` clause
 - Transaction support for all operations
 - Automatic soft-delete filtering (excludes `deletedAt IS NOT NULL` by default)
 - `DrizzleUnitOfWork` + transactional `outboxTable` / `DrizzleOutbox` — the `@zeroxsolutions/cosmic` `IUnitOfWork` port implementation (atomic use case + domain events staged in the same transaction)
 
 ## Installation
 
-This is a private internal package. Add it as a workspace dependency:
+Published to the org's private registry. Point the scope at it, then pin the version once in the
+consuming repo's `pnpm-workspace.yaml` catalog and reference `catalog:` from every package that needs
+it — two projects resolving two versions of one toolkit is the failure that avoids.
 
-```json
-{
-  "dependencies": {
-    "@zeroxsolutions/db": "*"
-  }
-}
+```
+# .npmrc
+@zeroxsolutions:registry=https://npm.chiselart.dev
+```
+
+```sh
+pnpm add @zeroxsolutions/db drizzle-orm zod
 ```
 
 ## Package Exports
 
+Import from the subpath that matches your driver — **the bare package name carries nothing**, so
+`from '@zeroxsolutions/db'` resolves to an empty module.
+
 | Export path              | Description                                |
 | ------------------------ | ------------------------------------------ |
-| `@zeroxsolutions/db`     | Re-exports everything (utils)              |
-| `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, unit of work, outbox, and types |
+| `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, view repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types |
-| `@zeroxsolutions/db/utils` | Filter builders, order builders, the field-whitelist guard, schemas, constants |
+| `@zeroxsolutions/db/utils` | Filter and order builders, relational-include builder, the field-whitelist guard, the query schemas + operator enum, omit masks, pagination constants |
 
 ---
 
@@ -158,8 +167,10 @@ await repo.refresh({ concurrently: true });
 ### Unit of Work & Transactional Outbox
 
 The write-side implementation of the [`@zeroxsolutions/cosmic`](../cosmic) `IUnitOfWork` port.
-`DrizzleUnitOfWork` runs a use case inside one `db.transaction`, handing it the aggregate repositories
-bound to that transaction (built per run by `makeRepositories`); `DrizzleOutbox` stages an aggregate's
+`DrizzleUnitOfWork` runs a use case inside one `db.transaction`, handing the work whatever
+`makeRepositories` binds to that transaction — the port is generic in that, so it can be a
+transaction-scoped DI container the handler resolves its one repository from, rather than an object
+carrying every repository the context owns; `DrizzleOutbox` stages an aggregate's
 domain events into the `outboxTable` **in that same transaction**, so the aggregate rows and the event
 rows commit atomically. A relay (`*-queue`/cron worker) later publishes unsent rows and marks them sent.
 
@@ -167,15 +178,17 @@ rows commit atomically. A relay (`*-queue`/cron worker) later publishes unsent r
 import { DrizzleUnitOfWork, DrizzleOutbox } from '@zeroxsolutions/db/postgres';
 
 // built in the transport per invocation (the db client comes from the connection string)
-const uow = new DrizzleUnitOfWork(db, (tx) => ({
-  classes: new ClassRepository(tx),
-  outbox: new DrizzleOutbox(tx),
-}));
+const uow = new DrizzleUnitOfWork(db, (tx) => {
+  const scope = container.createChildContainer();          // bind the transaction to a scoped container
+  scope.register(TOKENS.TX, { useValue: tx });
+  scope.register(TOKENS.OUTBOX, { useValue: new DrizzleOutbox(tx) });
+  return scope;
+});
 
 // a handler: aggregate write + staged events commit in ONE transaction
-await uow.run(async (repos) => {
-  await repos.classes.save(klass);
-  await repos.outbox.stage(klass.pullEvents()); // rolls back with the write if anything throws
+await uow.run(async (tx) => {
+  await tx.resolve<IClassAggregateRepository>(TOKENS.CLASS_AGGREGATE_REPOSITORY).save(klass);
+  await tx.resolve<IOutboxWriter>(TOKENS.OUTBOX).stage(klass.pullEvents()); // rolls back with the write
 });
 ```
 
@@ -239,15 +252,17 @@ flushes (equivalent to rollback).
 import { DrizzleD1UnitOfWork, DrizzleOutbox } from '@zeroxsolutions/db/d1';
 
 // built in the transport per invocation (the db client comes from the Hyperdrive/D1 binding)
-const uow = new DrizzleD1UnitOfWork(db, ({ db, collector }) => ({
-  links: new LinkAggregateRepository(db, collector), // reads use db; writes push to collector
-  outbox: new DrizzleOutbox(db, collector),          // stage pushes to collector
-}));
+const uow = new DrizzleD1UnitOfWork(db, ({ db, collector }) => {
+  const scope = container.createChildContainer();   // reads use db; writes push to collector
+  scope.register(TOKENS.TX, { useValue: { db, collector } });
+  scope.register(TOKENS.OUTBOX, { useValue: new DrizzleOutbox(db, collector) });
+  return scope;
+});
 
 // a handler: aggregate write + staged events flush as ONE batch() (atomic)
-await uow.run(async (repos) => {
-  await repos.links.save(link);                // pushes prepared insert/update
-  await repos.outbox.stage(link.pullEvents()); // pushes prepared inserts
+await uow.run(async (tx) => {
+  await tx.resolve<ILinkAggregateRepository>(TOKENS.LINK_AGGREGATE_REPOSITORY).save(link);
+  await tx.resolve<IOutboxWriter>(TOKENS.OUTBOX).stage(link.pullEvents());
 });                                            // -> flush [save, ...stage] as ONE batch()
 ```
 
@@ -386,11 +401,11 @@ import { DEFAULT_PAGE_SIZE, DEFAULT_OFFSET, MAX_PAGE_SIZE } from '@zeroxsolution
 ## Building
 
 ```bash
-nx build db
+pnpm nx build @zeroxsolutions/db
 ```
 
 ## Testing
 
 ```bash
-nx test db
+pnpm nx test @zeroxsolutions/db
 ```
