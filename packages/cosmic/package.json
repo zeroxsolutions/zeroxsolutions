@@ -25,5 +25,12 @@
   "dependencies": {
     "tslib": "^2.3.0",
     "uuid": "^14.0.1"
+  },
+  "devDependencies": {
+    "reflect-metadata": "^0.2.2",
+    "tsyringe": "^4.10.0"
+  },
+  "peerDependencies": {
+    "tsyringe": "^4.10.0"
   }
 }

@@ -4,7 +4,7 @@ export { AggregateRoot } from './lib/aggregate-root.js';
 export { DomainCommand } from './lib/domain-command.js';
 export { DomainEvent } from './lib/domain-event.js';
 export { MessageBus, type CommandHandler, type EventHandler, type MessageType } from './lib/message-bus.js';
-export { bootstrap, type HandlerTokens, type IHandlerRegistry } from './lib/bootstrap.js';
+export { bootstrap, type HandlerTokens } from './lib/bootstrap.js';
 export type { ICommandHandler } from './lib/command-handler.js';
 export type { IEventHandler } from './lib/event-handler.js';
 export type { IOutboxWriter } from './lib/outbox-writer.js';

@@ -1,21 +1,12 @@
+import type { DependencyContainer, InjectionToken } from 'tsyringe';
 import type { ICommandHandler } from './command-handler.js';
 import type { IEventHandler } from './event-handler.js';
 import { MessageBus } from './message-bus.js';
 
-/**
- * Port: the container {@link bootstrap} reads its handlers out of. Declared structurally so a DI
- * container satisfies it as it stands - this package names no container, exactly as {@link ICommandHandler}
- * says the container belongs to the consuming context.
- */
-export interface IHandlerRegistry {
-  isRegistered(token: string): boolean;
-  resolveAll<T>(token: string): T[];
-}
-
 /** The token each handler family self-registers under. An omitted family is simply not wired. */
 export interface HandlerTokens {
-  commandHandler?: string;
-  eventHandler?: string;
+  commandHandler?: InjectionToken<ICommandHandler>;
+  eventHandler?: InjectionToken<IEventHandler>;
 }
 
 /**
@@ -31,26 +22,31 @@ export interface HandlerTokens {
  * empty by losing a decorator is caught by the context's bootstrap completeness test, which is where
  * that check belongs - it can name the missing message, and this cannot.
  *
+ * `isRegistered` is called **recursively on purpose**: `@injectable` registers on the root container
+ * while a transport hands this a per-request child, and the non-recursive default answers `false` for
+ * every one of those - wiring an empty bus that no completeness test resolving the token directly would
+ * notice.
+ *
  * Registering one handler at a time is enough on the event side: `onEvent` appends to that event's
  * existing list, so two handlers reacting to one event both land.
  *
- * @param registry - the per-invocation container the handlers registered themselves into
+ * @param scope - the per-invocation container the handlers registered themselves into
  * @param tokens - the token per family this context uses
  */
 export function bootstrap(
-  registry: IHandlerRegistry,
+  scope: DependencyContainer,
   tokens: HandlerTokens,
 ): MessageBus {
   const bus = new MessageBus();
 
-  if (tokens.commandHandler && registry.isRegistered(tokens.commandHandler)) {
-    for (const handler of registry.resolveAll<ICommandHandler>(tokens.commandHandler)) {
+  if (tokens.commandHandler && scope.isRegistered(tokens.commandHandler, true)) {
+    for (const handler of scope.resolveAll(tokens.commandHandler)) {
       bus.onCommand(handler.command, (command) => handler.handle(command));
     }
   }
 
-  if (tokens.eventHandler && registry.isRegistered(tokens.eventHandler)) {
-    for (const handler of registry.resolveAll<IEventHandler>(tokens.eventHandler)) {
+  if (tokens.eventHandler && scope.isRegistered(tokens.eventHandler, true)) {
+    for (const handler of scope.resolveAll(tokens.eventHandler)) {
       bus.onEvent(handler.event, [(event) => handler.handle(event)]);
     }
   }
