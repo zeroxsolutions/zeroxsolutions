@@ -43,3 +43,11 @@ export const anyResourceObjectSchema = z.object({
   links: resourceLinksSchema.optional(),
   meta: metaSchema.optional(),
 });
+
+/**
+ * A resource object as code holds it, rather than as a schema validates it - the inferred shape of
+ * {@link anyResourceObjectSchema}. Anything composing a document after serialization needs this, and a
+ * hand-written equivalent loses what the schema knows: `relationships` becomes a bare record, so every
+ * read of a linkage casts to rediscover that it is `{type,id} | {type,id}[] | null`.
+ */
+export type ResourceObject = z.infer<typeof anyResourceObjectSchema>;

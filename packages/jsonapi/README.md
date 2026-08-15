@@ -17,7 +17,7 @@ error handler).
 
 | Import | Use in | What it holds |
 | --- | --- | --- |
-| `@zeroxsolutions/jsonapi` | anywhere (isomorphic core) | the zod document / resource / relationship / links schemas; `JsonApiError` + `BASE_ERROR_CODES` + `buildErrorDocument`; the query permit-list (`defineJsonApiQuery`, `jsonApiQuerySchema`) and its wire codec (`renderJsonApiQuery` plus the per-family `parsePagination` / `parseSort` / `parseFilterTree` / `parseFields` / `parseInclude`) |
+| `@zeroxsolutions/jsonapi` | anywhere (isomorphic core) | the zod document / resource / relationship / links schemas; the post-serialization document composers (`applyFields`, `mergeIncluded`, `documentResources`) over the `JsonApiDocument` / `ResourceObject` shapes; `JsonApiError` + `BASE_ERROR_CODES` + `buildErrorDocument`; the query permit-list (`defineJsonApiQuery`, `jsonApiQuerySchema`) and its wire codec (`renderJsonApiQuery` plus the per-family `parsePagination` / `parseSort` / `parseFilterTree` / `parseFields` / `parseInclude`) |
 | `@zeroxsolutions/jsonapi/server` | services, gateway | `createSerializer` + `serializeResource` / `serializeCollection` (ts-japi); `defineErrorMap` + `createDomainErrorResolver` + `createJsonApiErrorHandler` + `errorResponse`; `negotiateJsonApi` (framework-neutral) and the Hono `jsonApiContentNegotiation()` middleware |
 | `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona) |
 
