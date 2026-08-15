@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { JsonApiError } from '../errors/jsonapi-error.js';
-import { defineJsonApiQuery } from './define-query.js';
+import { defineJsonApiQuery, QueryNotPermitted } from './define-query.js';
 
 const parser = defineJsonApiQuery({
   sortable: ['name', 'createdAt'],
@@ -16,11 +15,11 @@ const parser = defineJsonApiQuery({
 });
 
 /** The refusal a call produced. Fails loudly when a call that must refuse did not. */
-function refusal(raw: Record<string, string>): JsonApiError {
+function refusal(raw: Record<string, string>): QueryNotPermitted {
   try {
     parser.parse(raw);
   } catch (error) {
-    if (error instanceof JsonApiError) return error;
+    if (error instanceof QueryNotPermitted) return error;
     throw error;
   }
   throw new Error('expected a refusal, got a parsed query');
@@ -50,8 +49,8 @@ describe('defineJsonApiQuery', () => {
     });
   });
 
-  it('refuses with 400, so a mistyped query is a request error and not a server one', () => {
-    expect(refusal({ sort: 'secret' }).status).toBe(400);
+  it('names the parameter it refused, so a transport can point at it', () => {
+    expect(refusal({ sort: 'secret' }).parameter).toBe('sort');
   });
 
   describe('refusal before execution', () => {
@@ -179,8 +178,8 @@ describe('defineJsonApiQuery', () => {
           'filter[a][condition][path]': 'price',
           'filter[a][condition][operator]': 'gt',
           'filter[a][condition][value]': 'cheap',
-        }).status,
-      ).toBe(400);
+        }),
+      ).toBeInstanceOf(QueryNotPermitted);
     });
   });
 
@@ -193,8 +192,8 @@ describe('defineJsonApiQuery', () => {
           'filter[m][group][memberOf]': 'o',
           'filter[i][group][conjunction]': 'or',
           'filter[i][group][memberOf]': 'm',
-        }).status,
-      ).toBe(400);
+        }),
+      ).toBeInstanceOf(QueryNotPermitted);
     });
 
     it('refuses a tree past the declared node count', () => {
@@ -206,8 +205,8 @@ describe('defineJsonApiQuery', () => {
           'filter[d]': '4',
           'filter[e]': '5',
           'filter[f]': '6',
-        }).status,
-      ).toBe(400);
+        }),
+      ).toBeInstanceOf(QueryNotPermitted);
     });
   });
 
@@ -220,7 +219,7 @@ describe('defineJsonApiQuery', () => {
       ['fields', { 'fields[links]': 'shortUrl' }],
       ['include', { include: 'owner' }],
     ])('refuses %s', (_name, raw) => {
-      expect(() => bare.parse(raw)).toThrow(JsonApiError);
+      expect(() => bare.parse(raw)).toThrow(QueryNotPermitted);
     });
 
     it('still resolves a page window, which needs no permit-list', () => {
@@ -244,7 +243,7 @@ describe('defineJsonApiQuery', () => {
         value: z.string().max(3),
       }),
     });
-    expect(() => strict.parse({ 'filter[name]': 'abcd' })).toThrow(JsonApiError);
+    expect(() => strict.parse({ 'filter[name]': 'abcd' })).toThrow(QueryNotPermitted);
     expect(strict.parse({ 'filter[name]': 'abc' }).filter).toEqual([
       { field: 'name', operator: 'equals', value: 'abc' },
     ]);

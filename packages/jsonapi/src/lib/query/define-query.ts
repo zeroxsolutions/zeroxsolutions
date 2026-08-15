@@ -1,6 +1,4 @@
 import type { ZodType } from 'zod';
-import { BASE_ERROR_CODES } from '../errors/error-registry.js';
-import { JsonApiError } from '../errors/jsonapi-error.js';
 import { parseFields } from './fields.js';
 import {
   parseFilterTree,
@@ -82,13 +80,22 @@ export interface JsonApiQueryParser<FilterItem> {
   parse(raw: Record<string, string | undefined>): GuardedJsonApiQuery<FilterItem>;
 }
 
-const badRequest = (parameter: string, detail: string) =>
-  new JsonApiError({
-    ...BASE_ERROR_CODES.BAD_REQUEST,
-    code: 'jsonapi.query.not_permitted',
-    detail,
-    source: { parameter },
-  });
+/**
+ * A query asking for something the permit-list does not name. Plain and typed, like its neighbour
+ * {@link MalformedQueryParam}: the transport that catches it decides the status and the wire `code`,
+ * so these families are usable under any error shape rather than only a JSON:API document.
+ */
+export class QueryNotPermitted extends Error {
+  constructor(
+    readonly parameter: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'QueryNotPermitted';
+  }
+}
+
+const badRequest = (parameter: string, detail: string) => new QueryNotPermitted(parameter, detail);
 
 const isGroup = <Leaf>(node: FilterTree<Leaf>): node is FilterTreeGroup<Leaf> =>
   typeof node === 'object' && node !== null && 'conjunction' in node;
@@ -121,7 +128,7 @@ function typeValue(type: ZodType | undefined, value: unknown, field: string): un
  * builds SQL still refuses what it cannot resolve, because it cannot see who its caller is.
  *
  * @param spec - what this endpoint permits; an omitted list permits nothing
- * @throws {@link JsonApiError} `400` from the returned `parse`, on anything outside the permit-list
+ * @throws {@link QueryNotPermitted} from the returned `parse`, on anything outside the permit-list
  */
 export function defineJsonApiQuery<FilterItem extends ZodType>(
   spec: JsonApiQuerySpec<FilterItem> & { filterItem: FilterItem },
@@ -186,7 +193,7 @@ export function defineJsonApiQuery(spec: JsonApiQuerySpec = {}): JsonApiQueryPar
         if (error instanceof MalformedQueryParam) {
           throw badRequest(error.parameter, error.message);
         }
-        if (error instanceof JsonApiError) throw error;
+        if (error instanceof QueryNotPermitted) throw error;
         throw badRequest('filter', 'The `filter` parameter could not be read.');
       }
 
