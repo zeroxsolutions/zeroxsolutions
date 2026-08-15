@@ -1,3 +1,14 @@
+## 0.5.0 (2026-08-15)
+
+### 🚀 Features
+
+- **jsonapi:** let the query guard raise a plain typed error ([3d2084d](https://github.com/zeroxsolutions/zeroxsolutions/commit/3d2084d))
+
+### ❤️ Thank You
+
+- Claude Opus 5
+- Lương Văn Tú
+
 ## 0.4.1 (2026-08-15)
 
 ### 🚀 Features
