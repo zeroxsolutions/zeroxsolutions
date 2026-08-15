@@ -1,0 +1,41 @@
+{
+  "name": "@zeroxsolutions/http-error",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The HTTP error contract shared across ZeroXSolutions services and the edge gateway - the `{ code, message, fields? }` wire body, the type-keyed error map a transport answers a raised domain error from, and the Hono `onError` that renders it.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "hono": "^4.0.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "hono": "^4.6.0",
+    "zod": "^4.3.6"
+  }
+}

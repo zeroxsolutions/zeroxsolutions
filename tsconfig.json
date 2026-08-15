@@ -17,6 +17,9 @@
     },
     {
       "path": "./packages/typeid"
+    },
+    {
+      "path": "./packages/http-error"
     }
   ],
   "compilerOptions": {
