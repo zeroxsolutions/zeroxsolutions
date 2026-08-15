@@ -1,3 +1,14 @@
+## 0.4.1 (2026-08-15)
+
+### 🚀 Features
+
+- **jsonapi:** compose a serialized document, not just validate one ([2135153](https://github.com/zeroxsolutions/zeroxsolutions/commit/2135153))
+
+### ❤️ Thank You
+
+- Claude Opus 5
+- Lương Văn Tú
+
 ## 0.4.0 (2026-08-14)
 
 ### 🚀 Features
