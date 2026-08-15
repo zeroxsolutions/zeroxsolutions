@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/http-error",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": false,
   "type": "module",
   "sideEffects": false,
