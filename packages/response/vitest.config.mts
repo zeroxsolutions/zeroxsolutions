@@ -2,9 +2,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig(() => ({
   root: __dirname,
-  cacheDir: '../../node_modules/.vite/packages/http-error',
+  cacheDir: '../../node_modules/.vite/packages/response',
   test: {
-    name: '@zeroxsolutions/http-error',
+    name: '@zeroxsolutions/response',
     watch: false,
     globals: true,
     environment: 'node',

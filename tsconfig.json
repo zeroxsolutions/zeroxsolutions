@@ -19,10 +19,10 @@
       "path": "./packages/typeid"
     },
     {
-      "path": "./packages/http-error"
+      "path": "./packages/query"
     },
     {
-      "path": "./packages/query"
+      "path": "./packages/response"
     }
   ],
   "compilerOptions": {

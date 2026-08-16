@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { JsonApiError } from '../errors/jsonapi-error.js';
-import { createJsonApiErrorHandler } from './create-error-handler.js';
+import { createErrorHandler } from './error-handler.js';
 
 interface BodyCall {
   data: string;
@@ -22,9 +22,9 @@ function fakeContext(headers: Record<string, string> = {}): { c: Context; calls:
   return { c, calls };
 }
 
-describe('createJsonApiErrorHandler', () => {
+describe('createErrorHandler', () => {
   it('renders a JsonApiError verbatim at its status', () => {
-    const handler = createJsonApiErrorHandler();
+    const handler = createErrorHandler();
     const { c, calls } = fakeContext();
 
     void handler(new JsonApiError({ code: 'student_not_found', status: 404, title: 'Not Found', detail: 'no' }), c);
@@ -41,7 +41,7 @@ describe('createJsonApiErrorHandler', () => {
   });
 
   it('maps a bare HTTPException by status via the base registry', () => {
-    const handler = createJsonApiErrorHandler();
+    const handler = createErrorHandler();
     const { c, calls } = fakeContext();
 
     void handler(new HTTPException(403, { message: 'nope' }), c);
@@ -56,7 +56,7 @@ describe('createJsonApiErrorHandler', () => {
   });
 
   it('maps an unhandled error to a 500 document', () => {
-    const handler = createJsonApiErrorHandler();
+    const handler = createErrorHandler();
     const { c, calls } = fakeContext();
 
     void handler(new Error('boom'), c);
@@ -70,7 +70,7 @@ describe('createJsonApiErrorHandler', () => {
   });
 
   it('lets a transport resolve its own error type before the default dispatch', () => {
-    const handler = createJsonApiErrorHandler({
+    const handler = createErrorHandler({
       resolve: (err) =>
         err.message === 'upstream'
           ? { status: 502, errors: [{ status: '502', code: 'bad_gateway', title: 'Bad Gateway' }] }
@@ -85,7 +85,7 @@ describe('createJsonApiErrorHandler', () => {
   });
 
   it('stamps a request id onto errors that carry none', () => {
-    const handler = createJsonApiErrorHandler({ requestId: (c) => c.req.header('cf-ray') });
+    const handler = createErrorHandler({ requestId: (c) => c.req.header('cf-ray') });
     const { c, calls } = fakeContext({ 'cf-ray': 'ray-123' });
 
     void handler(new JsonApiError({ code: 'x', status: 400, title: 'Bad Request' }), c);

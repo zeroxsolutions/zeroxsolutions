@@ -1,6 +1,5 @@
-import { BASE_ERROR_CODES } from '../errors/error-registry.js';
-import { JsonApiError } from '../errors/jsonapi-error.js';
-import { JSON_API_MEDIA_TYPE, isJsonApiWithDisallowedParams, parseMediaType } from './media-type.js';
+import { BASE_ERROR_CODES, JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
+import { isJsonApiWithDisallowedParams, parseMediaType } from './media-type.js';
 
 /**
  * Framework-neutral JSON:API v1.1 content-negotiation decision computed from request headers:

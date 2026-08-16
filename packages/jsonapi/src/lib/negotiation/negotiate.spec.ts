@@ -1,4 +1,4 @@
-import { JSON_API_MEDIA_TYPE } from './media-type.js';
+import { JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
 import { negotiateJsonApi } from './negotiate.js';
 
 describe('negotiateJsonApi', () => {

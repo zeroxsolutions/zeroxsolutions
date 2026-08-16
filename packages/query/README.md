@@ -65,7 +65,7 @@ A **shape** breach - a page size past the cap, a family that is not readable, a 
 never declared - is a `ZodError` a validation hook renders field by field. A **permit-list** breach
 raises `QueryNotPermitted` (carrying the offending `parameter`), which travels past `safeParse` so the
 transport maps it **by type** to its own status and code. Neither error carries a status or a wire
-code of its own, so both work under any error shape - pair them with `@zeroxsolutions/http-error`'s
+code of its own, so both work under any error shape - pair them with `@zeroxsolutions/response`'s
 `defineErrorMap` where that is what you answer with.
 
 The page window follows the same posture as every other family: a `limit` past `maxLimit` is

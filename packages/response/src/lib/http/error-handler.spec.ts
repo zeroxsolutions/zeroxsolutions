@@ -16,9 +16,7 @@ class ForgottenToMap extends Error {
   }
 }
 
-const errors = defineErrorMap([
-  [ClassNotFound, { status: 404, code: 'academics.class.not_found' }],
-]);
+const errors = defineErrorMap([[ClassNotFound, { status: 404, code: 'academics.class.not_found' }]]);
 
 function respondTo(err: Error) {
   const app = new Hono();

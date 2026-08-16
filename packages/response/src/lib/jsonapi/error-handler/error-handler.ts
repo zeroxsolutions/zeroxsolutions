@@ -5,7 +5,7 @@ import { buildErrorDocument, toErrorObject } from '../errors/build-error-documen
 import type { ErrorObject } from '../errors/error-document.js';
 import { BASE_ERROR_CODES } from '../errors/error-registry.js';
 import { JsonApiError } from '../errors/jsonapi-error.js';
-import { JSON_API_MEDIA_TYPE } from '../negotiation/media-type.js';
+import { JSON_API_MEDIA_TYPE } from '../media-type.js';
 
 // status → { code, title }, derived once from the shared base registry (first code per status wins).
 const META_BY_STATUS = new Map<number, { code: string; title: string }>();
@@ -34,8 +34,8 @@ export interface ResolvedError {
   errors: ErrorObject[];
 }
 
-/** Tunes {@link createJsonApiErrorHandler} for a specific transport (the edge gateway vs a service). */
-export interface JsonApiErrorHandlerOptions {
+/** Tunes {@link createErrorHandler} for a specific transport (the edge gateway vs a service). */
+export interface ErrorHandlerOptions {
   /**
    * Resolves a transport-specific error type before the built-in dispatch; returning `undefined` falls
    * through to the `JsonApiError` / `HTTPException` mapping. The edge gateway uses it to forward a
@@ -59,7 +59,7 @@ export interface JsonApiErrorHandlerOptions {
  *
  * @param options - per-transport hooks; omit for a plain service that only throws {@link JsonApiError}
  */
-export function createJsonApiErrorHandler(options: JsonApiErrorHandlerOptions = {}): ErrorHandler {
+export function createErrorHandler(options: ErrorHandlerOptions = {}): ErrorHandler {
   return (err, c) => {
     const requestId = options.requestId?.(c);
     const stamp = (e: ErrorObject): ErrorObject => (requestId && !e.id ? { ...e, id: requestId } : e);

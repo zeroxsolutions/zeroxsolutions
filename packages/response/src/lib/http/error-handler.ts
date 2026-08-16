@@ -1,7 +1,8 @@
 import type { ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ApiError } from './api-error.js';
-import type { ErrorClass, ErrorMap } from './error-map.js';
+import type { ErrorClass, ErrorMap } from '../shared/error-map.js';
+import type { ErrorMeta } from './error-map.js';
 import { HttpError } from './http-error.js';
 import { codeForStatus } from './status-code.js';
 
@@ -17,7 +18,7 @@ const UNEXPECTED: ApiError = {
  * map does not name answers 500 with nothing of its own on the wire, so forgetting an entry is loud
  * rather than a lenient 4xx.
  */
-export function createErrorHandler(errors: ErrorMap = new Map()): ErrorHandler {
+export function createErrorHandler(errors: ErrorMap<ErrorMeta> = new Map()): ErrorHandler {
   return (err, c) => {
     if (err instanceof HttpError) return c.json(err.body, err.status);
 
@@ -28,9 +29,7 @@ export function createErrorHandler(errors: ErrorMap = new Map()): ErrorHandler {
       return c.json({ code: codeForStatus(err.status), message: err.message }, err.status);
     }
 
-    console.error(
-      JSON.stringify({ event: 'error.unhandled', name: err.name, message: err.message }),
-    );
+    console.error(JSON.stringify({ event: 'error.unhandled', name: err.name, message: err.message }));
     return c.json(UNEXPECTED, 500);
   };
 }

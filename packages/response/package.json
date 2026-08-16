@@ -1,0 +1,60 @@
+{
+  "name": "@zeroxsolutions/response",
+  "version": "0.2.0",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The response half of the HTTP contract shared across ZeroXSolutions services and the edge gateway - the three OpenAPI response descriptors (okResponse / listResponse / errorResponse) every route spells its `responses` from, in two wire spellings off one shared error-map core: a plain projection at /http and the JSON:API envelope at /jsonapi.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/lib/http/index.d.ts",
+      "import": "./dist/lib/http/index.js",
+      "default": "./dist/lib/http/index.js"
+    },
+    "./http/server": {
+      "types": "./dist/lib/http/server.d.ts",
+      "import": "./dist/lib/http/server.js",
+      "default": "./dist/lib/http/server.js"
+    },
+    "./jsonapi": {
+      "types": "./dist/lib/jsonapi/index.d.ts",
+      "import": "./dist/lib/jsonapi/index.js",
+      "default": "./dist/lib/jsonapi/index.js"
+    },
+    "./jsonapi/server": {
+      "types": "./dist/lib/jsonapi/server.d.ts",
+      "import": "./dist/lib/jsonapi/server.js",
+      "default": "./dist/lib/jsonapi/server.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0",
+    "ts-japi": "^1.12.3"
+  },
+  "peerDependencies": {
+    "hono": "^4.0.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "hono": "^4.6.0",
+    "zod": "^4.3.6"
+  },
+  "nx": {
+    "name": "@zeroxsolutions/response"
+  }
+}

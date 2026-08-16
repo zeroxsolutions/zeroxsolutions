@@ -1,8 +1,7 @@
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { JsonApiError } from '../errors/jsonapi-error.js';
+import { JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
 import { jsonApiContentNegotiation } from './content-negotiation.js';
-import { JSON_API_MEDIA_TYPE } from './media-type.js';
 
 function appWithNegotiation() {
   const app = new Hono();

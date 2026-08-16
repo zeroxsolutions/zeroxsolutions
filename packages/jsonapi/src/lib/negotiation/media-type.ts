@@ -1,5 +1,4 @@
-/** The JSON:API media type. */
-export const JSON_API_MEDIA_TYPE = 'application/vnd.api+json';
+import { JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
 
 /** Media-type parameters JSON:API v1.1 permits on its media type. */
 const ALLOWED_PARAMS = new Set(['ext', 'profile']);

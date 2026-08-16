@@ -119,27 +119,14 @@ importers:
         specifier: ^0.5.4
         version: 0.5.4
 
-  packages/http-error:
-    dependencies:
-      tslib:
-        specifier: ^2.3.0
-        version: 2.8.1
-    devDependencies:
-      hono:
-        specifier: ^4.6.0
-        version: 4.12.27
-      zod:
-        specifier: ^4.3.6
-        version: 4.3.6
-
   packages/jsonapi:
     dependencies:
+      '@zeroxsolutions/response':
+        specifier: workspace:*
+        version: link:../response
       jsona:
         specifier: ^1.12.0
         version: 1.14.0
-      ts-japi:
-        specifier: ^1.12.3
-        version: 1.12.3
       tslib:
         specifier: ^2.3.0
         version: 2.8.1
@@ -157,6 +144,22 @@ importers:
         specifier: ^2.3.0
         version: 2.8.1
     devDependencies:
+      zod:
+        specifier: ^4.3.6
+        version: 4.3.6
+
+  packages/response:
+    dependencies:
+      ts-japi:
+        specifier: ^1.12.3
+        version: 1.12.3
+      tslib:
+        specifier: ^2.3.0
+        version: 2.8.1
+    devDependencies:
+      hono:
+        specifier: ^4.6.0
+        version: 4.12.27
       zod:
         specifier: ^4.3.6
         version: 4.3.6
