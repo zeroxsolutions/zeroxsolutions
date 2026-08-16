@@ -57,12 +57,34 @@ both subpaths with the same names; only the metadata differs (`{ status, code }`
 `HttpError` (`/http`) is for a failure whose wire answer is already decided at the throw site - a guard
 refusing a caller, or a gateway re-raising the body a fronted service returned.
 
+One failure never reaches that `onError`, and it is the commonest 4xx a public surface emits: on a
+rejected parse `@hono/zod-validator` **returns** `c.json(result, 400)` rather than throwing, so Zod's
+raw `SafeParseError` is already the response. `createValidationHook` is the seam that catches it.
+
+```ts
+// entrypoints/http/app.ts - the same shape for a request the route's own schema rejects
+import { createValidationHook } from '@zeroxsolutions/response/http/server';
+
+const app = new OpenAPIHono<AppEnv>({ defaultHook: createValidationHook<AppEnv>() });
+```
+
+It reads the status off the validation target - a rejected body is `422`, a rejected
+param/query/header/cookie is `400` - and names **every** offending member in `fields`, which is the
+only thing that ever populates that member. The target is the validator's own fact rather than a
+product's choice, so nothing here is configurable: an option would let two transports answer one
+failure two ways, which is the uniformity this package exists to hold.
+
+It is the one name that does **not** have a `/jsonapi` twin yet, and that is an absence rather than an
+oversight: no product speaks the envelope spelling today, so its hook would be a second renderer with
+nothing rendering through it. A surface that adopts `/jsonapi` adds it - `source.pointer` per issue
+into the `errors[]` document - as a normal change.
+
 ## Exports
 
 - `.` - `ErrorClass`, `ErrorMap<TMeta>` (types only)
 - `./http` - `okResponse` / `listResponse` / `errorResponse`, `apiErrorSchema` / `ApiError` /
   `FieldError`, `defineErrorMap` / `ErrorMeta`, `HttpError`, `codeForStatus`
-- `./http/server` - `createErrorHandler` (Hono; peer)
+- `./http/server` - `createErrorHandler`, `createValidationHook` (Hono + `@hono/zod-openapi`; peers)
 - `./jsonapi` - `okResponse` / `listResponse` / `errorResponse`, the document schemas
   (`resourceDocument`, `resourceCollectionDocument`, resource objects, links, relationships, `compose`),
   the error document + `JsonApiError` + `BASE_ERROR_CODES`, `defineErrorMap` / `ErrorMeta` /
