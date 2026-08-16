@@ -41,3 +41,13 @@ up:
   what the fan-out versions and tags, so a scoped release can tag a dependent it never pushed to the
   registry - which is how `db@3.2.6` came to exist as a tag before it existed as a package. Read the
   versioning half, and publish anything it bumped: `nx release publish --projects=<the dependent>`.
+
+**Never move a version by hand, and that includes correcting one.** The tag is where `nx release`
+reads the current version from, so a `chore(release)` commit editing `version` publishes something it
+never recorded - and the cost lands on the *next* release rather than that one. `jsonapi@0.7.0` and
+`response@0.2.0` both shipped that way: the next release resolved jsonapi from its stale `@0.6.0` tag
+and would have written **0.6.1** over the published 0.7.0, on a change that never touched jsonapi.
+`--projects=` does not contain it, for the reason directly above. The repair is to record the missing
+tag at the commit that shipped that version (`git tag -a '@zeroxsolutions/<pkg>@X.Y.Z' <sha>`), and a
+package with *no* tag at all is the quieter half of the problem, not the safer one: versioning falls
+back to the manifest on disk and succeeds, so only the changelog fails and says so.
