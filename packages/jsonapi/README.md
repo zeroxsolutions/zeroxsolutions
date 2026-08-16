@@ -1,8 +1,13 @@
 # @zeroxsolutions/jsonapi
 
 Full [JSON:API v1.1](https://jsonapi.org/) building blocks for the ZeroX stack: zod-validated
-document / error / query schemas (isomorphic), a server-side serializer and error handler, and a
+document / error schemas (isomorphic), a server-side serializer and error handler, and a
 client-side deserializer. Runtime-specific code lives behind subpaths so the core stays isomorphic.
+
+The **query families** are not here: they are `@zeroxsolutions/query`, whose `/jsonapi` subpath speaks
+this standard's spelling (`page[limit]`, a comma-separated `sort`, the labelled `filter` grammar) over
+a permit-list it shares with the plain-JSON spelling. The split is by parser: a bracket key needs a
+tokenizer, a JSON family does not, and everything after the parsed tree is one implementation.
 
 ## Install
 
@@ -17,39 +22,9 @@ error handler).
 
 | Import | Use in | What it holds |
 | --- | --- | --- |
-| `@zeroxsolutions/jsonapi` | anywhere (isomorphic core) | the zod document / resource / relationship / links schemas; the post-serialization document composers (`applyFields`, `mergeIncluded`, `documentResources`) over the `JsonApiDocument` / `ResourceObject` shapes; `JsonApiError` + `BASE_ERROR_CODES` + `buildErrorDocument`; the query permit-list (`defineJsonApiQuery`, `jsonApiQuerySchema`) and its wire codec (`renderJsonApiQuery` plus the per-family `parsePagination` / `parseSort` / `parseFilterTree` / `parseFields` / `parseInclude`) |
+| `@zeroxsolutions/jsonapi` | anywhere (isomorphic core) | the zod document / resource / relationship / links schemas; the post-serialization document composers (`applyFields`, `mergeIncluded`, `documentResources`) over the `JsonApiDocument` / `ResourceObject` shapes; `JsonApiError` + `BASE_ERROR_CODES` + `buildErrorDocument` |
 | `@zeroxsolutions/jsonapi/server` | services, gateway | `createSerializer` + `serializeResource` / `serializeCollection` (ts-japi); `defineErrorMap` + `createDomainErrorResolver` + `createJsonApiErrorHandler` + `errorResponse`; `negotiateJsonApi` (framework-neutral) and the Hono `jsonApiContentNegotiation()` middleware |
 | `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona) |
-
-## The query surface is a permit-list
-
-`filter`, `sort`, `fields[TYPE]` and `include` name columns and relationships, so what a list endpoint
-accepts is declared per endpoint and **an omitted list permits nothing** — a column added to a table
-later is refused until someone lists it, rather than exposed until someone hides it.
-
-```ts
-import { defineJsonApiQuery, jsonApiQuerySchema } from '@zeroxsolutions/jsonapi';
-
-const spec = {
-  maxLimit: 100,
-  sortable: ['name', 'createdAt'],
-  filterable: { name: { operators: ['equals', 'contains'] } },
-  include: ['owner'],
-} satisfies JsonApiQuerySpec<never, keyof ArticleRow & string, FilterOperator>;
-
-// route definition: input is the raw bracket params, output is the guarded query
-createRoute({ request: { query: jsonApiQuerySchema(spec) } });
-// ...so the handler reads a narrowed query with no second call to remember:
-const { offset, limit, sort, filter, fields, include } = c.req.valid('query');
-```
-
-Bind `JsonApiQuerySpec`'s `Field` and `Op` type parameters as above and a dropped column turns every
-list naming it red, while a mistyped operator is a compile error rather than a `400` nobody sees until
-a client sends that filter. This package deliberately names **no** operator vocabulary — the executor
-does (`@zeroxsolutions/db` ships `FilterOperator`), so the consumer passes its union in.
-
-`renderJsonApiQuery` is the other half: it writes a composed query back out as bracket params, so a
-caller and the endpoint it calls round-trip through one shape.
 
 ## Quickstart
 

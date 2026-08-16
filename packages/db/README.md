@@ -40,7 +40,7 @@ Import from the subpath that matches your driver — **the bare package name car
 | ------------------------ | ------------------------------------------ |
 | `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, view repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types |
-| `@zeroxsolutions/db/utils` | Filter and order builders, relational-include builder, the field-whitelist guard, the query schemas + operator enum, omit masks, pagination constants |
+| `@zeroxsolutions/db/utils` | Filter and order builders, relational-include builder, the field-whitelist guard, the filter-value schema + operator enum, omit masks, pagination constants |
 
 ---
 
@@ -353,27 +353,22 @@ const USERS_QUERYABLE = {
 assertQueryableFields(query, USERS_QUERYABLE); // throws InvalidQueryFilter / InvalidQuerySort on a hidden field
 ```
 
-### Zod Schemas
+### Reading the query off a request
 
-Validate and parse query parameters from HTTP requests:
+This package ships **no** query schema. Parse the request with
+[`@zeroxsolutions/http-query`](../http-query) and hand its result straight to a finder - the member
+names line up (`offset` / `limit` / `sort` / `filter`), so nothing renames anything:
 
 ```ts
-import { baseQuerySchema, serializeQuery } from '@zeroxsolutions/db/utils';
+import { collectionQuerySchema } from '@zeroxsolutions/http-query';
 
-// Parse incoming query string params (e.g. from Hono)
-const query = baseQuerySchema.parse(c.req.query());
-// query.filters is FilterValue[], query.orderBy is OrderByValue[]
-
-// Serialize back for typed Hono clients
-const raw = serializeQuery(query);
+createRoute({ request: { query: collectionQuerySchema(usersQuerySpec) } });
+const [rows, total] = await usersRepository.findAllAndCount(c.req.valid('query'));
 ```
 
-`baseQuerySchema` parses:
-- `search` — optional string
-- `limit` — integer 1–200, default `20`
-- `offset` — integer ≥ 0, default `0`
-- `filters` — JSON string → `FilterValue[]`
-- `orderBy` — JSON string → `OrderByValue[]`
+The former `baseQuerySchema` was removed, and a test in `utils/filter.spec.ts` pins its absence: two
+entry points for one query is what forced a hand-written rename at every call site, and the wire owns
+the names.
 
 ### Omit Constants
 

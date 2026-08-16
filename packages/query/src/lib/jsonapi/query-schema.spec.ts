@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import type { JsonApiQuerySpec } from './define-query.js';
-import { jsonApiQuerySchema } from './query-schema.js';
-import { renderJsonApiQuery } from './render-query.js';
+import type { CollectionQuerySpec } from '../../index.js';
+import { collectionQuerySchema } from './query-schema.js';
+import { renderCollectionQuery } from './render-query.js';
 
-const SPEC: JsonApiQuerySpec = {
+const SPEC: CollectionQuerySpec = {
   maxLimit: 50,
   sortable: ['name', 'createdAt'],
   filterable: {
@@ -15,12 +15,12 @@ const SPEC: JsonApiQuerySpec = {
 };
 
 /** What a document generator sees - the shape a route hands `request.query`. */
-const documented = (spec: JsonApiQuerySpec) =>
-  z.toJSONSchema(jsonApiQuerySchema(spec), { io: 'input' }) as {
+const documented = (spec: CollectionQuerySpec) =>
+  z.toJSONSchema(collectionQuerySchema(spec), { io: 'input' }) as {
     properties: Record<string, { description?: string }>;
   };
 
-describe('jsonApiQuerySchema', () => {
+describe('collectionQuerySchema', () => {
   it('declares a parameter per permitted family, naming what each permits', () => {
     const { properties } = documented(SPEC);
 
@@ -40,12 +40,12 @@ describe('jsonApiQuerySchema', () => {
   });
 
   it('advertises no family the spec does not permit', () => {
-    // The same inversion `defineJsonApiQuery` applies: an omitted list permits nothing, so an
+    // The same inversion `defineCollectionQuery` applies: an omitted permit-list permits nothing, so an
     // endpoint that permits no sorting must not document a `sort` a caller would then be refused for.
     expect(Object.keys(documented({}).properties)).toEqual(['page[offset]', 'page[limit]']);
   });
 
-  it('reads back what `renderJsonApiQuery` wrote, positional filter labels included', () => {
+  it('reads back what `renderCollectionQuery` wrote, positional filter labels included', () => {
     // The one that decides the shape: the input side must stay loose, because a strict object drops
     // the filter family silently - and a dropped filter is every row rather than the matching ones.
     const query = {
@@ -56,18 +56,16 @@ describe('jsonApiQuerySchema', () => {
       fields: { links: ['shortUrl'] },
       include: ['owner'],
     };
-    const rendered = renderJsonApiQuery(query);
+    const rendered = renderCollectionQuery(query);
 
     expect(Object.keys(rendered)).toContain('filter[f0][condition][path]');
     // Round-trips whole: what a caller composed as data is what the route reads back as data.
-    expect(jsonApiQuerySchema(SPEC).parse(rendered)).toEqual(query);
+    expect(collectionQuerySchema(SPEC).parse(rendered)).toEqual(query);
   });
 
   it('refuses through the schema, so a route cannot read the query past the permit-list', () => {
     // Delete the pipe and `request.query` hands back the raw map: every unlisted field, operator and
     // relationship is then permitted, because the guard was a second call somebody had to remember.
-    expect(() => jsonApiQuerySchema(SPEC).parse({ sort: 'secret' })).toThrow(
-      /Sorting by "secret" is not supported/,
-    );
+    expect(() => collectionQuerySchema(SPEC).parse({ sort: 'secret' })).toThrow(/Sorting by "secret" is not supported/);
   });
 });

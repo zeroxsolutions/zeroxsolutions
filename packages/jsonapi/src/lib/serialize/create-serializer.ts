@@ -6,8 +6,9 @@ export type ResourceSerializer = Serializer<Record<string, unknown>>;
 type SerializerConfig = Partial<SerializerOptions<Record<string, unknown>>>;
 
 /**
- * The half of a parsed JSON:API query that shapes the response document, so a caller passes the
- * parse result straight through - these are its member names, not a translation of them.
+ * The half of a parsed list query that shapes the response document, so a caller passes
+ * `@zeroxsolutions/query`'s parse result straight through - these are its member names, not a
+ * translation of them. Structural on purpose: the dependency would be one-way and for two keys.
  */
 export interface RequestedDocumentShape {
   /** Sparse fieldsets keyed by resource type. A type absent here is unrestricted. */

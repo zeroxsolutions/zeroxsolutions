@@ -1,0 +1,84 @@
+# @zeroxsolutions/query
+
+The list query for a collection read: what a client may page, sort, filter, select and include -
+declared once, enforced once, in **two wire spellings**.
+
+## Install
+
+```sh
+pnpm add @zeroxsolutions/query
+```
+
+Peer dep: `zod`. Nothing else - no framework, no envelope, no driver.
+
+## One declaration, one guard, two spellings
+
+| Import | Wire | Parsed by |
+| --- | --- | --- |
+| `@zeroxsolutions/query` | - | the permit-list, the guard, the parsed shape, the errors |
+| `@zeroxsolutions/query/http` | `?limit=20&filter=[{"field":"name",...}]` | **zod alone** - the structure arrives as JSON |
+| `@zeroxsolutions/query/jsonapi` | `?page[limit]=20&filter[f0][condition][path]=name` | a bracket tokenizer, by hand |
+
+**The subpath is the only thing that differs at a call site.** Both spellings export the same names
+and both produce the same `GuardedCollectionQuery`, so swapping `/http` for `/jsonapi` changes how
+clients write a filter and nothing else - not the permit-list, not the handler, not the finder that
+consumes it.
+
+```ts
+import { collectionQuerySchema } from '@zeroxsolutions/query/http';      // or /jsonapi
+import type { CollectionQuerySpec } from '@zeroxsolutions/query';
+
+const classQuerySpec = {
+  sortable: ['name', 'createdAt'],
+  filterable: { name: { operators: ['equals', 'contains'] } },
+  filterItem: filterValueSchema,   // the executor's vocabulary - this package names no operator
+} satisfies CollectionQuerySpec<typeof filterValueSchema, keyof ClassRow & string, FilterOperator>;
+
+createRoute({ request: { query: collectionQuerySchema(classQuerySpec) } });
+const { offset, limit, sort, filter } = c.req.valid('query');   // already narrowed
+```
+
+The schema pipes through the guard, so there is no second call to remember and no way to read the
+query while skipping the permit-list.
+
+## Why the split is by parser and not by name
+
+`/http` needs no grammar: the structure arrives as JSON, which zod reads directly, so a family is one
+`JSON.parse` and a shape. `/jsonapi` puts its information in the query-string **key** -
+`filter[f0][condition][path]=name` - which no schema can express, so that half carries a hand-written
+tokenizer. It stops the moment it has produced a tree; everything after the tree is shared.
+
+That shared half is `guardCollectionQuery`, and holding it once is the point. A bound like `maxDepth`
+kept inside each parser would drift between the two, and neither spelling's own suite would notice.
+
+## An omitted permit-list permits nothing
+
+A column added to a table later is refused until someone names it, rather than exposed until someone
+hides it. `sortable` carries the same weight as `filterable`: paging a hidden column's order reveals
+it without ever reading the field. Bind `CollectionQuerySpec`'s `Field` and `Op` type parameters and
+a dropped column turns every collection read naming it red, while a mistyped operator is a compile
+error rather than a `400` nobody sees until a client sends that filter.
+
+## Two kinds of refusal, answered differently
+
+A **shape** breach - a page size past the cap, a family that is not readable, a parameter the spec
+never declared - is a `ZodError` a validation hook renders field by field. A **permit-list** breach
+raises `QueryNotPermitted` (carrying the offending `parameter`), which travels past `safeParse` so the
+transport maps it **by type** to its own status and code. Neither error carries a status or a wire
+code of its own, so both work under any error shape - pair them with `@zeroxsolutions/http-error`'s
+`defineErrorMap` where that is what you answer with.
+
+The page window follows the same posture as every other family: a `limit` past `maxLimit` is
+**refused**, not silently clamped.
+
+## API reference
+
+The version-accurate API **is the shipped types** - every export carries TSDoc, compiled into
+`dist/**/*.d.ts`.
+
+## Building & testing
+
+```sh
+pnpm nx build @zeroxsolutions/query
+pnpm nx test @zeroxsolutions/query
+```

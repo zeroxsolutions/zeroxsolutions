@@ -1,11 +1,7 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
-import {
-  defineJsonApiQuery,
-  type FilterableField,
-  type GuardedJsonApiQuery,
-  type JsonApiQuerySpec,
-} from './define-query.js';
+import type { CollectionQuerySpec, FilterableField, GuardedCollectionQuery } from '../../index.js';
+import { defineCollectionQuery } from './define-query.js';
 
 /** A query string carries text, so every declared parameter is an optional string. */
 const param = (description: string) => z.string().optional().describe(description);
@@ -15,32 +11,32 @@ const listing = (names: readonly string[]) => names.join('`, `');
 /**
  * Declares the query parameters a list endpoint accepts, off the same spec that guards it - so the
  * document a client reads and the permit-list the server enforces cannot disagree about what is
- * permitted. A list the spec omits gets no parameter, mirroring `defineJsonApiQuery`: an endpoint
+ * permitted. A list the spec omits gets no parameter, mirroring `defineCollectionQuery`: an endpoint
  * that permits no sorting does not advertise `sort`.
  *
  * **Its input is the wire and its output is the guarded query**, because it pipes through
- * `defineJsonApiQuery(spec)`. So a route hands this to `request.query` and reads a typed
- * `GuardedJsonApiQuery` back - there is no second call to remember, and therefore no way to read the
- * query while skipping the permit-list. Refusals leave as the `JsonApiError` the parser raises, which
+ * `defineCollectionQuery(spec)`. So a route hands this to `request.query` and reads a typed
+ * `GuardedCollectionQuery` back - there is no second call to remember, and therefore no way to read the
+ * query while skipping the permit-list. Refusals leave as the `QueryNotPermitted` the parser raises, which
  * the transport's error handler already renders.
  *
- * The **input** side is deliberately a loose map of strings: `renderJsonApiQuery` writes the filter
+ * The **input** side is deliberately a loose map of strings: `renderCollectionQuery` writes the filter
  * family under positional labels (`filter[f0][condition][path]`, `f1`, ...) that no fixed shape can
  * enumerate, and a strict object drops what it does not name - which for `filter` means every row
  * instead of the matching ones. Naming the parameters is what the document needs; refusing them is
  * the parser's job, one step later in the same pipe.
  *
- * Pair it with `renderJsonApiQuery` on the calling side: what that renders is what this accepts.
+ * Pair it with `renderCollectionQuery` on the calling side: what that renders is what this accepts.
  *
- * @param spec - the same declaration handed to {@link defineJsonApiQuery}
+ * @param spec - the same declaration handed to {@link defineCollectionQuery}
  */
-export function jsonApiQuerySchema<FilterItem extends ZodType>(
-  spec: JsonApiQuerySpec<FilterItem> & { filterItem: FilterItem },
-): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedJsonApiQuery<ReturnType<FilterItem['parse']>>>>;
-export function jsonApiQuerySchema(
-  spec?: JsonApiQuerySpec,
-): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedJsonApiQuery<unknown>>>;
-export function jsonApiQuerySchema(spec: JsonApiQuerySpec = {}) {
+export function collectionQuerySchema<FilterItem extends ZodType>(
+  spec: CollectionQuerySpec<FilterItem> & { filterItem: FilterItem },
+): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedCollectionQuery<ReturnType<FilterItem['parse']>>>>;
+export function collectionQuerySchema(
+  spec?: CollectionQuerySpec,
+): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedCollectionQuery<unknown>>>;
+export function collectionQuerySchema(spec: CollectionQuerySpec = {}) {
   const { defaultLimit = 20, maxLimit = 100 } = spec;
   const shape: Record<string, z.ZodOptional<z.ZodString>> = {
     'page[offset]': param('Zero-based record offset.'),
@@ -50,8 +46,7 @@ export function jsonApiQuerySchema(spec: JsonApiQuerySpec = {}) {
   const sortable = spec.sortable ?? [];
   if (sortable.length > 0) {
     shape['sort'] = param(
-      'Comma-separated sort fields; a leading `-` sorts descending. ' +
-        `Permitted: \`${listing(sortable)}\`.`,
+      'Comma-separated sort fields; a leading `-` sorts descending. ' + `Permitted: \`${listing(sortable)}\`.`,
     );
   }
 
@@ -63,9 +58,7 @@ export function jsonApiQuerySchema(spec: JsonApiQuerySpec = {}) {
     // here rather than enumerated as parameters that would not match what a caller actually sends.
     shape['filter'] = param(
       'Filter conditions, as `filter[<label>][condition][path|operator|value]`. Permitted: ' +
-        filterable
-          .map(([field, { operators }]) => `\`${field}\` (${operators.join(', ')})`)
-          .join(', ') +
+        filterable.map(([field, { operators }]) => `\`${field}\` (${operators.join(', ')})`).join(', ') +
         '.',
     );
   }
@@ -83,5 +76,5 @@ export function jsonApiQuerySchema(spec: JsonApiQuerySpec = {}) {
     );
   }
 
-  return z.looseObject(shape).transform((raw) => defineJsonApiQuery(spec).parse(raw));
+  return z.looseObject(shape).transform((raw) => defineCollectionQuery(spec).parse(raw));
 }

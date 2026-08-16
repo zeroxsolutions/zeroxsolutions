@@ -1,4 +1,4 @@
-import type { GuardedJsonApiQuery } from '@zeroxsolutions/jsonapi';
+import type { GuardedCollectionQuery } from '@zeroxsolutions/query';
 import type { FilterNode, FilterValue, QueryableFields } from './filter.js';
 import { isFilterGroup } from './filter.js';
 
@@ -46,7 +46,7 @@ function assertFilterNodes(nodes: readonly FilterNode[], filterable: readonly st
  * @param allow - the entity's filterable/sortable whitelist, keyed to its row type
  */
 export function assertQueryableFields<TSelect>(
-  query: Partial<Pick<GuardedJsonApiQuery<FilterValue>, 'filter' | 'sort'>> | undefined,
+  query: Partial<Pick<GuardedCollectionQuery<FilterValue>, 'filter' | 'sort'>> | undefined,
   allow: QueryableFields<TSelect>,
 ): void {
   // The typed key-unions widen to `string` for the runtime membership check against the

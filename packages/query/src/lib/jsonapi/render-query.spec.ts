@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { defineJsonApiQuery } from './define-query.js';
-import { renderJsonApiQuery } from './render-query.js';
+import { defineCollectionQuery } from './define-query.js';
+import { renderCollectionQuery } from './render-query.js';
 
-const parser = defineJsonApiQuery({
+const parser = defineCollectionQuery({
   sortable: ['name', 'createdAt'],
   filterable: {
     name: { operators: ['equals', 'contains'] },
@@ -13,10 +13,10 @@ const parser = defineJsonApiQuery({
   include: ['owner'],
 });
 
-describe('renderJsonApiQuery', () => {
+describe('renderCollectionQuery', () => {
   it('renders the page window and sort into the standard names', () => {
     expect(
-      renderJsonApiQuery({
+      renderCollectionQuery({
         offset: 10,
         limit: 5,
         sort: [
@@ -28,19 +28,18 @@ describe('renderJsonApiQuery', () => {
   });
 
   it('renders sparse fieldsets, an empty one included', () => {
-    expect(renderJsonApiQuery({ fields: { links: ['shortUrl'], orders: [] } })).toEqual({
+    expect(renderCollectionQuery({ fields: { links: ['shortUrl'], orders: [] } })).toEqual({
       'fields[links]': 'shortUrl',
       'fields[orders]': '',
     });
   });
 
   it('omits what the query does not carry', () => {
-    expect(renderJsonApiQuery({})).toEqual({});
+    expect(renderCollectionQuery({})).toEqual({});
   });
 
   describe('round trip', () => {
-    const roundTrip = (query: Parameters<typeof renderJsonApiQuery>[0]) =>
-      parser.parse(renderJsonApiQuery(query));
+    const roundTrip = (query: Parameters<typeof renderCollectionQuery>[0]) => parser.parse(renderCollectionQuery(query));
 
     it('carries a page window, sort clauses and a group of alternatives back unchanged', () => {
       const query = {

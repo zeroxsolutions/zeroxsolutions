@@ -1,3 +1,4 @@
+import { MalformedQueryParam } from '../query-error.js';
 /**
  * Characters a member name may start or end with (spec: "globally allowed characters") - `a-z`,
  * `A-Z`, `0-9`, and any non-ASCII code point.
@@ -11,16 +12,6 @@ const MEMBER_NAME = new RegExp(`^[${GLOBAL}](?:[${GLOBAL}${MIDDLE}]*[${GLOBAL}])
 
 /** A bracketed segment: `[]`, `[member]`, or `[member.member...]`. */
 const SEGMENT = /\[([^\]]*)\]/gu;
-
-/** A query parameter within a known family whose bracket structure cannot be read. */
-export class MalformedQueryParam extends Error {
-  constructor(
-    readonly parameter: string,
-    detail: string,
-  ) {
-    super(`The query parameter "${parameter}" is malformed: ${detail}.`);
-  }
-}
 
 /** A decomposed family: a leaf value, or a branch of further segments. */
 export type BracketNode = string | BracketBranch;
@@ -65,10 +56,7 @@ export function isInFamily(name: string, base: string): boolean {
  * @param base - the family's base name (`filter`, `page`, `fields`)
  * @throws {@link MalformedQueryParam} on an empty segment, or a key used as both a value and a branch
  */
-export function parseBracketFamily(
-  raw: Record<string, string | undefined>,
-  base: string,
-): BracketBranch {
+export function parseBracketFamily(raw: Record<string, string | undefined>, base: string): BracketBranch {
   const root: BracketBranch = {};
 
   for (const [name, value] of Object.entries(raw)) {
@@ -132,3 +120,5 @@ export function unprocessableQueryParams(names: Iterable<string>): string[] {
   }
   return rejected;
 }
+
+export { MalformedQueryParam };

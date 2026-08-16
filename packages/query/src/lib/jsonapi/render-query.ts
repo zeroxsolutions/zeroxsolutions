@@ -1,15 +1,8 @@
-import type { FilterTree, FilterTreeGroup } from './filter.js';
-import type { SortField } from './sort.js';
-
-/** A query as data, ready to be rendered into the flat map a caller must send. */
-export interface RenderableJsonApiQuery<Leaf = unknown> {
-  offset?: number;
-  limit?: number;
-  sort?: readonly SortField[];
-  filter?: readonly FilterTree<Leaf>[];
-  fields?: Readonly<Record<string, readonly string[]>>;
-  include?: readonly string[];
-}
+import type {
+  FilterTree,
+  FilterTreeGroup,
+  RenderableCollectionQuery,
+} from '../../index.js';
 
 /** A condition as far as rendering cares: a field, an operator, and whatever value it carries. */
 interface RenderableCondition {
@@ -69,18 +62,14 @@ function renderNodes(
  * The long form is used for every condition, including ones the shorthand could express: the
  * shorthand cannot carry an operator or a `memberOf`, so one form renders every case.
  */
-export function renderJsonApiQuery<Leaf>(
-  query: RenderableJsonApiQuery<Leaf>,
-): Record<string, string> {
+export function renderCollectionQuery<Leaf>(query: RenderableCollectionQuery<Leaf>): Record<string, string> {
   const rendered: Record<string, string> = {};
 
   if (query.offset !== undefined) rendered['page[offset]'] = String(query.offset);
   if (query.limit !== undefined) rendered['page[limit]'] = String(query.limit);
 
   if (query.sort?.length) {
-    rendered['sort'] = query.sort
-      .map(({ field, direction }) => (direction === 'desc' ? `-${field}` : field))
-      .join(',');
+    rendered['sort'] = query.sort.map(({ field, direction }) => (direction === 'desc' ? `-${field}` : field)).join(',');
   }
 
   if (query.filter?.length) renderNodes(query.filter, undefined, rendered, { next: 0 });

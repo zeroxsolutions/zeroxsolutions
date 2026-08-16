@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "Full JSON:API v1.1 toolkit — isomorphic document/error/query schemas, ts-japi server serialization, jsona client deserialization — shared across ZeroXSolutions services and the edge gateway.",
+  "description": "Full JSON:API v1.1 envelope toolkit - isomorphic document/error schemas, ts-japi server serialization, jsona client deserialization. The query families live in @zeroxsolutions/query/jsonapi.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -1,4 +1,5 @@
-import { defineJsonApiQuery, type JsonApiQuerySpec } from './define-query.js';
+import { defineCollectionQuery } from './define-query.js';
+import type { CollectionQuerySpec } from '../../index.js';
 
 /**
  * The permit-list's two compile-time checks, which no runtime assertion can make: they are what
@@ -17,7 +18,7 @@ interface ClassRow {
 /** Stand-in for the executor's operator vocabulary (the house DB toolkit's `FilterOperator`). */
 type Op = 'equals' | 'contains' | 'gt';
 
-type ClassQuerySpec = JsonApiQuerySpec<never, keyof ClassRow & string, Op>;
+type ClassQuerySpec = CollectionQuerySpec<never, keyof ClassRow & string, Op>;
 
 const permitted: ClassQuerySpec = {
   sortable: ['name', 'gradeLevel'],
@@ -36,12 +37,10 @@ const unknownOperator: ClassQuerySpec = {
   },
 };
 
-describe('JsonApiQuerySpec bound to a row and an operator vocabulary', () => {
+describe('CollectionQuerySpec bound to a row and an operator vocabulary', () => {
   it('still builds a parser, so the checks cost nothing at runtime', () => {
     void unlistedField;
     void unknownOperator;
-    expect(defineJsonApiQuery(permitted).parse({ sort: 'name' }).sort).toEqual([
-      { field: 'name', direction: 'asc' },
-    ]);
+    expect(defineCollectionQuery(permitted).parse({ sort: 'name' }).sort).toEqual([{ field: 'name', direction: 'asc' }]);
   });
 });

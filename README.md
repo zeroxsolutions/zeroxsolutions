@@ -1,9 +1,10 @@
 # @zeroxsolutions/source
 
 Nx monorepo of the house libraries every ZeroXSolutions product depends on: the backend's
-domain and persistence toolkits, the JSON:API wire toolkit shared by services and frontends,
-and the isomorphic routing and id helpers. Nothing here is product code - a library that only
-one product needs belongs in that product's repo.
+domain and persistence toolkits, the HTTP wire toolkits (error body, query string, and the
+JSON:API envelope for a product that answers one), and the isomorphic routing and id helpers.
+Nothing here is product code - a library that only one product needs belongs in that product's
+repo.
 
 Each package is published independently and consumed through the pnpm `catalog:` of the repo
 that uses it, so an upgrade there is one line.
@@ -18,12 +19,20 @@ the consuming repo's catalog. Each package's own README is the current surface.
 | --- | --- | --- |
 | [`cosmic`](./packages/cosmic) | `.` | The Cosmic Python domain core: `Entity` / `ValueObject` / `AggregateRoot`, the `DomainCommand` / `DomainEvent` bases, the in-process `MessageBus` and the `bootstrap` that wires it from a DI container, the `IUnitOfWork` / `IOutboxWriter` / `ICommandHandler` / `IEventHandler` ports, `IIdGenerator` (uuid v7) / `IClock`, and `Brand`. DB-agnostic - the driver impls live in `db`. |
 | [`db`](./packages/db) | `.` `./postgres` `./d1` `./utils` | The generic Drizzle toolkit: base table + base repository, the Unit of Work and transactional outbox impls, and the query helpers (filter/sort builders, the queryable-field whitelist, the shared omit masks). Ships **no** domain schema. |
-| [`jsonapi`](./packages/jsonapi) | `.` `./server` `./client` | The JSON:API v1.1 toolkit: the zod document/resource schemas, the query permit-list and its bracket-param parser/renderer, the `errors[]` builder and type-keyed error map (`.`); ts-japi serialization and content negotiation (`./server`); jsona deserialization (`./client`). |
+| [`http-error`](./packages/http-error) | `.` `./server` | The plain HTTP error contract: the `{ code, message, fields? }` body, the type-keyed `defineErrorMap` a transport answers a raised domain error from, `HttpError` for a failure decided at the throw site (`.`); the Hono `onError` that renders it (`./server`). Ships no envelope. |
+| [`query`](./packages/query) | `.` `./http` `./jsonapi` | The list query for a collection read: one permit-list declaration and one guard (`.`), in two wire spellings that export the same names and produce the same result - plain JSON, read by zod alone (`./http`), and JSON:API bracket params, read by a tokenizer (`./jsonapi`). |
+| [`jsonapi`](./packages/jsonapi) | `.` `./server` `./client` | The JSON:API v1.1 **envelope** toolkit, for a product that answers that media type: the zod document/resource schemas and the `errors[]` builder (`.`); ts-japi serialization and content negotiation (`./server`); jsona deserialization (`./client`). The query families are `query/jsonapi`'s. |
 | [`routing`](./packages/routing) | `.` | Typed static/dynamic route builders and matchers over path-to-regexp. Isomorphic. |
 | [`typeid`](./packages/typeid) | `.` `./zod` | The TypeID codec over uuid v7, a type-to-prefix registry, and an optional zod boundary schema. |
 
-`cosmic` and `db` are backend-only; `jsonapi`, `routing` and `typeid` are consumed on both
-sides of the wire.
+`cosmic` and `db` are backend-only; the rest are consumed on both sides of the wire.
+
+**Three wire concerns, split by what actually differs.** The error body (`http-error`), the query
+string (`query`) and the response envelope (`jsonapi`) are chosen independently: a product answering a
+plain body takes the first two, one answering JSON:API takes all three. Inside `query` the split is by
+**parser**, not by name - a JSON family needs no grammar and a bracket key needs a tokenizer - which is
+why both spellings sit in one package over one permit-list rather than in two packages that would each
+own a copy of it.
 
 ## Consuming a package
 

@@ -20,6 +20,9 @@
     },
     {
       "path": "./packages/http-error"
+    },
+    {
+      "path": "./packages/query"
     }
   ],
   "compilerOptions": {

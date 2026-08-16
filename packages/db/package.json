@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@zeroxsolutions/cosmic": "workspace:*",
-    "@zeroxsolutions/jsonapi": "workspace:*",
+    "@zeroxsolutions/query": "workspace:*",
     "drizzle-orm": "^0.45.1",
     "tslib": "^2.3.0",
     "uuid": "^14.0.1",

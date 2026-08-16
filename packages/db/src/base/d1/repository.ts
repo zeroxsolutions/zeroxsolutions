@@ -14,7 +14,7 @@ import {
 } from 'drizzle-orm';
 import type { D1Transaction, DrizzleD1Database } from 'drizzle-orm/d1';
 import type { SQLiteColumn, SQLiteInsertValue, SQLiteTable, TableConfig } from 'drizzle-orm/sqlite-core';
-import type { SortField } from '@zeroxsolutions/jsonapi';
+import type { SortField } from '@zeroxsolutions/query';
 import { buildRelationalWith, type RelationalTables } from '../../utils/index.js';
 import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
 

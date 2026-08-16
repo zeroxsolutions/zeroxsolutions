@@ -14,7 +14,7 @@ import {
   type InferSelectModel,
 } from 'drizzle-orm';
 import type { PgColumn, PgTable, PgTransaction, TableConfig} from 'drizzle-orm/pg-core';
-import type { SortField } from '@zeroxsolutions/jsonapi';
+import type { SortField } from '@zeroxsolutions/query';
 import { buildRelationalWith, type RelationalTables } from '../../utils/index.js';
 import { type PgMaterializedView } from 'drizzle-orm/pg-core';
 import type { PostgresJsDatabase, PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-House libraries for the zeroxsolutions platform. Five published packages, no deployables.
+House libraries for the zeroxsolutions platform. Seven published packages, no deployables.
 
 ## Test runner and gate
 
@@ -31,8 +31,13 @@ only "the version file has not moved". Read the *versioning* half of its output 
 Two things widen a release past the package you changed, and the versioning half is where both show
 up:
 
-- **A bump fans out to dependents.** A `jsonapi` release bumps `db`, which depends on it.
+- **A bump fans out to dependents.** A `http-query` release bumps `db`, which depends on it.
 - **A release-triggering commit that also touches a file outside every project is attributed to
   every project.** `fix(db)` commits confined to `packages/db/` bumped db alone; the two that also
-  carried `pnpm-lock.yaml` or `AGENTS.md` made all five resolve a patch. Keep a `fix`/`feat` commit
-  inside its package, or scope the release: `nx release patch --projects=@zeroxsolutions/<pkg>`.
+  carried `pnpm-lock.yaml` or `AGENTS.md` made every package resolve a patch. Keep a `fix`/`feat`
+  commit inside its package, or scope the release:
+  `nx release patch --projects=@zeroxsolutions/<pkg>`.
+- **Scoping the release does not scope the *version* bump.** `--projects` limits what publishes, not
+  what the fan-out versions and tags, so a scoped release can tag a dependent it never pushed to the
+  registry - which is how `db@3.2.6` came to exist as a tag before it existed as a package. Read the
+  versioning half, and publish anything it bumped: `nx release publish --projects=<the dependent>`.

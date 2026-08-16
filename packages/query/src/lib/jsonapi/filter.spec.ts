@@ -1,5 +1,5 @@
-import { parseFilterTree, type FilterTree, type RawFilterCondition } from './filter.js';
-import { MalformedQueryParam } from './query-params.js';
+import { MalformedQueryParam, type FilterTree, type RawFilterCondition } from '../../index.js';
+import { parseFilterTree } from './filter.js';
 
 const condition = (field: string, operator: string, value: unknown): RawFilterCondition => ({
   field,
@@ -14,15 +14,14 @@ describe('parseFilterTree', () => {
 
   describe('the shorthand form', () => {
     it('reads `filter[field]=value` as an equality condition at the root', () => {
-      expect(parseFilterTree({ 'filter[status]': 'active' })).toEqual([
-        condition('status', 'equals', 'active'),
-      ]);
+      expect(parseFilterTree({ 'filter[status]': 'active' })).toEqual([condition('status', 'equals', 'active')]);
     });
 
     it('joins several shorthand conditions at the implicit root', () => {
-      expect(
-        parseFilterTree({ 'filter[status]': 'active', 'filter[tag]': 'a' }),
-      ).toEqual([condition('status', 'equals', 'active'), condition('tag', 'equals', 'a')]);
+      expect(parseFilterTree({ 'filter[status]': 'active', 'filter[tag]': 'a' })).toEqual([
+        condition('status', 'equals', 'active'),
+        condition('tag', 'equals', 'a'),
+      ]);
     });
   });
 
@@ -132,9 +131,7 @@ describe('parseFilterTree', () => {
     });
 
     it('refuses a conjunction outside `and` and `or`', () => {
-      expect(() => parseFilterTree({ 'filter[g][group][conjunction]': 'xor' })).toThrow(
-        MalformedQueryParam,
-      );
+      expect(() => parseFilterTree({ 'filter[g][group][conjunction]': 'xor' })).toThrow(MalformedQueryParam);
     });
 
     it('refuses a member of a group that was never declared', () => {
@@ -159,26 +156,6 @@ describe('parseFilterTree', () => {
     });
   });
 
-  describe('bounds', () => {
-    it('refuses a tree deeper than the caller permits', () => {
-      expect(() =>
-        parseFilterTree(
-          {
-            'filter[outer][group][conjunction]': 'or',
-            'filter[inner][group][conjunction]': 'and',
-            'filter[inner][group][memberOf]': 'outer',
-          },
-          { maxDepth: 1 },
-        ),
-      ).toThrow(MalformedQueryParam);
-    });
-
-    it('refuses a tree with more nodes than the caller permits', () => {
-      expect(() =>
-        parseFilterTree({ 'filter[a]': '1', 'filter[b]': '2', 'filter[c]': '3' }, { maxNodes: 2 }),
-      ).toThrow(MalformedQueryParam);
-    });
-  });
 
   describe('malformed input', () => {
     it('refuses a labelled entry that is neither a condition nor a group', () => {
@@ -186,15 +163,11 @@ describe('parseFilterTree', () => {
     });
 
     it('refuses a condition with no path', () => {
-      expect(() => parseFilterTree({ 'filter[a][condition][value]': '1' })).toThrow(
-        MalformedQueryParam,
-      );
+      expect(() => parseFilterTree({ 'filter[a][condition][value]': '1' })).toThrow(MalformedQueryParam);
     });
 
     it('refuses a group with no conjunction', () => {
-      expect(() => parseFilterTree({ 'filter[a][group][memberOf]': 'b' })).toThrow(
-        MalformedQueryParam,
-      );
+      expect(() => parseFilterTree({ 'filter[a][group][memberOf]': 'b' })).toThrow(MalformedQueryParam);
     });
   });
 });

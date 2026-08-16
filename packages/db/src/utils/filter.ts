@@ -21,7 +21,7 @@ import {
   or,
   sql
 } from 'drizzle-orm';
-import type { FilterTree, FilterTreeGroup, SortField } from '@zeroxsolutions/jsonapi';
+import type { FilterTree, FilterTreeGroup, SortField } from '@zeroxsolutions/query';
 import type { TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
 import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';

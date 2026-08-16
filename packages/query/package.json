@@ -1,0 +1,47 @@
+{
+  "name": "@zeroxsolutions/query",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The list-query contract for a collection read - one permit-list declaration and one guarded result, in two wire spellings: plain JSON (`/http`) and JSON:API bracket params (`/jsonapi`).",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./http": {
+      "types": "./dist/lib/http/index.d.ts",
+      "import": "./dist/lib/http/index.js",
+      "default": "./dist/lib/http/index.js"
+    },
+    "./jsonapi": {
+      "types": "./dist/lib/jsonapi/index.d.ts",
+      "import": "./dist/lib/jsonapi/index.js",
+      "default": "./dist/lib/jsonapi/index.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "zod": "^4.3.6"
+  },
+  "nx": {
+    "name": "@zeroxsolutions/query"
+  }
+}

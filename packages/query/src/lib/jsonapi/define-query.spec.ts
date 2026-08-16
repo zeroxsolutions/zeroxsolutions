@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { defineJsonApiQuery, QueryNotPermitted } from './define-query.js';
+import { defineCollectionQuery } from './define-query.js';
+import { QueryNotPermitted } from '../../index.js';
 
-const parser = defineJsonApiQuery({
+const parser = defineCollectionQuery({
   sortable: ['name', 'createdAt'],
   filterable: {
     name: { operators: ['equals', 'contains'] },
@@ -25,7 +26,7 @@ function refusal(raw: Record<string, string>): QueryNotPermitted {
   throw new Error('expected a refusal, got a parsed query');
 }
 
-describe('defineJsonApiQuery', () => {
+describe('defineCollectionQuery', () => {
   it('parses everything the declaration permits', () => {
     expect(
       parser.parse({
@@ -127,7 +128,7 @@ describe('defineJsonApiQuery', () => {
       // `@ts-expect-error` is the assertion: it fails the gate if the option comes back, which is
       // the only way to state "this cannot be declared" in a test.
       // @ts-expect-error - a spec cannot name a custom family
-      const withCustom = defineJsonApiQuery({ customFamilies: ['myFlag'] });
+      const withCustom = defineCollectionQuery({ customFamilies: ['myFlag'] });
       // `myFlag` is exactly the shape the standard reserves for a custom family. The message must
       // name it, or this passes on a refusal that happened for some other reason entirely.
       expect(() => withCustom.parse({ 'myFlag[x]': '1' })).toThrow(/myFlag\[x\]/u);
@@ -211,7 +212,7 @@ describe('defineJsonApiQuery', () => {
   });
 
   describe('an omitted permit-list permits nothing', () => {
-    const bare = defineJsonApiQuery();
+    const bare = defineCollectionQuery();
 
     it.each([
       ['sort', { sort: 'name' }],
@@ -235,7 +236,7 @@ describe('defineJsonApiQuery', () => {
   });
 
   it('validates each condition against a caller-supplied vocabulary when one is given', () => {
-    const strict = defineJsonApiQuery({
+    const strict = defineCollectionQuery({
       filterable: { name: { operators: ['equals'] } },
       filterItem: z.object({
         field: z.string(),

@@ -13,10 +13,10 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../cosmic/tsconfig.lib.json"
+      "path": "../query/tsconfig.lib.json"
     },
     {
-      "path": "../jsonapi/tsconfig.lib.json"
+      "path": "../cosmic/tsconfig.lib.json"
     }
   ],
   "exclude": [

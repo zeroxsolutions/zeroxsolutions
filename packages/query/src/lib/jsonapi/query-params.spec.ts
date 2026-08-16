@@ -7,12 +7,9 @@ import {
 } from './query-params.js';
 
 describe('isMemberName', () => {
-  it.each(['a', 'A', '0', 'displayName', 'grade-level', 'grade_level', 'two words', 'ten'])(
-    'accepts %p',
-    (name) => {
-      expect(isMemberName(name)).toBe(true);
-    },
-  );
+  it.each(['a', 'A', '0', 'displayName', 'grade-level', 'grade_level', 'two words', 'ten'])('accepts %p', (name) => {
+    expect(isMemberName(name)).toBe(true);
+  });
 
   it('accepts a non-ASCII name, which the standard allows globally', () => {
     expect(isMemberName('ten')).toBe(true);
@@ -36,12 +33,9 @@ describe('isInFamily', () => {
     expect(isInFamily('filter', 'filter')).toBe(true);
   });
 
-  it.each(['filter[]', 'filter[name]', 'filter[a][b]', 'filter[a.b]', 'filter[a][b][c.d]'])(
-    'accepts %p',
-    (name) => {
-      expect(isInFamily(name, 'filter')).toBe(true);
-    },
-  );
+  it.each(['filter[]', 'filter[name]', 'filter[a][b]', 'filter[a.b]', 'filter[a][b][c.d]'])('accepts %p', (name) => {
+    expect(isInFamily(name, 'filter')).toBe(true);
+  });
 
   it.each([
     ['filter[a', 'an unclosed bracket'],
@@ -122,15 +116,11 @@ describe('parseBracketFamily', () => {
   });
 
   it('refuses a key that is both a value and a branch', () => {
-    expect(() =>
-      parseBracketFamily({ 'filter[a]': '1', 'filter[a][b]': '2' }, 'filter'),
-    ).toThrow(MalformedQueryParam);
+    expect(() => parseBracketFamily({ 'filter[a]': '1', 'filter[a][b]': '2' }, 'filter')).toThrow(MalformedQueryParam);
   });
 
   it('refuses a branch that is also a value, whichever order they arrive in', () => {
-    expect(() =>
-      parseBracketFamily({ 'filter[a][b]': '2', 'filter[a]': '1' }, 'filter'),
-    ).toThrow(MalformedQueryParam);
+    expect(() => parseBracketFamily({ 'filter[a][b]': '2', 'filter[a]': '1' }, 'filter')).toThrow(MalformedQueryParam);
   });
 
   it('refuses an empty segment, which names nothing', () => {

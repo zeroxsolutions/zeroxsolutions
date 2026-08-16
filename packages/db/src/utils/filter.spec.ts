@@ -1,5 +1,6 @@
 import { PGlite } from '@electric-sql/pglite';
-import { defineJsonApiQuery, type SortField } from '@zeroxsolutions/jsonapi';
+import { type SortField } from '@zeroxsolutions/query';
+import { collectionQuerySchema } from '@zeroxsolutions/query/http';
 import type { SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
@@ -10,6 +11,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { drizzle as drizzleSqlite } from 'drizzle-orm/sqlite-proxy';
 import { DatabaseSync } from 'node:sqlite';
+import { z } from 'zod';
 import type { FindAllOptions as D1FindAllOptions } from '../base/d1/repository.js';
 import type { FindAllOptions as PgFindAllOptions } from '../base/postgres/repository.js';
 import {
@@ -284,7 +286,7 @@ describe('buildFilterConditions', () => {
 });
 
 describe('a parsed wire query is the finder options', () => {
-  const parser = defineJsonApiQuery({
+  const parser = collectionQuerySchema({
     sortable: ['name', 'price'],
     filterable: { name: { operators: ['equals'] } },
     include: ['author'],
@@ -292,13 +294,15 @@ describe('a parsed wire query is the finder options', () => {
   });
 
   it('reaches the filter builder with no renaming at the call site', async () => {
-    const parsed = parser.parse({ 'filter[name]': 'Turbo' });
+    const parsed = parser.parse({
+      filter: JSON.stringify([{ field: 'name', operator: 'equals', value: 'Turbo' }]),
+    });
     // Spread, never destructure: the parse result IS the options object. A call site that renames
     // members by hand type-checks whether it got them right or wrong, which is the whole defect.
     const ids = await postgres
       .select()
       .from(pgItems)
-      .where(buildFilterConditions({ table: pgItems, ...parsed }))
+      .where(buildFilterConditions({ table: pgItems, filter: parsed.filter }))
       .then((rows) => rows.map((row) => row.id));
     expect(ids).toEqual(['1']);
   });
@@ -313,7 +317,10 @@ describe('a parsed wire query is the finder options', () => {
   it('names its sort and its include what both dialects name theirs', () => {
     // Both dialects, because wiring one and forgetting the other is a change that passes every
     // test written against the one that was wired.
-    const parsed = parser.parse({ sort: '-price', include: 'author' });
+    const parsed = parser.parse({
+      sort: JSON.stringify([{ field: 'price', direction: 'desc' }]),
+      include: JSON.stringify(['author']),
+    });
     const forPostgres: PgFindAllOptions = parsed;
     const forD1: D1FindAllOptions = parsed;
     expect([forPostgres.sort, forD1.sort]).toEqual([parsed.sort, parsed.sort]);
@@ -321,3 +328,43 @@ describe('a parsed wire query is the finder options', () => {
   });
 });
 
+
+describe('the JSON spelling carries every operator shape this vocabulary defines', () => {
+  // The vocabulary has three value shapes - scalar, list, range - plus the two that carry none. A
+  // spelling that only ever moved scalars would pass every test above and drop `in` and `between` on
+  // the first real query, so each shape is asserted through the schema a route actually declares.
+  const parser = collectionQuerySchema({
+    filterable: {
+      name: { operators: ['equals', 'contains'] },
+      price: { operators: ['in', 'between', 'gt'], type: z.coerce.number() },
+      deletedAt: { operators: ['isNull', 'isNotNull'] },
+    },
+    include: ['author'],
+    filterItem: filterValueSchema,
+  });
+
+  const only = (condition: unknown) => parser.parse({ filter: JSON.stringify([condition]) }).filter[0];
+
+  it.each([
+    ['a scalar', { field: 'name', operator: 'contains', value: 'Tur' }, { field: 'name', operator: 'contains', value: 'Tur' }],
+    ['a list', { field: 'price', operator: 'in', value: ['1', '2'] }, { field: 'price', operator: 'in', value: [1, 2] }],
+    ['a range', { field: 'price', operator: 'between', value: { from: '1', to: '9' } }, { field: 'price', operator: 'between', value: { from: 1, to: 9 } }],
+    ['no value at all', { field: 'deletedAt', operator: 'isNull' }, { field: 'deletedAt', operator: 'isNull' }],
+  ])('carries %s, typed by the field that declared it', (_shape, sent, expected) => {
+    expect(only(sent)).toEqual(expected);
+  });
+
+  it('carries `include` through to the finder options', () => {
+    expect(parser.parse({ include: JSON.stringify(['author']) }).include).toEqual(['author']);
+  });
+
+  it('builds SQL from a list filter the JSON spelling delivered', async () => {
+    const parsed = parser.parse({ filter: JSON.stringify([{ field: 'name', operator: 'equals', value: 'Turbo' }]) });
+    const ids = await postgres
+      .select()
+      .from(pgItems)
+      .where(buildFilterConditions({ table: pgItems, filter: parsed.filter }))
+      .then((rows) => rows.map((row) => row.id));
+    expect(ids).toEqual(['1']);
+  });
+});
