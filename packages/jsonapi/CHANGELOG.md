@@ -1,3 +1,7 @@
+## 0.6.0 (2026-08-16)
+
+This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
+
 ## 0.5.0 (2026-08-15)
 
 ### 🚀 Features
