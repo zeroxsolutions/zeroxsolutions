@@ -71,6 +71,10 @@ A generated document renders the input side: `type: string` with the prefix in i
 `format: uuid`. The receiver is kept as the uuid side, so a `.describe()` or `.meta()` on it survives
 the chain.
 
+The wire value types as **`string`**, not `` `class_${string}` ``, and that is a decision rather than an
+oversight - the narrow type propagates to every caller typed off the route, which is a cost the codec's
+docblock weighs. Both spellings reject the same input and emit the same pattern.
+
 ## Errors
 
 `TypeIdMalformed` and `TypeIdPrefixMismatch` are plain `Error` subclasses carrying only the

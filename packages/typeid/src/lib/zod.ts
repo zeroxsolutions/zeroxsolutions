@@ -4,23 +4,30 @@ import { decode, encode, tryDecode } from './codec.js';
 /**
  * The codec `.typeid()` returns: a TypeID of `prefix` on the wire, the receiving uuid v7 behind it.
  *
- * A template literal rather than a plain string buys the value its `` `${P}_${string}` `` type and a
- * JSON Schema of `type: string` with the prefix in its pattern, where an opaque node would tell a client
- * nothing. The refinement behind it catches the case the pattern cannot see - a well-formed prefix whose
- * suffix decodes to nothing - and between them they are what keeps `decode`'s throw unreachable, since a
- * transform that throws escapes `safeParse` rather than failing it (measured by removing both).
+ * The wire side is a **plain string** carrying the prefix as a pattern, deliberately, rather than a
+ * template literal typing the value `` `${P}_${string}` ``. Both spell the same JSON Schema, both reject
+ * the same input, and the narrow type buys one thing the plain one does not: passing another resource's id
+ * where this one belongs fails to compile. It is not taken because that type propagates through every
+ * caller `hc` types - a browser reading an id out of a URL holds a `string`, and narrowing it there means
+ * relabelling every hook, component and key builder the value passes through. The same trade decided
+ * against a nominal brand in the domain; taking it here would contradict that.
+ *
+ * The regex is safe unescaped: the TypeID spec restricts a prefix to lowercase ASCII and `_`, so it
+ * carries no metacharacter. The refinement behind it catches what the pattern cannot see - a well-formed
+ * prefix whose suffix decodes to nothing - and between them they keep `decode`'s throw unreachable, since
+ * a transform that throws escapes `safeParse` rather than failing it (measured by removing both).
  */
 function typeIdCodec<const P extends string>(prefix: P, uuid: z.ZodUUID) {
-  const wire = z.templateLiteral([`${prefix}_`, z.string()]).refine((value) => tryDecode(prefix, value).ok, {
-    message: `Invalid TypeID (expected prefix "${prefix}")`,
-  });
-  type Wire = z.infer<typeof wire>;
+  const wire = z
+    .string()
+    .regex(new RegExp(`^${prefix}_`))
+    .refine((value) => tryDecode(prefix, value).ok, {
+      message: `Invalid TypeID (expected prefix "${prefix}")`,
+    });
 
   return z.codec(wire, uuid, {
     decode: (typeId) => decode(prefix, typeId),
-    // Both sides are the same string, spelled as typeid-js's conditional and as zod's template literal.
-    // TypeScript resolves neither while `P` is a type parameter, so the cast is the whole gap.
-    encode: (uuid) => encode(prefix, uuid) as Wire,
+    encode: (uuid) => encode(prefix, uuid),
   });
 }
 
