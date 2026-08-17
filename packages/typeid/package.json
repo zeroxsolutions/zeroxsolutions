@@ -3,8 +3,10 @@
   "version": "0.1.1",
   "private": false,
   "type": "module",
-  "sideEffects": false,
-  "description": "TypeID codec toolkit - encode/decode the type-prefixed, K-sortable id format over uuid v7, a type-to-prefix registry, plain typed errors, and an optional zod boundary schema; shared across ZeroXSolutions services and the edge gateway.",
+  "sideEffects": [
+    "./dist/zod.js"
+  ],
+  "description": "TypeID codec toolkit - encode/decode the type-prefixed, K-sortable id format over uuid v7, a type-to-prefix registry, plain typed errors, and an optional zod codec; shared across ZeroXSolutions services and the edge gateway.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",

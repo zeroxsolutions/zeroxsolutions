@@ -1,7 +1,7 @@
 # @zeroxsolutions/typeid
 
 TypeID codec toolkit: encode/decode the type-prefixed, K-sortable id format over uuid v7,
-a `type -> prefix` registry, plain typed errors, and an optional zod boundary schema. A thin
+a `type -> prefix` registry, plain typed errors, and an optional zod codec. A thin
 wrapper over [`typeid-js`](https://github.com/jetify-com/typeid-js) with the conventions the
 ZeroXSolutions services and edge gateway share.
 
@@ -40,18 +40,36 @@ typeIds.decode('users', wireId); // -> uuid (throws on a mismatched prefix)
 typeIds.prefixOf('workspaces');  // 'wksp'
 ```
 
-## Zod boundary schema (optional peer)
+## Zod codec (optional peer)
 
-The `./zod` entry needs `zod` as a peer. `typeIdSchema(prefix)` validates a path/body id and
-transforms it to the raw uuid v7 for the domain:
+The `./zod` entry needs `zod` (4.x) as a peer and adds exactly one thing: `.typeid(prefix)` on
+`z.uuid()`, so a schema states the boundary spelling where it already states the column. **Importing
+it is the installation** - the same way `@hono/zod-openapi` installs `.openapi()` on its own import:
 
 ```ts
-import { typeIdSchema } from '@zeroxsolutions/typeid/zod';
+import { z } from '@hono/zod-openapi';
+import '@zeroxsolutions/typeid/zod';
 
-const UserIdParam = typeIdSchema('user');
-UserIdParam.parse('user_01h455vb4pex5vsknk084sn02q'); // -> the uuid
-UserIdParam.safeParse('not-a-typeid').success;         // false
+const classResponseSchema = classSelectSchema.extend({
+  id: z.uuid().describe('the class id').typeid('class'),
+});
+
+classResponseSchema.parse(inbound);      // wire -> uuid: what a request validator runs
+z.encode(classResponseSchema, row);      // uuid -> wire: what publishing a row runs
 ```
+
+The import is needed regardless - it is what brings the `zod` module augmentation into the program -
+so there is no separate call to forget. `extendZodWithTypeId(zod)` is exported for the one case this
+does not cover: a tree really holding two copies of zod, where the entry patched the wrong prototype.
+
+**Direction follows the call**, and reaching for the wrong one fails loudly: publishing through
+`.parse` hands the wire side a raw uuid, which it refuses. What stays silent is a field nobody chained
+`.typeid()` onto - it publishes its uuid raw, and no schema here can see a boundary it was never put
+on, so a surface that publishes wants its own check that the shape it advertises carries no uuid.
+
+A generated document renders the input side: `type: string` with the prefix in its pattern, never
+`format: uuid`. The receiver is kept as the uuid side, so a `.describe()` or `.meta()` on it survives
+the chain.
 
 ## Errors
 
