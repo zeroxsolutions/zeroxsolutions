@@ -24,6 +24,14 @@ tree**, not `HEAD`. So release from a clean tree or the registry gets code that 
 This is not hypothetical: `db@2.0.4` shipped a change still sitting unstaged, and only a diff of the
 published tarball against `HEAD` showed it.
 
+**A clean tree is not a clean `dist`, and renaming a source file is where the two part.** `tsc --build`
+writes outputs and never removes orphaned ones, so a renamed module leaves its old `.js`/`.d.ts` behind
+and every later release carries them. `typeid@0.2.0` shipped `dist/lib/typeid-zod.js` - the deleted
+implementation, still exporting the `typeIdSchema` that same release announced as removed. The
+`exports` map made it unreachable, which is why nothing failed; `0.2.1` is the same code after
+`rm -rf dist`. So delete `dist` before releasing a package whose files moved, and read the file count
+in the tarball listing - it is the one place the orphans show.
+
 **`--dry-run` does not tell you which packages will publish.** It writes no version bump, so every
 project reports "skipped, vX already published" - which reads as "not in this release" and means
 only "the version file has not moved". Read the *versioning* half of its output instead.
