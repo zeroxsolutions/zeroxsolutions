@@ -1,3 +1,17 @@
+## 3.2.8 (2026-08-28)
+
+### 🩹 Fixes
+
+- **db,response:** stop advertising a root entry neither package has ([18abe7e](https://github.com/zeroxsolutions/zeroxsolutions/commit/18abe7e))
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/query to 0.2.0
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 3.2.7 (2026-08-16)
 
 ### 🧱 Updated Dependencies
