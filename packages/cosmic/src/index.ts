@@ -8,7 +8,6 @@ export { bootstrap, type HandlerTokens } from './lib/bootstrap.js';
 export type { ICommandHandler } from './lib/command-handler.js';
 export type { IEventHandler } from './lib/event-handler.js';
 export type { IOutboxWriter } from './lib/outbox-writer.js';
-export type { Brand } from './lib/brand.js';
 export type { IUnitOfWork } from './lib/unit-of-work.js';
 export { uuidV7IdGenerator, type IIdGenerator } from './lib/id-generator.js';
 export { systemClock, type IClock } from './lib/clock.js';

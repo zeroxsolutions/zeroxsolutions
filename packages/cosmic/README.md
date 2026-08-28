@@ -3,8 +3,7 @@
 The DB-agnostic **Cosmic Python** domain toolkit for the ZeroX stack — the building blocks a backend
 bounded context composes to model its write side. It ships the `Entity` / `ValueObject` / `AggregateRoot`
 bases, the `DomainCommand` / `DomainEvent` bases, an in-process `MessageBus` with the `bootstrap` that
-wires it, the handler / unit-of-work / outbox **ports**, and the `Brand` / `IIdGenerator` / `IClock`
-helpers. **No domain schema, no framework** — a context composes these primitives; it never
+wires it, the handler / unit-of-work / outbox **ports**, and the `IIdGenerator` / `IClock` helpers. **No domain schema, no framework** — a context composes these primitives; it never
 re-implements them. Isomorphic — runs anywhere JS runs.
 
 > The driver-specific **implementation** of `IUnitOfWork` (the `db.transaction` unit of work) and the
@@ -37,7 +36,6 @@ container-free.
 | `ICommandHandler` / `IEventHandler` | port (type) | the handler class shape `bootstrap` reads — each declares the message it handles |
 | `IUnitOfWork<TScope>` | port (type) | run a use case in one atomic transaction (impl in `@zeroxsolutions/db`) |
 | `IOutboxWriter` | port (type) | stage domain events inside that same transaction (impl in `@zeroxsolutions/db`) |
-| `Brand<T, B>` | type | a compile-time nominal brand — `T` at runtime, distinct at the type level |
 | `uuidV7IdGenerator` / `IIdGenerator` | value / port | app-assigned, time-ordered **uuid v7** identifiers |
 | `systemClock` / `IClock` | value / port | an injectable current instant — deterministic under test |
 
