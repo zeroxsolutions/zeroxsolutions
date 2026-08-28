@@ -85,7 +85,16 @@
     },
     "projects": [
       "packages/*"
-    ]
+    ],
+    "conventionalCommits": {
+      "types": {
+        "refactor": {
+          "changelog": {
+            "hidden": false
+          }
+        }
+      }
+    }
   },
   "analytics": false
 }
