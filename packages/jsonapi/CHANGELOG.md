@@ -1,3 +1,9 @@
+## 0.7.1 (2026-08-28)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/response to 0.2.1
+
 ## 0.6.0 (2026-08-16)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
