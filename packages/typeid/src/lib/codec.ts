@@ -1,6 +1,9 @@
 import { TypeID } from 'typeid-js';
 import { TypeIdMalformed, TypeIdPrefixMismatch } from './errors.js';
 
+/** A `resource type -> prefix` map, e.g. `{ users: 'user', workspaces: 'wksp' }`. */
+export type PrefixMap = Readonly<Record<string, string>>;
+
 /** The outcome of a non-throwing {@link tryDecode}. */
 export type DecodeResult =
   | { readonly ok: true; readonly uuid: string }

@@ -1,7 +1,7 @@
 # @zeroxsolutions/typeid
 
 TypeID codec toolkit: encode/decode the type-prefixed, K-sortable id format over uuid v7,
-a `type -> prefix` registry, plain typed errors, and an optional zod codec. A thin
+plain typed errors, and the zod codec the schemas use. A thin
 wrapper over [`typeid-js`](https://github.com/jetify-com/typeid-js) with the conventions the
 ZeroXSolutions services and edge gateway share.
 
@@ -25,19 +25,6 @@ const id = encode('user', '01890a5d-ac96-774b-bcce-b302099a8057'); // 'user_01h4
 decode('user', id);         // -> '01890a5d-ac96-774b-bcce-b302099a8057'
 decode('user', someWkspId); // throws TypeIdPrefixMismatch (a workspace id under the user type)
 tryDecode('user', id);      // -> { ok: true, uuid } | { ok: false, error }
-```
-
-## Registry
-
-Bind a `type -> prefix` map once (at the edge) and address ids by resource type:
-
-```ts
-import { createTypeIdRegistry } from '@zeroxsolutions/typeid';
-
-const typeIds = createTypeIdRegistry({ users: 'user', workspaces: 'wksp' });
-typeIds.encode('users', uuid);   // 'user_...'
-typeIds.decode('users', wireId); // -> uuid (throws on a mismatched prefix)
-typeIds.prefixOf('workspaces');  // 'wksp'
 ```
 
 ## Zod codec (optional peer)
