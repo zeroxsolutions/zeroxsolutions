@@ -1,8 +1,5 @@
 import { MalformedQueryParam } from '../query-error.js';
-/**
- * Characters a member name may start or end with (spec: "globally allowed characters") - `a-z`,
- * `A-Z`, `0-9`, and any non-ASCII code point.
- */
+/** Characters a member name may start or end with, per the standard's "globally allowed characters". */
 const GLOBAL = 'a-zA-Z0-9\\u0080-\\u{10FFFF}';
 
 /** Additionally allowed between the first and last character - hyphen, underscore and SPACE. */
@@ -25,9 +22,8 @@ export function isMemberName(name: string): boolean {
 }
 
 /**
- * Whether `name` belongs to the query-parameter family based on `base` - the base name followed by
- * zero or more `[]`, `[member]` or `[member.member]` segments. Zero segments is the bare base name,
- * which is why `filter=...` is as legal as `filter[x]=...`.
+ * Whether `name` belongs to the `base` family - the base name plus zero or more `[]`, `[member]` or `[member.member]`
+ * segments. Zero segments is legal, which is why a bare `filter=...` is in the family as much as `filter[x]=...`.
  */
 export function isInFamily(name: string, base: string): boolean {
   if (!name.startsWith(base)) return false;
@@ -48,13 +44,9 @@ export function isInFamily(name: string, base: string): boolean {
 /**
  * Decomposes every parameter of one family into nested segments.
  *
- * The platform hands over a flat map - Hono's `c.req.query()` and `hc`'s `$get({ query })` alike -
- * so `filter[a][condition][path]` arrives as one opaque key and nothing decomposes it. A dotted
- * segment stays one key: `filter[a.b]` names a relationship path, which the permit-list refuses.
- *
- * @param raw - the flat query-string map
- * @param base - the family's base name (`filter`, `page`, `fields`)
- * @throws {@link MalformedQueryParam} on an empty segment, or a key used as both a value and a branch
+ * The platform hands over a flat map - Hono's `c.req.query()` and `hc`'s `$get({ query })` alike - so
+ * `filter[a][condition][path]` arrives as one opaque key that nothing else decomposes. A dotted segment stays one key:
+ * `filter[a.b]` names a relationship path, which the permit-list then refuses.
  */
 export function parseBracketFamily(raw: Record<string, string | undefined>, base: string): BracketBranch {
   const root: BracketBranch = {};
@@ -91,24 +83,21 @@ export function parseBracketFamily(raw: Record<string, string | undefined>, base
   return root;
 }
 
-/** The families this specification defines, so a server knows how to process them. */
+/** The families this standard defines - a base name that takes bracketed segments. */
 const SPEC_FAMILIES = ['filter', 'page'] as const;
 
-/** The parameters this specification defines by name rather than as a family. */
+/** The parameters this standard defines by name rather than as a family - no segments follow. */
 const SPEC_NAMES = ['sort', 'include'] as const;
 
 /**
- * Names every query parameter the request carries that this server cannot process - a spec-defined
- * name it does not recognise, a malformed `fields[...]`, or anything the standard does not define.
+ * Names every query parameter the request carries that this server cannot process - a spec-defined name it does not
+ * recognise, a malformed `fields[...]`, or anything the standard does not define.
  *
- * The spec is unambiguous that this is a `400` rather than something to ignore: an ignored parameter
- * silently gives the client a different result from the one it asked for, and a typo in `filter`
- * reads as "no filter" - every row rather than none.
+ * The standard makes this a `400` rather than something to ignore: an ignored parameter silently answers a different
+ * question from the one asked, and a typo in `filter` reads as "no filter" - every row rather than none.
  *
- * The standard also permits a custom family whose base name carries a non `a-z` character; this
- * package accepts none, and there is no declaration that would add one.
- *
- * @param names - the request's query-parameter names
+ * It also permits a custom family whose base name carries a non `a-z` character; this package accepts none, and no
+ * declaration would add one.
  */
 export function unprocessableQueryParams(names: Iterable<string>): string[] {
   const rejected: string[] = [];

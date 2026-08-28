@@ -26,15 +26,15 @@ consumes it.
 
 ```ts
 import { collectionQuerySchema } from '@zeroxsolutions/query/http';      // or /jsonapi
-import type { CollectionQuerySpec } from '@zeroxsolutions/query';
+import type { CollectionQueryPermits } from '@zeroxsolutions/query';
 
-const classQuerySpec = {
+const classQueryPermits = {
   sortable: ['name', 'createdAt'],
   filterable: { name: { operators: ['equals', 'contains'] } },
   filterItem: filterValueSchema,   // the executor's vocabulary - this package names no operator
-} satisfies CollectionQuerySpec<typeof filterValueSchema, keyof ClassRow & string, FilterOperator>;
+} satisfies CollectionQueryPermits<typeof filterValueSchema, keyof ClassRow & string, FilterOperator>;
 
-createRoute({ request: { query: collectionQuerySchema(classQuerySpec) } });
+createRoute({ request: { query: collectionQuerySchema(classQueryPermits) } });
 const { offset, limit, sort, filter } = c.req.valid('query');   // already narrowed
 ```
 
@@ -55,21 +55,22 @@ kept inside each parser would drift between the two, and neither spelling's own 
 
 A column added to a table later is refused until someone names it, rather than exposed until someone
 hides it. `sortable` carries the same weight as `filterable`: paging a hidden column's order reveals
-it without ever reading the field. Bind `CollectionQuerySpec`'s `Field` and `Op` type parameters and
-a dropped column turns every collection read naming it red, while a mistyped operator is a compile
-error rather than a `400` nobody sees until a client sends that filter.
+it without ever reading the field. Bind `CollectionQueryPermits`'s `Field` and `Op` type parameters
+and a dropped column turns every collection read naming it red, while a mistyped operator is a
+compile error rather than a `400` nobody sees until a client sends that filter.
 
 ## Two kinds of refusal, answered differently
 
-A **shape** breach - a page size past the cap, a family that is not readable, a parameter the spec
-never declared - is a `ZodError` a validation hook renders field by field. A **permit-list** breach
-raises `QueryNotPermitted` (carrying the offending `parameter`), which travels past `safeParse` so the
-transport maps it **by type** to its own status and code. Neither error carries a status or a wire
-code of its own, so both work under any error shape - pair them with `@zeroxsolutions/response`'s
-`defineErrorMap` where that is what you answer with.
+A **shape** breach - a family that is not readable, a parameter the permit-list never declared -
+is a `ZodError` a validation hook renders field by field. A
+**permit-list** breach raises `QueryNotPermitted` (carrying the offending `parameter`), which
+travels past `safeParse` so the transport maps it **by type** to its own status and code. Neither
+error carries a status or a wire code of its own, so both work under any error shape - pair them
+with `@zeroxsolutions/response`'s `defineErrorMap` where that is what you answer with.
 
-The page window follows the same posture as every other family: a `limit` past `maxLimit` is
-**refused**, not silently clamped.
+The page window is answered differently by the two spellings. In `./http` a `limit` past
+`maxLimit` is **refused**, the same posture as every other family there; `./jsonapi` **clamps**
+it to `maxLimit` instead, so a client asking for more is served fewer without being told.
 
 ## API reference
 

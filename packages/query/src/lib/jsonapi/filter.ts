@@ -3,7 +3,7 @@ import { MalformedQueryParam, parseBracketFamily, type BracketBranch, type Brack
 
 const CONJUNCTIONS = new Set(['and', 'or']);
 
-/** What the shorthand `filter[field]=value` means, in the vocabulary the executor already uses. */
+/** What `filter[field]=value` means - the one operator this package names, since that wire form carries none. */
 const SHORTHAND_OPERATOR = 'equals';
 
 const isBranch = (node: BracketNode | undefined): node is BracketBranch => typeof node === 'object' && node !== null;
@@ -14,9 +14,8 @@ function asString(node: BracketNode | undefined, parameter: string, what: string
 }
 
 /**
- * A `value` may be a scalar, an indexed list (`value[0]`, `value[1]`) or a named pair
- * (`value[from]`, `value[to]`). The list is indexed rather than a repeated `value[]` because a flat
- * map cannot carry the same key twice.
+ * A `value` may be a scalar, an indexed list (`value[0]`, `value[1]`) or a named pair (`value[from]`, `value[to]`).
+ * The list is indexed rather than a repeated `value[]` because a flat map cannot carry the same key twice.
  */
 function readValue(node: BracketNode | undefined): unknown {
   if (!isBranch(node)) return node;
@@ -85,15 +84,10 @@ function assertAcyclic(groups: Map<string, PendingGroup>): void {
 }
 
 /**
- * Parses the reserved `filter` family into a tree, following the convention the Drupal JSON:API
- * module deployed: a shorthand `filter[field]=value`, and a long form whose labelled conditions and
- * groups join through `memberOf`. The base standard reserves `filter` and defines nothing inside it,
- * so a convention has to be borrowed rather than invented; this is the one with an installed base.
- *
- * A node naming no group belongs to an implicit root group whose conjunction is `and`.
- *
- * @param raw - the flat query-string map
- * @throws {@link MalformedQueryParam} on an unreadable shape, an undeclared group, or a cycle
+ * Parses the reserved `filter` family into a tree, following the convention the Drupal JSON:API module deployed: a
+ * shorthand `filter[field]=value`, and a long form whose labelled conditions and groups join through `memberOf`. The
+ * base standard reserves `filter` and defines nothing inside it, so a convention is borrowed rather than invented, and
+ * this is the one with an installed base. A node naming no group joins an implicit root whose conjunction is `and`.
  */
 export function parseFilterTree(raw: Record<string, string | undefined>): FilterTree<RawFilterCondition>[] {
   const entries = parseBracketFamily(raw, 'filter');
@@ -129,8 +123,7 @@ export function parseFilterTree(raw: Record<string, string | undefined>): Filter
   }
 
   assertAcyclic(groups);
-  // One pass in declaration order, after every group is known - so a node may name a group the query
-  // string declared later, and siblings keep the order the caller wrote them in.
+  // One pass in declaration order, after every group is known, so a node may name a group the query declared later.
   for (const { node, memberOf } of declared) {
     childrenOf(memberOf, groups, root).push(node);
   }

@@ -1,17 +1,11 @@
 import { z } from 'zod';
-import type { Pagination, PaginationOptions } from '../../index.js';
+import type { Pagination, PaginationBounds } from '../../index.js';
 
 const intOrNaN = z.coerce.number().int().catch(Number.NaN);
 
-/**
- * Parses JSON:API `page[offset]` / `page[limit]` into a clamped `{ offset, limit }`.
- * Missing or non-numeric values fall back to the defaults; the limit is clamped to `maxLimit`.
- *
- * @param raw - the flat query-string map (keys keep their JSON:API brackets)
- * @param options - page defaults and cap (`defaultLimit` 20, `maxLimit` 100)
- */
-export function parsePagination(raw: Record<string, string | undefined>, options: PaginationOptions = {}): Pagination {
-  const { defaultLimit = 20, maxLimit = 100 } = options;
+/** Parses `page[offset]` / `page[limit]`, falling back to the defaults when a value is missing or not a number. */
+export function parsePagination(raw: Record<string, string | undefined>, bounds: PaginationBounds = {}): Pagination {
+  const { defaultLimit = 20, maxLimit = 100 } = bounds;
   const offsetRaw = intOrNaN.parse(raw['page[offset]']);
   const limitRaw = intOrNaN.parse(raw['page[limit]']);
   const offset = Number.isNaN(offsetRaw) ? 0 : Math.max(0, offsetRaw);

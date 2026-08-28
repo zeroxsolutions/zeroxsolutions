@@ -1,12 +1,9 @@
-import type { RenderableCollectionQuery } from '../query-spec.js';
+import type { RenderableCollectionQuery } from '../collection-query.js';
 
 /**
- * Renders a composed query into the flat map a caller sends - the mirror of `collectionQuerySchema`,
- * so what this writes is exactly what that accepts.
- *
- * Structured families cross JSON-encoded and scalars cross as themselves. There is no grammar to
- * emit and no labels to allocate: the tree goes out as the tree, which is the whole difference
- * between this spelling and a bracket one.
+ * Renders a composed query into the flat map a caller sends - the mirror of `collectionQuerySchema`, so what this
+ * writes is exactly what that accepts. Structured families cross JSON-encoded, so the tree goes out as the tree and
+ * there is no grammar to emit and no labels to allocate.
  */
 export function renderCollectionQuery(query: RenderableCollectionQuery): Record<string, string> {
   const rendered: Record<string, string> = {};

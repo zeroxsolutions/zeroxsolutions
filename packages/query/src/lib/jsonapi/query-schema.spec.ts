@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import type { CollectionQuerySpec } from '../../index.js';
+import type { CollectionQueryPermits } from '../../index.js';
 import { collectionQuerySchema } from './query-schema.js';
 import { renderCollectionQuery } from './render-query.js';
 
-const SPEC: CollectionQuerySpec = {
+const PERMITS: CollectionQueryPermits = {
   maxLimit: 50,
   sortable: ['name', 'createdAt'],
   filterable: {
@@ -15,14 +15,14 @@ const SPEC: CollectionQuerySpec = {
 };
 
 /** What a document generator sees - the shape a route hands `request.query`. */
-const documented = (spec: CollectionQuerySpec) =>
-  z.toJSONSchema(collectionQuerySchema(spec), { io: 'input' }) as {
+const documented = (permits: CollectionQueryPermits) =>
+  z.toJSONSchema(collectionQuerySchema(permits), { io: 'input' }) as {
     properties: Record<string, { description?: string }>;
   };
 
 describe('collectionQuerySchema', () => {
   it('declares a parameter per permitted family, naming what each permits', () => {
-    const { properties } = documented(SPEC);
+    const { properties } = documented(PERMITS);
 
     expect(Object.keys(properties).sort()).toEqual([
       'fields[links]',
@@ -39,15 +39,13 @@ describe('collectionQuerySchema', () => {
     expect(properties['include']?.description).toContain('`owner`');
   });
 
-  it('advertises no family the spec does not permit', () => {
-    // The same inversion `defineCollectionQuery` applies: an omitted permit-list permits nothing, so an
-    // endpoint that permits no sorting must not document a `sort` a caller would then be refused for.
+  it('advertises no family the permit-list omits', () => {
+    // The inversion reaches the document too: an endpoint permitting no sorting must not advertise a `sort` it refuses.
     expect(Object.keys(documented({}).properties)).toEqual(['page[offset]', 'page[limit]']);
   });
 
   it('reads back what `renderCollectionQuery` wrote, positional filter labels included', () => {
-    // The one that decides the shape: the input side must stay loose, because a strict object drops
-    // the filter family silently - and a dropped filter is every row rather than the matching ones.
+    // The one that decides the shape: a strict input object drops the filter family silently, and that is every row.
     const query = {
       offset: 10,
       limit: 5,
@@ -59,13 +57,13 @@ describe('collectionQuerySchema', () => {
     const rendered = renderCollectionQuery(query);
 
     expect(Object.keys(rendered)).toContain('filter[f0][condition][path]');
-    // Round-trips whole: what a caller composed as data is what the route reads back as data.
-    expect(collectionQuerySchema(SPEC).parse(rendered)).toEqual(query);
+    expect(collectionQuerySchema(PERMITS).parse(rendered)).toEqual(query);
   });
 
   it('refuses through the schema, so a route cannot read the query past the permit-list', () => {
-    // Delete the pipe and `request.query` hands back the raw map: every unlisted field, operator and
-    // relationship is then permitted, because the guard was a second call somebody had to remember.
-    expect(() => collectionQuerySchema(SPEC).parse({ sort: 'secret' })).toThrow(/Sorting by "secret" is not supported/);
+    // Delete the pipe and `request.query` hands back the raw map - every unlisted field and operator is then permitted.
+    expect(() => collectionQuerySchema(PERMITS).parse({ sort: 'secret' })).toThrow(
+      /Sorting by "secret" is not supported/,
+    );
   });
 });

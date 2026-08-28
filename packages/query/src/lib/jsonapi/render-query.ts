@@ -28,10 +28,7 @@ function renderValue(prefix: string, value: unknown, into: Record<string, string
   into[prefix] = String(value);
 }
 
-/**
- * Emits every node depth-first, so siblings keep their order and a child is written after the group
- * it names. Labels are positional and carry no meaning - parsing resolves them away.
- */
+/** Depth-first, so a child follows the group it names - labels are positional and parsing resolves them away. */
 function renderNodes(
   nodes: readonly FilterTree<unknown>[],
   parent: string | undefined,
@@ -55,12 +52,9 @@ function renderNodes(
 }
 
 /**
- * Renders a query object into the flat parameter map a caller must send, so a service-to-service
- * caller composes a query as data rather than as a string. Parsing the result with the declaration
- * it was built for yields the object it came from.
- *
- * The long form is used for every condition, including ones the shorthand could express: the
- * shorthand cannot carry an operator or a `memberOf`, so one form renders every case.
+ * Renders a query object into the flat parameter map a caller must send, so a service-to-service caller composes a
+ * query as data rather than as a string. The long form renders every condition, including ones the shorthand could
+ * express, because the shorthand carries neither an operator nor a `memberOf`.
  */
 export function renderCollectionQuery<Leaf>(query: RenderableCollectionQuery<Leaf>): Record<string, string> {
   const rendered: Record<string, string> = {};

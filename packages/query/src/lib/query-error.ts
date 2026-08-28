@@ -1,9 +1,6 @@
 /**
- * A query asking for something the permit-list does not name.
- *
- * Plain and typed, like its neighbour {@link MalformedQueryParam}: the transport that catches it
- * decides the status and the wire `code`, so both spellings of the query - and any error shape a
- * product answers with - can use these without a translation shim.
+ * A query asking for something the permit-list does not name. It carries no status and no wire `code` - the transport
+ * that catches it decides both, so either spelling and any error shape a product answers with need no translation shim.
  */
 export class QueryNotPermitted extends Error {
   constructor(

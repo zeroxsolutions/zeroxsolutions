@@ -5,7 +5,7 @@ export interface Pagination {
 }
 
 /** Defaults and caps applied when resolving a page window. */
-export interface PaginationOptions {
+export interface PaginationBounds {
   defaultLimit?: number;
   maxLimit?: number;
 }

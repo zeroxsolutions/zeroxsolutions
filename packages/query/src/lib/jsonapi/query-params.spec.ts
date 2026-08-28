@@ -76,8 +76,7 @@ describe('unprocessableQueryParams', () => {
   });
 
   it('refuses a custom family the standard would have permitted', () => {
-    // `myFilter` is exactly the shape the standard reserves for a custom family - a legal member
-    // name carrying a non a-z character. It is still refused: this package accepts none.
+    // `myFilter` is exactly what the standard reserves for a custom family - a legal member name with a non a-z char.
     expect(unprocessableQueryParams(['myFilter[x]'])).toEqual(['myFilter[x]']);
   });
 });

@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { defineCollectionQuery } from './define-query.js';
+import { collectionQueryParser } from './query-parser.js';
 import { renderCollectionQuery } from './render-query.js';
 
-const parser = defineCollectionQuery({
+const parser = collectionQueryParser({
   sortable: ['name', 'createdAt'],
   filterable: {
     name: { operators: ['equals', 'contains'] },

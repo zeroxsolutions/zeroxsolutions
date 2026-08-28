@@ -4,11 +4,7 @@ export interface FilterTreeGroup<Leaf> {
   children: FilterTree<Leaf>[];
 }
 
-/**
- * A node of a filter tree, generic in its leaf. The leaf stays open because this package never names
- * an operator: the vocabulary belongs to whoever executes the filter, and the standard leaves `filter`
- * semantics undefined on purpose.
- */
+/** A filter tree node: a group, or a leaf in the vocabulary of whoever executes the filter. */
 export type FilterTree<Leaf> = Leaf | FilterTreeGroup<Leaf>;
 
 /** A condition as the wire states it, before a caller's schema gives its value a type. */

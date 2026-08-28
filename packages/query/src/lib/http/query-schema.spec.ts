@@ -20,11 +20,10 @@ const schema = collectionQuerySchema({
 /**
  * The two refusals are different kinds and a route answers them differently, so a test says which.
  *
- * A **shape** breach (a page size past the cap, a family that is not JSON, a parameter the spec never
- * declared) is a `ZodError`, which `safeParse` returns and a validation hook renders field by field.
- * A **permit-list** breach throws `QueryNotPermitted` straight through `safeParse`, because the
- * transport maps it by type to its own code - folding it into a `ZodError` would render "not
- * permitted" as a shape complaint and lose the code a client branches on.
+ * A shape breach (a page size past the cap, a family that is not JSON, an undeclared parameter) is a `ZodError` that
+ * `safeParse` returns. A permit-list breach throws `QueryNotPermitted` straight past `safeParse` (measured 2026-08-28
+ * against zod 4.3.6), because the transport maps it by type - folding it into a `ZodError` would render "not permitted"
+ * as a shape complaint and lose the code a client branches on.
  */
 const rejectsShape = (raw: Record<string, string>) => expect(schema.safeParse(raw).success).toBe(false);
 const refusesPermit = (raw: Record<string, string>) => expect(() => schema.parse(raw)).toThrow(QueryNotPermitted);
@@ -56,12 +55,10 @@ describe('collectionQuerySchema (the JSON spelling)', () => {
   });
 
   it('refuses a page size past the cap rather than clamping it', () => {
-    // Every other family refuses what it was not given. A page window silently rewritten is the one
-    // place a caller would never learn the answer was not the one they asked for.
     rejectsShape({ limit: '10000' });
   });
 
-  it('refuses a parameter the spec never declared', () => {
+  it('refuses a parameter the permit-list never declared', () => {
     rejectsShape({ scope: 'all' });
   });
 

@@ -3,7 +3,7 @@ import {
   guardCollectionQuery,
   MalformedQueryParam,
   QueryNotPermitted,
-  type CollectionQuerySpec,
+  type CollectionQueryPermits,
   type GuardedCollectionQuery,
 } from '../../index.js';
 import { parseFields } from './fields.js';
@@ -19,31 +19,22 @@ export interface CollectionQueryParser<FilterItem> {
 }
 
 /**
- * Builds a parser for this standard's query spelling - `page[limit]`, a comma-separated `sort`, and
- * the labelled `filter` grammar - bound to a permit-list.
+ * Builds a parser for this standard's query spelling - `page[limit]`, a comma-separated `sort`, and the labelled
+ * `filter` grammar - bound to a permit-list.
  *
- * **The permit-list is not this spelling's.** It is the package root's `guardCollectionQuery`, over
- * the same `CollectionQuerySpec` the `/http` spelling declares. What
- * lives here is only the reading: this grammar puts its information in the query-string KEY
- * (`filter[f0][condition][path]`), which no schema can express, so the bracket tokenizer is written
- * by hand and stops the moment it has produced a tree. Everything after that - what may be filtered,
- * sorted, selected, included, and how deep a tree may go - is decided once, elsewhere, for both
- * spellings.
- *
- * @param spec - what this endpoint permits; an omitted permit-list permits nothing
- * @throws {@link QueryNotPermitted} from the returned `parse`, on anything outside the permit-list
+ * The permit-list is not this spelling's: it is the root's `guardCollectionQuery`, over the same
+ * `CollectionQueryPermits` the `/http` spelling declares. What lives here is only the reading, and it stops the moment
+ * it has produced a tree.
  */
-export function defineCollectionQuery<FilterItem extends ZodType>(
-  spec: CollectionQuerySpec<FilterItem> & { filterItem: FilterItem },
+export function collectionQueryParser<FilterItem extends ZodType>(
+  permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },
 ): CollectionQueryParser<ReturnType<FilterItem['parse']>>;
-export function defineCollectionQuery(spec?: CollectionQuerySpec): CollectionQueryParser<unknown>;
-export function defineCollectionQuery(spec: CollectionQuerySpec = {}): CollectionQueryParser<unknown> {
+export function collectionQueryParser(permits?: CollectionQueryPermits): CollectionQueryParser<unknown>;
+export function collectionQueryParser(permits: CollectionQueryPermits = {}): CollectionQueryParser<unknown> {
   return {
     parse(raw) {
       const unprocessable = unprocessableQueryParams(Object.keys(raw));
       if (unprocessable.length > 0) {
-        // The standard makes this a MUST: an ignored parameter answers a different question from the
-        // one asked, and a typo in `filter` reads as "no filter" - every row rather than none.
         const [first] = unprocessable as [string];
         throw new QueryNotPermitted(first, `The query parameter "${first}" cannot be processed.`);
       }
@@ -58,13 +49,13 @@ export function defineCollectionQuery(spec: CollectionQuerySpec = {}): Collectio
 
       return guardCollectionQuery(
         {
-          ...parsePagination(raw, spec),
+          ...parsePagination(raw, permits),
           sort: parseSort(raw['sort']),
           filter,
           fields: parseFields(raw),
           include: parseInclude(raw['include']),
         },
-        spec,
+        permits,
       );
     },
   };

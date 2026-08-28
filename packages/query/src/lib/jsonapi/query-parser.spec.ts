@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { defineCollectionQuery } from './define-query.js';
+import { collectionQueryParser } from './query-parser.js';
 import { QueryNotPermitted } from '../../index.js';
 
-const parser = defineCollectionQuery({
+const parser = collectionQueryParser({
   sortable: ['name', 'createdAt'],
   filterable: {
     name: { operators: ['equals', 'contains'] },
@@ -26,7 +26,7 @@ function refusal(raw: Record<string, string>): QueryNotPermitted {
   throw new Error('expected a refusal, got a parsed query');
 }
 
-describe('defineCollectionQuery', () => {
+describe('collectionQueryParser', () => {
   it('parses everything the declaration permits', () => {
     expect(
       parser.parse({
@@ -121,16 +121,10 @@ describe('defineCollectionQuery', () => {
     });
 
     it('offers no declaration that would permit one', () => {
-      // The standard permits an implementation to accept custom families; this package does not.
-      // Every custom parameter this codebase wanted turned out to be a value the server already
-      // determined, and an escape hatch is where those land.
-      //
-      // `@ts-expect-error` is the assertion: it fails the gate if the option comes back, which is
-      // the only way to state "this cannot be declared" in a test.
-      // @ts-expect-error - a spec cannot name a custom family
-      const withCustom = defineCollectionQuery({ customFamilies: ['myFlag'] });
-      // `myFlag` is exactly the shape the standard reserves for a custom family. The message must
-      // name it, or this passes on a refusal that happened for some other reason entirely.
+      // The standard permits a custom family; this package declares none. `@ts-expect-error` is the assertion - it
+      // fails the gate if the option comes back, and the message must name `myFlag[x]` or any refusal would pass.
+      // @ts-expect-error - a permit-list cannot name a custom family
+      const withCustom = collectionQueryParser({ customFamilies: ['myFlag'] });
       expect(() => withCustom.parse({ 'myFlag[x]': '1' })).toThrow(/myFlag\[x\]/u);
     });
   });
@@ -212,7 +206,7 @@ describe('defineCollectionQuery', () => {
   });
 
   describe('an omitted permit-list permits nothing', () => {
-    const bare = defineCollectionQuery();
+    const bare = collectionQueryParser();
 
     it.each([
       ['sort', { sort: 'name' }],
@@ -236,7 +230,7 @@ describe('defineCollectionQuery', () => {
   });
 
   it('validates each condition against a caller-supplied vocabulary when one is given', () => {
-    const strict = defineCollectionQuery({
+    const strict = collectionQueryParser({
       filterable: { name: { operators: ['equals'] } },
       filterItem: z.object({
         field: z.string(),

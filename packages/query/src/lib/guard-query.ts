@@ -2,15 +2,13 @@ import type { ZodType } from 'zod';
 import type { FilterTree, FilterTreeBounds, FilterTreeGroup, RawFilterCondition } from './filter.js';
 import type { SortField } from './sort.js';
 import { QueryNotPermitted } from './query-error.js';
-import type { CollectionQuerySpec, GuardedCollectionQuery } from './query-spec.js';
+import type { CollectionQueryPermits } from './query-permits.js';
+import type { GuardedCollectionQuery } from './collection-query.js';
 
 /**
- * A query as some wire spelling read it, before the permit-list has seen it.
- *
- * **This is the seam between the two halves of the package.** How the families were spelled - JSON
- * per family here, bracket segments under a hypermedia standard - is settled by the time a query
- * reaches this shape, so the permit-list below is written once and both spellings share it. Which is
- * what lets a product change how its clients spell a filter without touching what they may filter on.
+ * A query as some wire spelling read it, before the permit-list has seen it - the seam between the two halves of the
+ * package. Which spelling produced it is settled by here, so the guard below is written once and both spellings share
+ * it, and a product can change how its clients spell a filter without touching what they may filter on.
  */
 export interface ParsedCollectionQuery {
   offset: number;
@@ -27,9 +25,8 @@ const isGroup = <Leaf>(node: FilterTree<Leaf>): node is FilterTreeGroup<Leaf> =>
   typeof node === 'object' && node !== null && 'conjunction' in node;
 
 /**
- * Walks the tree once for both bounds. An unbounded filter is arbitrary join work any caller can
- * order, so the cap is part of the permit-list rather than of either parser - both spellings produce
- * the same tree, and checking it here is what stops the two from drifting on how deep is too deep.
+ * Walks the tree once for both bounds. The cap lives in the permit-list rather than in either parser because both
+ * spellings produce this same tree, and a copy in each would drift on how deep is too deep with both suites green.
  */
 function assertBounds(nodes: readonly FilterTree<RawFilterCondition>[], bounds: FilterTreeBounds): void {
   const walk = (level: readonly FilterTree<RawFilterCondition>[], depth: number, counted: { total: number }): void => {
@@ -47,10 +44,7 @@ function assertBounds(nodes: readonly FilterTree<RawFilterCondition>[], bounds: 
   walk(nodes, 1, { total: 0 });
 }
 
-/**
- * Reads a value in the type its field was declared to hold, member by member - `in` carries a list
- * and `between` a pair, and comparing a number against its text is the defect this prevents.
- */
+/** Reads a value in the type its field declares, member by member - `in` carries a list and `between` a pair. */
 function typeValue(type: ZodType | undefined, value: unknown, field: string): unknown {
   if (type === undefined || value === undefined) return value;
   const read = (member: unknown): unknown => {
@@ -68,23 +62,20 @@ function typeValue(type: ZodType | undefined, value: unknown, field: string): un
 }
 
 /**
- * Refuses every part of a parsed query the declaration does not name, and reads each filter value in
- * the type its field declares.
+ * Refuses every part of a parsed query the declaration does not name, and reads each filter value in its field's type.
  *
- * An **omitted permit-list permits nothing**: a column added to a table later is refused until
- * someone names it, rather than exposed until someone hides it. `sortable` carries the same weight as
- * `filterable`, since paging a hidden column's order reveals it without ever reading the field.
- *
- * @throws {@link QueryNotPermitted} on anything outside the permit-list
+ * An omitted permit-list permits nothing: a column added to a table later is refused until someone names it, rather
+ * than exposed until someone hides it. `sortable` weighs as much as `filterable` - paging a hidden column's order
+ * reveals it without ever reading the field.
  */
 export function guardCollectionQuery(
   parsed: ParsedCollectionQuery,
-  spec: CollectionQuerySpec = {},
+  permits: CollectionQueryPermits = {},
 ): GuardedCollectionQuery<unknown> {
-  const sortable = spec.sortable ?? [];
-  const filterable = spec.filterable ?? {};
-  const fields = spec.fields ?? {};
-  const include = spec.include ?? [];
+  const sortable = permits.sortable ?? [];
+  const filterable = permits.filterable ?? {};
+  const fields = permits.fields ?? {};
+  const include = permits.include ?? [];
 
   for (const order of parsed.sort) {
     if (!sortable.includes(order.field)) {
@@ -103,11 +94,10 @@ export function guardCollectionQuery(
     const typed = { ...condition, value: typeValue(declared.type, condition.value, condition.field) };
     // `isNull` and its kind carry no value; dropping the key keeps a discriminated union parseable.
     if (typed.value === undefined) delete (typed as { value?: unknown }).value;
-    if (!spec.filterItem) return typed;
-    const read = spec.filterItem.safeParse(typed);
+    if (!permits.filterItem) return typed;
+    const read = permits.filterItem.safeParse(typed);
     if (!read.success) {
-      // The caller's vocabulary refused it. Answer in this package's own error rather than leaking
-      // zod's, so a transport maps one type here and not one per filter schema a product passes in.
+      // Answered as this package's own error, not zod's, so a transport maps one type, not one per filter schema.
       throw refuse('filter', `"${condition.operator}" cannot be applied to "${condition.field}" that way.`);
     }
     return read.data as unknown;
@@ -118,7 +108,7 @@ export function guardCollectionQuery(
       isGroup(node) ? { conjunction: node.conjunction, children: guardTree(node.children) } : guardCondition(node),
     );
 
-  assertBounds(parsed.filter, spec);
+  assertBounds(parsed.filter, permits);
   const filter = guardTree(parsed.filter);
 
   for (const [type, names] of Object.entries(parsed.fields)) {
