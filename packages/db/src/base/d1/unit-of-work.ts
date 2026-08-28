@@ -27,9 +27,7 @@ export interface D1UowContext<TSchema extends Record<string, unknown> = Record<s
  * If `work` throws, nothing flushes.
  *
  * The shape differs from the Postgres variant because D1 has no interactive transactions, so there
- * is no closure to run `work` inside and no read snapshot. Cloudflare documents `batch()` as atomic
- * ("if a statement fails, an error is thrown and all statements are rolled back"), which is what
- * makes the flush all-or-nothing.
+ * is no closure to run `work` inside and no read snapshot.
  */
 export class DrizzleD1UnitOfWork<
   TSchema extends Record<string, unknown>,

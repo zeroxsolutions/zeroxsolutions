@@ -51,6 +51,10 @@ const describe = (text: string) => text;
  *
  * A family the permit-list omits gets no parameter at all - an endpoint that permits no sorting does not advertise
  * `sort`, and a client that sends it is refused rather than quietly ignored.
+ *
+ * @param permits - what this endpoint permits; an omitted permit-list permits nothing
+ * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
+ *   transform escapes it, against what zod documents (zod@4.3.6, measured 2026-08-28)
  */
 export function collectionQuerySchema<FilterItem extends z.ZodType>(
   permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },

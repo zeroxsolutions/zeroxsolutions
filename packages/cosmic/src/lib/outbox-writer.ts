@@ -7,6 +7,11 @@ import type { DomainEvent } from './domain-event.js';
  *
  * The driver implementation lives in `@zeroxsolutions/db`, the same split as {@link IUnitOfWork}; the
  * domain and its handlers depend only on this port.
+ *
+ * @example
+ * ```ts
+ * await tx.resolve<IOutboxWriter>(TOKENS.OUTBOX).stage(klass.pullEvents()); // both rows commit atomically
+ * ```
  */
 export interface IOutboxWriter {
   stage(events: DomainEvent[]): Promise<void>;

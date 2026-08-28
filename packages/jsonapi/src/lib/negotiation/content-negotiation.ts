@@ -5,6 +5,11 @@ import { negotiateJsonApi } from './negotiate.js';
 /**
  * Hono adapter over {@link negotiateJsonApi}: rejects with 415/406 per JSON:API v1.1 content
  * negotiation, then stamps the JSON:API media type onto the response `Content-Type`.
+ *
+ * @example
+ * ```ts
+ * app.use('*', jsonApiContentNegotiation()); // one middleware, before the routes
+ * ```
  */
 export function jsonApiContentNegotiation(): MiddlewareHandler {
   return async (c, next) => {

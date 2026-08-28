@@ -88,6 +88,8 @@ function assertAcyclic(groups: Map<string, PendingGroup>): void {
  * shorthand `filter[field]=value`, and a long form whose labelled conditions and groups join through `memberOf`. The
  * base standard reserves `filter` and defines nothing inside it, so a convention is borrowed rather than invented, and
  * this is the one with an installed base. A node naming no group joins an implicit root whose conjunction is `and`.
+ *
+ * @throws {@link MalformedQueryParam} on an unreadable shape, an undeclared group, or a cycle
  */
 export function parseFilterTree(raw: Record<string, string | undefined>): FilterTree<RawFilterCondition>[] {
   const entries = parseBracketFamily(raw, 'filter');

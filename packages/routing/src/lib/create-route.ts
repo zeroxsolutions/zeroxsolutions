@@ -22,7 +22,13 @@ export interface DynamicRoute<P extends Record<string, string>> {
  * Builds a parameter-free route from a pattern and a URL builder.
  *
  * @param path - route pattern in path-to-regexp syntax
- * @param buildFn - returns the concrete URL for this route
+ *
+ * @example
+ * ```ts
+ * const home = createStaticRoute('/home', () => '/home');
+ * home.build();          // '/home'
+ * home.matcher('/home'); // truthy
+ * ```
  */
 export function createStaticRoute(path: string, buildFn: () => string): StaticRoute {
   return {
@@ -36,7 +42,13 @@ export function createStaticRoute(path: string, buildFn: () => string): StaticRo
  * Builds a parameterized route whose builder takes `P` and whose matcher extracts `P`.
  *
  * @param path - route pattern with named params, in path-to-regexp syntax
- * @param buildFn - returns the concrete URL for the given params
+ *
+ * @example
+ * ```ts
+ * const student = createDynamicRoute<{ id: string }>('/students/:id', ({ id }) => `/students/${id}`);
+ * student.build({ id: 'abc' });        // '/students/abc'
+ * student.matcher('/students/abc');    // { params: { id: 'abc' }, ... }
+ * ```
  */
 export function createDynamicRoute<P extends Record<string, string>>(
   path: string,

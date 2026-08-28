@@ -78,10 +78,8 @@ describe('bootstrap', () => {
   });
 
   it('wires handlers the parent holds when handed a per-request child', async () => {
-    // The arrangement every context actually has: `@injectable` registers on the root, the transport
-    // builds a child per request and hands THAT here. tsyringe's `isRegistered` does not walk the
-    // parent unless told to, so a guard that omits the flag skips every family - an empty bus, and
-    // silent, because a completeness test resolving the token itself still finds the handler.
+    // Every context's real shape: `@injectable` registers on the root while a transport hands this a
+    // per-request child - `isRegistered`'s recursive flag is what still finds the handler there.
     const handled: unknown[] = [];
     const root = rootContainer();
     root.register(COMMAND_TOKEN, { useValue: commandHandler(handled) });
@@ -94,9 +92,8 @@ describe('bootstrap', () => {
   });
 
   it('names the empty family rather than wiring a bus to nothing', () => {
-    // Handlers register as a side effect of loading their module, and the caller doing that import
-    // sits in another file. Skip the family instead and every dispatch fails later complaining about
-    // the message, which says nothing about the import that was never written.
+    // Handlers register as a side effect of loading their module; skip the family silently instead
+    // and every dispatch fails later complaining about the message, never about the missing import.
     const root = rootContainer();
     root.register(COMMAND_TOKEN, { useValue: commandHandler([]) });
 

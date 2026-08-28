@@ -8,8 +8,7 @@ import { DrizzleD1UnitOfWork } from './unit-of-work.js';
 
 /**
  * Minimal fake of the Cloudflare D1 binding, backed by `node:sqlite`, exercising the real SQL the
- * drizzle-orm/d1 driver emits and the batch-atomic semantics D1 documents ("if a statement fails,
- * an error is thrown and all statements are rolled back").
+ * drizzle-orm/d1 driver emits and the atomic `batch()` this unit-of-work depends on.
  *
  * The drizzle D1 session needs only `prepare(sql)` returning a chainable `bind/run/all/raw`, and
  * `batch(items)` returning `{ results, success, meta }` per item, which is what this provides.

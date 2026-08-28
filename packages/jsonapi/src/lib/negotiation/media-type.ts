@@ -9,7 +9,7 @@ export interface ParsedMediaType {
   params: string[];
 }
 
-/** Parses one media-type string (e.g. `application/vnd.api+json; ext="…"`) into its type and param names. */
+/** Parses one media-type string (e.g. `application/vnd.api+json; ext="..."`) into its type and param names. */
 export function parseMediaType(value: string): ParsedMediaType {
   const [rawType, ...rest] = value.split(';');
   const type = (rawType ?? '').trim().toLowerCase();

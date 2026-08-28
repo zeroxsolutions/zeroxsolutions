@@ -20,6 +20,10 @@ const listing = (names: readonly string[]) => names.join('`, `');
  * The input side is deliberately a loose map of strings. `renderCollectionQuery` writes the filter family under
  * positional labels (`filter[f0][condition][path]`, `f1`, ...) that no fixed shape can enumerate, and a strict object
  * drops what it does not name - which for `filter` means every row instead of the matching ones.
+ *
+ * @param permits - what this endpoint permits; an omitted permit-list permits nothing
+ * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
+ *   transform escapes it, against what zod documents (zod@4.3.6, measured 2026-08-28)
  */
 export function collectionQuerySchema<FilterItem extends ZodType>(
   permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },

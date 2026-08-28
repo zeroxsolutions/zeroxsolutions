@@ -47,6 +47,8 @@ export function isInFamily(name: string, base: string): boolean {
  * The platform hands over a flat map - Hono's `c.req.query()` and `hc`'s `$get({ query })` alike - so
  * `filter[a][condition][path]` arrives as one opaque key that nothing else decomposes. A dotted segment stays one key:
  * `filter[a.b]` names a relationship path, which the permit-list then refuses.
+ *
+ * @throws {@link MalformedQueryParam} on an empty segment, or a key used as both a value and a branch
  */
 export function parseBracketFamily(raw: Record<string, string | undefined>, base: string): BracketBranch {
   const root: BracketBranch = {};

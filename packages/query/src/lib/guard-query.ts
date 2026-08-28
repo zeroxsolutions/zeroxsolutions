@@ -67,6 +67,8 @@ function typeValue(type: ZodType | undefined, value: unknown, field: string): un
  * An omitted permit-list permits nothing: a column added to a table later is refused until someone names it, rather
  * than exposed until someone hides it. `sortable` weighs as much as `filterable` - paging a hidden column's order
  * reveals it without ever reading the field.
+ *
+ * @throws {@link QueryNotPermitted} on anything outside the permit-list
  */
 export function guardCollectionQuery(
   parsed: ParsedCollectionQuery,

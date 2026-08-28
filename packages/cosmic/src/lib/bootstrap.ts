@@ -10,31 +10,12 @@ export interface HandlerTokens {
 }
 
 /**
- * The composition root: resolves both handler families and wires a fresh {@link MessageBus} from what
- * each handler declares about itself, so a context holds no message -> handler table and adding a
- * handler is one file (Cosmic Ch13). Run per invocation and reused by every entrypoint - HTTP,
- * consumer, job - because the container it reads exists only per invocation.
+ * Resolves one handler family, recursively past a per-request child container - tsyringe's
+ * `isRegistered` defaults to non-recursive, which would miss handlers `@injectable` registers on the
+ * root while a transport hands this a child.
  *
- * **Both families, one call.** A context that starts with commands and later reacts to an event names
- * the second token and changes nothing else.
- *
- * **Naming a family with nothing registered under it is an error, not an empty bus.** Handlers self-
- * register as a side effect of loading the module they are declared in, so the usual cause is that the
- * module was never imported - and the caller that forgets it sits one file away from this one. Skipping
- * the family instead would make that a bus wired to nothing: every dispatch failing later with a message
- * about the message rather than about the wiring, and no test seeing it, because a completeness test
- * resolves the token itself and finds the handler that is there.
- *
- * `isRegistered` is called **recursively on purpose**: `@injectable` registers on the root container
- * while a transport hands this a per-request child, and the non-recursive default answers `false` for
- * every one of those.
- *
- * Registering one handler at a time is enough on the event side: `onEvent` appends to that event's
- * existing list, so two handlers reacting to one event both land.
- *
- * @param scope - the per-invocation container the handlers registered themselves into
- * @param tokens - the token per family this context uses; omit a family the context does not have
- * @throws {@link Error} when a named token has no registration to resolve
+ * @throws {@link Error} when nothing is registered under `token`, so a missing side-effect import of
+ * the module that declares the handlers fails loudly here instead of silently wiring an empty bus.
  */
 function resolveFamily<Handler>(
   scope: DependencyContainer,
@@ -49,6 +30,21 @@ function resolveFamily<Handler>(
   return scope.resolveAll(token);
 }
 
+/**
+ * The composition root: resolves both handler families and wires a fresh {@link MessageBus} from what
+ * each handler declares about itself, so a context holds no message -> handler table and adding a
+ * handler is one file (Cosmic Ch13). Run per invocation and reused by every entrypoint - HTTP,
+ * consumer, job - because the container it reads exists only per invocation.
+ *
+ * @param tokens - the token per family this context uses; omit a family the context does not have
+ * @throws {@link Error} when `tokens` names a family with nothing registered under its token
+ *
+ * @example
+ * ```ts
+ * import './handlers/index.js';        // side effect only: loading it is what registers the handlers
+ * const bus = bootstrap(container, { commandHandler: TOKENS.COMMAND_HANDLER });
+ * ```
+ */
 export function bootstrap(
   scope: DependencyContainer,
   tokens: HandlerTokens,
@@ -63,7 +59,7 @@ export function bootstrap(
 
   if (tokens.eventHandler) {
     for (const handler of resolveFamily(scope, tokens.eventHandler)) {
-      bus.onEvent(handler.event, [(event) => handler.handle(event)]);
+      bus.onEvent(handler.event, [(event) => handler.handle(event)]); // onEvent appends, so each handler still lands
     }
   }
 

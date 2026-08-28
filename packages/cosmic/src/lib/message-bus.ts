@@ -14,6 +14,14 @@ export type MessageType<TMessage> = abstract new (...args: never[]) => TMessage;
  * The application core (Cosmic Ch9): the transport builds a DomainCommand and hands it to the bus, which routes
  * a command to its single handler (`send`) and an event to all its handlers (`publish`). Composed per Worker
  * invocation by the bootstrap; handlers are plain functions, no DI container.
+ *
+ * @example
+ * ```ts
+ * const bus = new MessageBus();
+ * bus.onCommand(CreateClass, async (cmd) => newId);
+ * bus.onEvent(ClassCreated, [async (evt) => { }]);
+ * const id = await bus.send(new CreateClass('Algebra I', actorId)); // routed to the one handler
+ * ```
  */
 export class MessageBus {
   readonly #commandHandlers = new Map<MessageType<DomainCommand>, CommandHandler>();

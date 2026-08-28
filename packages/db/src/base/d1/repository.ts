@@ -167,6 +167,7 @@ export abstract class BaseRepository<
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
 > implements IBaseRepository<TTable, TSchema, TTableName>
 {
+  /** @param queryKey - omitted: `findAll`/`findOne` throw if called with `with` or `include`. */
   constructor(
     protected db: DrizzleD1Database<TSchema>,
     protected table: TTable,

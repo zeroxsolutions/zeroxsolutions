@@ -25,6 +25,9 @@ export interface CollectionQueryParser<FilterItem> {
  * The permit-list is not this spelling's: it is the root's `guardCollectionQuery`, over the same
  * `CollectionQueryPermits` the `/http` spelling declares. What lives here is only the reading, and it stops the moment
  * it has produced a tree.
+ *
+ * @param permits - what this endpoint permits; an omitted permit-list permits nothing
+ * @throws {@link QueryNotPermitted} from the returned `parse`, on anything outside the permit-list
  */
 export function collectionQueryParser<FilterItem extends ZodType>(
   permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },
