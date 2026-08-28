@@ -27,14 +27,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
 import { z } from 'zod';
 
-/**
- * The set of comparison operators a filter clause may use (`equals`, `in`, `between`, `isNull`, …).
- *
- * Write each one as `filterOperatorSchema.enum.<op>` rather than a bare `'equals'`: that accessor is
- * the member table zod already derives from this list, literal-typed, so a typo is a compile error and
- * a renamed operator moves every call site with it. Declaring a second `FILTER_OPERATORS` const beside
- * this would be that table copied by hand - one more thing to keep in step with the schema.
- */
+/** The 15 comparison operators a filter clause may use; `filterOperatorSchema.enum.<op>` names one. */
 export const filterOperatorSchema = z.enum([
   'equals',
   'notEquals',
@@ -91,11 +84,7 @@ export const filterValueSchema = z.discriminatedUnion('operator', [
   }),
 ]);
 
-/**
- * A group joining child nodes by one conjunction - the wire package's type, executed here as it
- * stands. A group is what makes `(a OR b) AND c` expressible; a flat list of clauses can only ever
- * be an `AND`.
- */
+/** A group joining child nodes by one conjunction - what makes `(a OR b) AND c` expressible. */
 export type FilterGroup = FilterTreeGroup<FilterValue>;
 
 /** A node of that tree: a condition on a field, or a group of nodes. */
@@ -119,23 +108,21 @@ export function isFilterGroup(node: FilterNode): node is FilterGroup {
   return 'conjunction' in node;
 }
 
-/** A filter operator — inferred from {@link filterOperatorSchema}. */
+/** A filter operator, inferred from {@link filterOperatorSchema}. */
 export type FilterOperator = z.infer<typeof filterOperatorSchema>;
-/** A parsed filter clause — inferred from {@link filterValueSchema}. */
+/** A parsed filter clause, inferred from {@link filterValueSchema}. */
 export type FilterValue = z.infer<typeof filterValueSchema>;
 
 /**
- * The `filter`/`sort` fields a listable entity permits — keyed to its row (`$inferSelect`) type, so a
- * renamed or removed column fails typecheck at the whitelist instead of silently going stale. A
- * repository finder asserts a request's fields against this before building SQL; any field outside it
- * is rejected.
+ * The `filter`/`sort` fields a listable entity permits, keyed to its row (`$inferSelect`) type so a
+ * renamed or removed column fails typecheck at the whitelist instead of silently going stale.
  */
 export interface QueryableFields<TSelect> {
   filterable: readonly (keyof TSelect & string)[];
   sortable: readonly (keyof TSelect & string)[];
 }
 
-/** Coerce string values to Date for timestamp/date columns */
+/** Turns a string into a `Date` for a column drizzle types as `date`; anything else passes through. */
 function coerceForColumn(column: Column, value: unknown): unknown {
   if (column.dataType === 'date' && typeof value === 'string') {
     const parsed = new Date(value);
@@ -149,9 +136,7 @@ export type FilterableTable = PgTable<PgTableConfig> | SQLiteTable<SQLiteTableCo
 
 /**
  * A `filter` or `sort` named a field the table does not hold. Raised rather than skipped: skipping a
- * condition widens the result and skipping a sort reorders it, both silently answering a question
- * nobody asked. A permit-list makes this unreachable from the wire, which is why reaching it is a
- * programming error and not a client one.
+ * condition widens the result and skipping a sort reorders it, both answering a question nobody asked.
  */
 export class UnknownQueryField extends Error {
   constructor(field: string) {
@@ -159,10 +144,7 @@ export class UnknownQueryField extends Error {
   }
 }
 
-/**
- * What a filter may reach. An options object rather than positional arguments, so widening the reach
- * later - a `relations` field for dot-paths - adds to what is declared instead of breaking callers.
- */
+/** What a filter may reach: the table to resolve fields against, and the tree to build. */
 export interface FilterQuery<TTable extends FilterableTable = FilterableTable> {
   table: TTable;
   filter?: FilterNode[] | undefined;
@@ -177,8 +159,8 @@ interface BuildContext {
 }
 
 /**
- * The character that makes the next one literal. Doubling as its own escape is why it is substituted
- * first below - escaping `%` before `\` would then escape the backslash the first pass just added.
+ * The character that makes the next one literal. It is its own escape, so the character class below
+ * must list it first: escaping `%` before `\` would re-escape the backslash the first pass added.
  */
 const LIKE_ESCAPE = '\\';
 
@@ -187,9 +169,9 @@ function escapeLikePattern(value: string): string {
 }
 
 /**
- * Postgres `LIKE` is case-sensitive and needs `ILIKE`; SQLite has no `ILIKE` at all and its `LIKE`
- * is already case-insensitive for ASCII. Emitting one operator for both is what made these three
- * operators a syntax error on D1.
+ * Case-insensitive text match on either dialect. Postgres `LIKE` is case-sensitive and needs `ILIKE`;
+ * SQLite has no `ILIKE` at all and its `LIKE` is already case-insensitive for ASCII, so emitting one
+ * operator for both made these three operators a syntax error on D1.
  */
 function textMatch(context: BuildContext, column: Column, pattern: string): SQL {
   return context.caseInsensitiveOperator
@@ -269,8 +251,9 @@ function buildGroup(context: BuildContext, group: FilterGroup): SQL | undefined 
  * Builds one SQL condition from a filter tree. Nodes at the root join conjunctively; a group joins
  * its children by its own conjunction.
  *
- * @param query - the table to resolve fields against, and the tree to build
- * @returns the condition, or `undefined` when the tree is empty
+ * @returns `undefined` when the tree contributes no condition - an absent or empty `filter`, an
+ *   empty group, or an `in`/`notIn` over an empty array. A caller passes that straight to `.where()`.
+ * @throws {@link UnknownQueryField} when a clause names a column the table does not hold
  * @example
  * ```ts
  * buildFilterConditions({ table: assessments, ...parsedQuery });
@@ -289,11 +272,10 @@ export function buildFilterConditions<TTable extends FilterableTable>({
 }
 
 /**
- * Build order by clauses from a parsed sort.
+ * Builds the `order by` clauses for a parsed sort, in the order the clauses were given.
  *
- * @param table - The drizzle table schema
- * @param sort - the parsed sort clauses (field and direction)
- * @returns Array of SQL expressions for ordering
+ * @returns an empty array for an absent or empty `sort`, which orders nothing
+ * @throws {@link UnknownQueryField} when a clause names a column the table does not hold
  * @example
  * ```ts
  * const orderClauses = buildOrderBy(users, [{ field: 'createdAt', direction: 'desc' }]);

@@ -4,9 +4,8 @@ import { encode } from './codec.js';
 
 const UUID = '01890a5d-ac96-774b-bcce-b302099a8057';
 
-// It takes the zod instance rather than importing its own, because a consumer whose `z` comes from a
-// wrapper (an OpenAPI extension, say) must patch THAT object - patching a second copy silently does
-// nothing, and the call site still compiles.
+// It takes the zod instance rather than importing its own: a consumer whose `z` comes from a wrapper
+// must patch THAT object, and patching a second copy silently does nothing.
 extendZodWithTypeId(z);
 
 describe('z.uuid().typeid()', () => {
@@ -55,16 +54,14 @@ describe('z.uuid().typeid()', () => {
     expect(rendered.pattern).toContain('user_');
   });
 
-  // The two directions are not interchangeable, and getting them the wrong way round is loud rather
-  // than silent: publishing a row through `.parse` hands the wire side a raw uuid, which it refuses.
+  // Getting the two directions the wrong way round is loud: `.parse` hands the wire side a raw uuid.
   it('refuses a raw uuid, so publishing through the decode direction cannot leak one', () => {
     const body = z.object({ id: z.uuid().typeid('user'), name: z.string() });
 
     expect(body.safeParse({ id: UUID, name: 'n' }).success).toBe(false);
   });
 
-  // The receiver is the column's own declaration, so whatever it carries has to survive the chain -
-  // a discarded receiver drops a description, a `.meta()`, a `.default()` and says nothing about it.
+  // A discarded receiver would drop a description, a `.meta()` or a `.default()` and say nothing.
   it('keeps what the receiver declared on the uuid side', () => {
     const chained = z.uuid().describe('the class id').typeid('class');
 

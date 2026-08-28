@@ -18,7 +18,7 @@ export type ErrorLike = ErrorObject | JsonApiError;
 /**
  * Builds a validated JSON:API error document from one or more errors.
  *
- * @param errors - an error object / JsonApiError, or an array to collect (e.g. per-field validation)
+ * @throws a `ZodError` on an empty array, which is not a legal error document
  */
 export function buildErrorDocument(errors: ErrorLike | ErrorLike[]): ErrorDocument {
   const list = Array.isArray(errors) ? errors : [errors];

@@ -72,13 +72,14 @@ A generated document renders the input side: `type: string` with the prefix in i
 the chain.
 
 The wire value types as **`string`**, not `` `class_${string}` ``, and that is a decision rather than an
-oversight - the narrow type propagates to every caller typed off the route, which is a cost the codec's
-docblock weighs. Both spellings reject the same input and emit the same pattern.
+oversight: the narrow type would propagate to every caller typed off the route, down to a browser that
+read the id out of a URL. Both spellings reject the same input and emit the same pattern.
 
 ## Errors
 
-`TypeIdMalformed` and `TypeIdPrefixMismatch` are plain `Error` subclasses carrying only the
-offending value - no wire format, no HTTP status. A transport maps them to a 400 by type.
+`TypeIdMalformed` (carrying `value`) and `TypeIdPrefixMismatch` (carrying `expected`, `actual` and
+`value`) are plain `Error` subclasses - no wire format, no HTTP status. A transport maps them to a
+400 by type. Both are thrown by `decode` and returned, rather than thrown, by `tryDecode`.
 
 ## Building & testing
 

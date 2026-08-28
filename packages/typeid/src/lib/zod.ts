@@ -4,18 +4,10 @@ import { decode, encode, tryDecode } from './codec.js';
 /**
  * The codec `.typeid()` returns: a TypeID of `prefix` on the wire, the receiving uuid v7 behind it.
  *
- * The wire side is a **plain string** carrying the prefix as a pattern, deliberately, rather than a
- * template literal typing the value `` `${P}_${string}` ``. Both spell the same JSON Schema, both reject
- * the same input, and the narrow type buys one thing the plain one does not: passing another resource's id
- * where this one belongs fails to compile. It is not taken because that type propagates through every
- * caller `hc` types - a browser reading an id out of a URL holds a `string`, and narrowing it there means
- * relabelling every hook, component and key builder the value passes through. The same trade decided
- * against a nominal brand in the domain; taking it here would contradict that.
- *
- * The regex is safe unescaped: the TypeID spec restricts a prefix to lowercase ASCII and `_`, so it
- * carries no metacharacter. The refinement behind it catches what the pattern cannot see - a well-formed
- * prefix whose suffix decodes to nothing - and between them they keep `decode`'s throw unreachable, since
- * a transform that throws escapes `safeParse` rather than failing it (measured by removing both).
+ * `prefix` is interpolated into the pattern unescaped because the TypeID spec restricts a prefix to
+ * lowercase ASCII and `_`, so it carries no regex metacharacter. The regex and the refinement together
+ * are what keep `decode`'s throw unreachable: in zod@4.3.6 a codec transform that throws escapes
+ * `safeParse` rather than failing it (measured 2026-08-28 by removing both).
  */
 function typeIdCodec<const P extends string>(prefix: P, uuid: z.ZodUUID) {
   const wire = z
@@ -34,29 +26,20 @@ function typeIdCodec<const P extends string>(prefix: P, uuid: z.ZodUUID) {
 declare module 'zod' {
   interface ZodUUID {
     /**
-     * This uuid as it crosses a boundary: `z.uuid().typeid('user')` accepts `user_01h...` and answers it,
-     * while everything behind the boundary keeps the raw uuid v7.
+     * This uuid as it crosses a boundary: `.parse` decodes wire to uuid, `z.encode` encodes uuid to wire.
      *
-     * **Direction follows the call.** `.parse` decodes wire -> uuid (what a request validator runs);
-     * `z.encode` encodes uuid -> wire (what publishing a row runs). Reaching for the wrong one fails
-     * loudly - publishing through `.parse` hands the wire side a raw uuid, which it refuses.
-     *
-     * What stays silent is a field nobody chained this onto: it publishes its uuid raw, and no schema
-     * here can see a boundary it was never put on.
+     * The wire side types as `string` rather than `` `${P}_${string}` ``, so passing another resource's
+     * id where this one belongs still compiles; both spellings reject the same input at runtime.
      */
     typeid<const P extends string>(prefix: P): ReturnType<typeof typeIdCodec<P>>;
   }
 }
 
 /**
- * Installs `.typeid(prefix)` on `z.uuid()`, so a schema states the boundary spelling where it already
- * states the column, and one declaration serves both directions.
+ * Installs `.typeid(prefix)` on `z.uuid()`; calling it twice is a no-op.
  *
- * **The `./zod` entry already calls this on itself**, so a consumer imports it and is done. What is left
- * for this export is a tree holding two copies of zod, where the entry patched the other one's prototype:
- * pass the `z` you actually build schemas with. Calling it twice is a no-op.
- *
- * `zod` is a peer dependency to keep that case rare rather than normal.
+ * Importing the `./zod` entry already runs this, so the export exists only for a tree holding two
+ * copies of zod: pass the `z` you actually build schemas with, not the one the entry patched.
  */
 export function extendZodWithTypeId(zod: typeof z): void {
   if (typeof zod.ZodUUID.prototype.typeid !== 'undefined') {

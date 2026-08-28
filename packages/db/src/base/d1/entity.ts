@@ -2,7 +2,7 @@ import type { AnySQLiteColumn} from 'drizzle-orm/sqlite-core';
 import { index, text } from 'drizzle-orm/sqlite-core';
 import { v7 as uuidv7 } from 'uuid';
 
-/** Shared SQLite columns — a UUID primary key plus created, updated, and soft-delete timestamps — to spread into every table. */
+/** Shared SQLite columns spread into every table: a uuid v7 key, plus ISO 8601 audit timestamps. */
 export const baseTable = {
   id: text('id')
     .primaryKey()
@@ -24,7 +24,7 @@ export interface BaseTableShape {
   deletedAt: AnySQLiteColumn;
 }
 
-/** Builds indexes over a table's created, updated, and deleted timestamp columns, prefixed with the table name. */
+/** Builds indexes over a table's created, updated and deleted timestamps, prefixed `idx_<tableName>_`. */
 export function defaultIndexedBaseColumns<T extends BaseTableShape>(table: T, tableName: string) {
   return [
     index(`idx_${tableName}_created_at`).on(table.createdAt),

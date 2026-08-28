@@ -4,8 +4,9 @@ import type { Executor } from './repository.js';
 import { outboxTable, type OutboxRow } from './outbox-table.js';
 
 /**
- * Data access for the transactional outbox. `stage` writes events inside the caller's transaction (the same
- * one as the aggregate write); `pullUnpublished` and `markPublished` are the relay's read-then-acknowledge side.
+ * Data access for the transactional outbox. `stage` writes events through whatever executor it was
+ * constructed with, so passing the aggregate write's transaction is what makes the two commit together;
+ * `pullUnpublished` and `markPublished` are the relay's read-then-acknowledge side.
  */
 export class DrizzleOutbox {
   constructor(private readonly executor: Executor) {}

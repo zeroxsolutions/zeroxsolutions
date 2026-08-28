@@ -6,9 +6,9 @@ export type ResourceSerializer = Serializer<Record<string, unknown>>;
 type SerializerConfig = Partial<SerializerOptions<Record<string, unknown>>>;
 
 /**
- * The half of a parsed list query that shapes the response document, so a caller passes
- * `@zeroxsolutions/query`'s parse result straight through - these are its member names, not a
- * translation of them. Structural on purpose: the dependency would be one-way and for two keys.
+ * The half of a parsed list query that shapes the response document, spelled with
+ * `@zeroxsolutions/query`'s own member names so its parse result passes straight through; structural
+ * rather than imported, because the dependency would be one-way and for two keys.
  */
 export interface RequestedDocumentShape {
   /** Sparse fieldsets keyed by resource type. A type absent here is unrestricted. */
@@ -18,11 +18,11 @@ export interface RequestedDocumentShape {
 }
 
 /**
- * Whether the static projection publishes `name`.
+ * Whether the static projection publishes `name`, read so that a `0` counts as hidden under either mode.
  *
- * ts-japi reads a projection of `1`s as a whitelist and one of `0`s as a blacklist, and a MIXED one
- * as neither - measured, `{a:1,b:0}` emits `b`. So a `0` is read as hidden in either mode, and the
- * narrowed projection built below is only ever a whitelist.
+ * ts-japi 1.12.3 honours an all-`1` projection as a whitelist and an all-`0` one as a blacklist, but a
+ * MIXED one as neither: `{a:1,b:0}` emits both `a` and `b` (measured 2026-08-28). A `0` is answered
+ * `false` here regardless, so the projection built below is only ever a whitelist.
  */
 function publishes(projection: SerializerConfig['projection'], name: string): boolean {
   if (projection == null) return true;
@@ -42,25 +42,17 @@ function narrowRelators(
 }
 
 /**
- * Builds a ts-japi serializer for a resource `type`, shaped by what the request asked for: narrowed
- * to its sparse fieldset, and traversing the relationship paths it wants included.
+ * A ts-japi serializer for a resource `type`, narrowed to the request's sparse fieldset and traversing
+ * the relationship paths it asked to include - both halves of a resource's fields, since the standard
+ * calls attributes and relationships alike its fields.
  *
- * A fieldset narrows BOTH halves of a resource's fields, per the standard: "A resource object's
- * attributes and its relationships are collectively called its fields."
+ * The shape is applied by CONSTRUCTING the serializer, never by handing options to `serialize()`: in
+ * ts-japi 1.12.3 a narrower projection passed there leaves the constructed one in force and narrows
+ * nothing (measured 2026-08-28).
  *
- * The shape is applied by CONSTRUCTING the serializer, never by passing options to `serialize()`:
- * that merge is deep, so a subset handed to a serializer already holding a wider set unions with it
- * and widens instead of narrowing (measured against ts-japi 1.12.3).
- *
- * **Build the related types' serializers from the same `requested`.** A relator carries its own
- * serializer, and this cannot narrow one built without the fieldset - so `fields[TYPE]` restricts an
- * `included` resource of that type only if its serializer was built here too. Forget it and the
- * request is answered with fields it asked to be spared, which is what the standard's MUST NOT
- * forbids and what nothing else here reports.
- *
- * @param type - the resource type (e.g. `'students'`)
- * @param options - ts-japi serializer options (projection, relators, linkers, metaizers, ...)
- * @param requested - the document-shaping half of a parsed JSON:API query
+ * Build the related types' serializers from this same `requested`. A relator carries its own serializer
+ * and nothing here can narrow one built without the fieldset, so `fields[TYPE]` reaches an `included`
+ * resource only when its serializer was built here too.
  */
 export function createSerializer(
   type: string,
@@ -72,7 +64,6 @@ export function createSerializer(
 
   return new Serializer<Record<string, unknown>>(type, {
     ...options,
-    // `include` supersedes ts-japi's deprecated `depth`, and takes the flat path list as it stands.
     ...(include === undefined ? {} : { include: [...include] }),
     ...(fields === undefined
       ? {}

@@ -14,24 +14,14 @@ export const jsonApiObjectSchema = z.object({
 });
 
 /**
- * Options for a JSON:API document — the resource-object options (per-entity
- * `relationships`) plus an optional typed schema for the compound-document
- * `included` array. When `included` is omitted the array stays permissive
- * (`anyResourceObjectSchema`); pass a typed resource-object schema (or a union
- * of them) to type each `included` member's `attributes` on the wire.
+ * The resource-object options plus a schema for the compound-document `included` members; omitting
+ * `included` leaves that array permissive (`anyResourceObjectSchema`), typing no member's `attributes`.
  */
 export interface DocumentOptions extends ResourceObjectOptions {
   included?: ZodType;
 }
 
-/**
- * Builds the JSON:API document schema for a SINGLE resource —
- * `{ data: resourceObject, included?, links?, meta?, jsonapi? }`.
- *
- * @param type - the JSON:API resource type name (e.g. `articles`) stamped on every resource object
- * @param attributes - the entity's attributes schema (derived from its row DTO)
- * @param options - optional per-entity `relationships` schema and typed `included` member schema
- */
+/** The document schema for a SINGLE resource - `{ data: resourceObject, included?, links?, meta?, jsonapi? }`. */
 export function resourceDocument<A extends ZodType>(
   type: string,
   attributes: A,
@@ -46,14 +36,7 @@ export function resourceDocument<A extends ZodType>(
   });
 }
 
-/**
- * Builds the JSON:API document schema for a COLLECTION —
- * `{ data: resourceObject[], included?, links (pagination)?, meta?, jsonapi? }`.
- *
- * @param type - the JSON:API resource type name (e.g. `articles`) stamped on every resource object
- * @param attributes - the entity's attributes schema (derived from its row DTO)
- * @param options - optional per-entity `relationships` schema and typed `included` member schema
- */
+/** The document schema for a COLLECTION - `{ data: resourceObject[], included?, links?, meta?, jsonapi? }`. */
 export function resourceCollectionDocument<A extends ZodType>(
   type: string,
   attributes: A,

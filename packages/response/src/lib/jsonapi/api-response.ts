@@ -11,16 +11,7 @@ export function errorResponse(description: string) {
   };
 }
 
-/**
- * The OpenAPI response object for a single resource - `{ data: resourceObject, included?, ... }`.
- *
- * Unlike the plain spelling this also takes the resource `type`, because the envelope carries it and a
- * plain body has nowhere to put it. That is the one place the two subpaths are not interchangeable: a
- * product picks its spelling once and writes every route against it.
- *
- * @param type - the JSON:API resource type name stamped on every resource object
- * @param attributes - the entity's attributes schema, derived from its row DTO
- */
+/** The OpenAPI response object for a single resource - `{ data: resourceObject, included?, ... }`. */
 export function okResponse<A extends ZodType>(
   description: string,
   type: string,
@@ -33,13 +24,7 @@ export function okResponse<A extends ZodType>(
   };
 }
 
-/**
- * The OpenAPI response object for a collection - `{ data: resourceObject[], links?, ... }`, taking the
- * ITEM attributes and wrapping them, so no route restates the carrier.
- *
- * @param type - the JSON:API resource type name stamped on every resource object
- * @param attributes - the entity's attributes schema, derived from its row DTO
- */
+/** The OpenAPI response object for a collection - takes the ITEM attributes and wraps them in `{ data: [...] }`. */
 export function listResponse<A extends ZodType>(
   description: string,
   type: string,

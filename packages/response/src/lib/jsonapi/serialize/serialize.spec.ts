@@ -48,8 +48,7 @@ describe('sparse fieldsets restrict the document', () => {
   });
 
   it('never widens: a requested field the serializer does not publish stays out', async () => {
-    // The query guard refuses an undeclared field before this runs, so this is the second lock.
-    // Widening here would let a request name `orgId` and be handed it.
+    // The query guard refuses an undeclared field upstream, so this is the second lock, not the first.
     const doc = await serializeResource(
       createSerializer('students', { projection }, {
         fields: { students: ['displayName', 'orgId'] },
@@ -110,9 +109,7 @@ describe('a declared include produces a compound document', () => {
   });
 
   it('restricts an included resource to the fieldset asked for ITS type', async () => {
-    // The standard's MUST NOT covers every resource object of that type, `included` among them. It
-    // reaches them only because the related type's serializer is built from the same query - the
-    // relator holds its own serializer and nothing here can narrow one built without it.
+    // The relator holds its own serializer, so the fieldset reaches `included` only by being passed here too.
     const query = { fields: { students: ['org'], orgs: ['name'] }, include: ['org'] };
     const scopedRelator = new Relator<Record<string, unknown>>(
       async () => ({ id: 'o1', name: 'Acme', billingRef: 'secret' }),

@@ -1,8 +1,4 @@
-/**
- * The string is not a well-formed TypeID (bad separator, suffix alphabet, or length).
- * A plain Error subclass carrying only the offending value - it knows no wire format,
- * so a transport maps it to a status by type (a 400 at the edge), not the reverse.
- */
+/** The string is not a well-formed TypeID - bad separator, suffix alphabet, or length. */
 export class TypeIdMalformed extends Error {
   constructor(
     readonly value: string,
@@ -13,10 +9,7 @@ export class TypeIdMalformed extends Error {
   }
 }
 
-/**
- * A well-formed TypeID whose prefix is not the expected one (a workspace id sent where a
- * user id was wanted). Plain and wire-format-free, like {@link TypeIdMalformed}.
- */
+/** A well-formed TypeID carrying the wrong prefix - a workspace id where a user id was wanted. */
 export class TypeIdPrefixMismatch extends Error {
   constructor(
     readonly expected: string,

@@ -14,13 +14,13 @@ A shared database library providing base entities, repository patterns, and quer
 - `buildRelationalWith` turns permitted `include` paths into a Drizzle relational `with` clause
 - Transaction support for all operations
 - Automatic soft-delete filtering (excludes `deletedAt IS NOT NULL` by default)
-- `DrizzleUnitOfWork` + transactional `outboxTable` / `DrizzleOutbox` — the `@zeroxsolutions/cosmic` `IUnitOfWork` port implementation (atomic use case + domain events staged in the same transaction)
+- `DrizzleUnitOfWork` + transactional `outboxTable` / `DrizzleOutbox` - the `@zeroxsolutions/cosmic` `IUnitOfWork` port implementation (atomic use case + domain events staged in the same transaction)
 
 ## Installation
 
 Published to the org's private registry. Point the scope at it, then pin the version once in the
 consuming repo's `pnpm-workspace.yaml` catalog and reference `catalog:` from every package that needs
-it — two projects resolving two versions of one toolkit is the failure that avoids.
+it - two projects resolving two versions of one toolkit is the failure that avoids.
 
 ```
 # .npmrc
@@ -33,8 +33,9 @@ pnpm add @zeroxsolutions/db drizzle-orm zod
 
 ## Package Exports
 
-Import from the subpath that matches your driver — **the bare package name carries nothing**, so
-`from '@zeroxsolutions/db'` resolves to an empty module.
+Import from the subpath that matches your driver. **There is no root entry**: `package.json` still
+declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
+`from '@zeroxsolutions/db'` does not resolve.
 
 | Export path              | Description                                |
 | ------------------------ | ------------------------------------------ |
@@ -66,10 +67,10 @@ export const users = pgTable(
 ```
 
 `baseTable` adds:
-- `id` — `uuid`, primary key, app-assigned **uuid v7** (via `$defaultFn` — time-ordered for index locality)
-- `createdAt` — `timestamp`, defaults to now
-- `updatedAt` — `timestamp`, auto-updated on change
-- `deletedAt` — `timestamp`, nullable (used for soft deletes)
+- `id` - `uuid`, primary key, app-assigned **uuid v7** (via `$defaultFn`, time-ordered for index locality)
+- `createdAt` - `timestamp`, defaults to now
+- `updatedAt` - `timestamp`, auto-updated on change
+- `deletedAt` - `timestamp`, nullable (used for soft deletes)
 
 `defaultIndexedBaseColumns` creates indexes on `createdAt`, `updatedAt`, and `deletedAt`.
 
@@ -119,14 +120,17 @@ export class UserRepository extends BaseRepository<typeof users, typeof schema, 
 
 ```ts
 type FindAllOptions = {
-  tx?: Transaction;        // Run within a transaction
-  limit?: number;          // Default: 20, max: 100
-  offset?: number;         // Default: 0
-  softDeleted?: boolean;   // Include soft-deleted records (default: false)
-  with?: { ... };          // Drizzle relational query "with" clause (requires queryKey)
-  orderBy?: OrderByValue[]; // [{ field: 'createdAt', direction: 'desc' }]
+  tx?: Transaction;      // Run within a transaction
+  limit?: number;        // Default: 20; a larger value is clamped to 100, not rejected
+  offset?: number;       // Default: 0
+  softDeleted?: boolean; // Include soft-deleted records (default: false)
+  with?: { ... };        // Drizzle relational "with" clause, spelled out (requires queryKey)
+  sort?: SortField[];    // [{ field: 'createdAt', direction: 'desc' }]
+  include?: readonly string[]; // Relation paths, dot-separated (requires queryKey)
 };
 ```
+
+`with` and `include` reach the same relational query; where both name one relation, `with` wins.
 
 #### Nullify FK
 
@@ -164,11 +168,15 @@ export class UserSummaryViewRepository extends BaseViewRepository<typeof userSum
 await repo.refresh({ concurrently: true });
 ```
 
+`findAll` here takes the same `FindAllOptions` but honours only `tx`, `limit` and `offset`. A view has
+no `deletedAt` and no relational config, so `sort`, `with`, `include` and `softDeleted` are accepted
+and ignored - order a view read in the view's own definition.
+
 ### Unit of Work & Transactional Outbox
 
 The write-side implementation of the [`@zeroxsolutions/cosmic`](../cosmic) `IUnitOfWork` port.
 `DrizzleUnitOfWork` runs a use case inside one `db.transaction`, handing the work whatever
-`makeRepositories` binds to that transaction — the port is generic in that, so it can be a
+`makeRepositories` binds to that transaction - the port is generic in that, so it can be a
 transaction-scoped DI container the handler resolves its one repository from, rather than an object
 carrying every repository the context owns; `DrizzleOutbox` stages an aggregate's
 domain events into the `outboxTable` **in that same transaction**, so the aggregate rows and the event
@@ -243,10 +251,14 @@ The D1 `BaseRepository` exposes the same methods as the PostgreSQL version.
 The D1 write-side implementation of the [`@zeroxsolutions/cosmic`](../cosmic) `IUnitOfWork` port.
 Unlike the Postgres variant - which runs `work` inside one interactive `db.transaction` closure
 with a consistent read snapshot - **D1 has no interactive transactions**, so `DrizzleD1UnitOfWork`
-is a **batch-collect** write unit. During `run(work)`, repository mutators and `DrizzleOutbox.stage`
-push prepared statements into a per-run collector; on `work` resolution the collected statements
-flush as ONE atomic D1 `batch()` (atomic - all succeed or all roll back). If `work` throws, nothing
-flushes (equivalent to rollback).
+is a **batch-collect** write unit. During `run(work)`, an enlisted write pushes its prepared
+statement into a per-run collector; on `work` resolution the collected statements flush as ONE
+atomic D1 `batch()` (all succeed or all roll back). If `work` throws, nothing flushes.
+
+**Enlisting is opt-in.** The D1 `BaseRepository` in this package executes every mutator immediately,
+so it does NOT join the batch. Only `DrizzleOutbox` (constructed with the collector) and repositories
+a consuming context writes against the collector do. A repository that must commit with the batch
+pushes its statement instead of awaiting it, which is what the `{ db, collector }` context below is for.
 
 ```ts
 import { DrizzleD1UnitOfWork, DrizzleOutbox } from '@zeroxsolutions/db/d1';
@@ -268,10 +280,9 @@ await uow.run(async (tx) => {
 
 A consuming context's D1 aggregate repository takes both the `db` (for immediate `load` reads) and
 the per-run `collector` (for writes). Reads inside `work` execute immediately against current data
-and are NOT isolated (no transaction snapshot). Load-then-write race protection is the forward
-path's job - optimistic locking with a `version` column and `UPDATE ... WHERE id = ? AND version = ?`
-(zero rows updated = conflict -> retry). AffiTrack's v1 writes are inserts/appends that do not need
-it; add it when a context does.
+and are NOT isolated (no transaction snapshot). Load-then-write race protection is the consumer's
+job - optimistic locking with a `version` column and `UPDATE ... WHERE id = ? AND version = ?`
+(zero rows updated = conflict, so retry). Nothing here implements it.
 
 `DrizzleD1UnitOfWork.run` hands `makeRepositories` a `{ db, collector }` context. The collector is
 an array-backed sink (`{ push(statement) }`) the UoW owns per run; do not capture it across runs.
@@ -282,10 +293,9 @@ use). `outboxTable` columns: `id` (uuid v7), `type` (event discriminator), `payl
 has no `jsonb`, so the relay `JSON.parse`s), `occurredAt`, and `publishedAt` (NULL until the relay
 sends it; indexed).
 
-> **Limitation (documented).** D1's `batch()` is atomic but non-interactive, so the D1 UoW gives
-> all-or-nothing write atomicity without a transaction-scoped read snapshot. A handler that loads,
-> decides, then writes is subject to lost-update without optimistic locking - documented as the
-> forward pattern, not implemented here.
+> **Limitation.** D1's `batch()` is atomic but non-interactive, so the D1 UoW gives all-or-nothing
+> write atomicity without a transaction-scoped read snapshot. A handler that loads, decides, then
+> writes is subject to lost-update unless the consumer adds optimistic locking.
 
 ---
 
@@ -297,25 +307,37 @@ Import from `@zeroxsolutions/db/utils`.
 
 Converts typed filter descriptors into Drizzle `SQL` conditions:
 
+Takes one options object, so a parsed wire query spreads straight in. Returns `undefined` when the
+tree contributes no condition, and throws `UnknownQueryField` when a clause names a column the table
+does not hold:
+
 ```ts
 import { buildFilterConditions } from '@zeroxsolutions/db/utils';
 
-const condition = buildFilterConditions(users, [
-  { field: 'name', operator: 'contains', value: 'alice' },
-  { field: 'createdAt', operator: 'gte', value: '2024-01-01' },
-]);
+const condition = buildFilterConditions({
+  table: users,
+  filter: [
+    { field: 'name', operator: 'contains', value: 'alice' },
+    { field: 'createdAt', operator: 'gte', value: '2024-01-01' },
+  ],
+});
 ```
 
 #### Supported Operators
 
+All 15, as `filterOperatorSchema` declares them:
+
 | Operator | Description |
 | -------- | ----------- |
 | `equals` / `notEquals` | Exact match / not equal |
-| `in` / `notIn` | Array membership |
-| `contains` / `startsWith` / `endsWith` | Case-insensitive `ILIKE` |
+| `in` / `notIn` | Array membership; an empty array contributes no condition |
+| `contains` / `startsWith` / `endsWith` | Case-insensitive text match: `ILIKE` on Postgres, `LIKE` on SQLite, which is already case-insensitive for ASCII |
 | `gt` / `gte` / `lt` / `lte` | Numeric/date comparisons |
 | `between` | Range (`from` / `to`, both optional) |
-| `isNull` / `isNotNull` | Null checks |
+| `notBetween` | Range exclusion (`from` and `to`, both required) |
+| `isNull` / `isNotNull` | Null checks; carry no `value` key at all |
+
+A `%` or `_` in a text value is escaped, so it matches literally rather than as a wildcard.
 
 ### Order Builder
 
@@ -333,7 +355,7 @@ const clauses = buildOrderBy(users, [
 Reject a `filter`/`sort` on any field outside a listable entity's whitelist **before** building SQL, so a
 client can never filter or order by a hidden column (e.g. an access code). `QueryableFields<TSelect>` is keyed
 to the row's `$inferSelect` type, so a renamed/removed column fails typecheck at the whitelist. The guard is
-transport-agnostic — it throws a plain `Error` subclass (`InvalidQueryFilter` / `InvalidQuerySort`) carrying
+transport-agnostic - it throws a plain `Error` subclass (`InvalidQueryFilter` / `InvalidQuerySort`) carrying
 only the offending field name; the calling service maps each error **type** to its HTTP status/code at its
 own transport.
 
@@ -356,29 +378,33 @@ assertQueryableFields(query, USERS_QUERYABLE); // throws InvalidQueryFilter / In
 ### Reading the query off a request
 
 This package ships **no** query schema. Parse the request with
-[`@zeroxsolutions/http-query`](../http-query) and hand its result straight to a finder - the member
-names line up (`offset` / `limit` / `sort` / `filter`), so nothing renames anything:
+[`@zeroxsolutions/query`](../query)'s `./http` entry and hand its result straight to a finder - the
+member names line up (`offset` / `limit` / `sort` / `filter` / `include`), so nothing renames anything:
 
 ```ts
-import { collectionQuerySchema } from '@zeroxsolutions/http-query';
+import { collectionQuerySchema } from '@zeroxsolutions/query/http';
 
 createRoute({ request: { query: collectionQuerySchema(usersQuerySpec) } });
 const [rows, total] = await usersRepository.findAllAndCount(c.req.valid('query'));
 ```
 
-The former `baseQuerySchema` was removed, and a test in `utils/filter.spec.ts` pins its absence: two
-entry points for one query is what forced a hand-written rename at every call site, and the wire owns
-the names.
+Pass `filterItem: filterValueSchema` in the spec so the parsed clauses are the ones this package's
+builders accept. A test in `utils/filter.spec.ts` pins the absence of a second query shape.
 
 ### Omit Constants
 
+Three column masks, each a plain `{ column: true }` object to hand to a schema builder's `omit` or to
+`Omit<...>`. This package exports the masks only - it ships no `omit` helper of its own.
+
+| Mask | Drops |
+| ---- | ----- |
+| `defaultSelectOmit` | `deletedAt` |
+| `defaultResponseOmit` | the above plus `createdAt`, `updatedAt` |
+| `defaultInsertOmit` | the above plus `id` |
+
 ```ts
-import { defaultSelectOmit, defaultInsertOmit } from '@zeroxsolutions/db/utils';
+import { defaultInsertOmit } from '@zeroxsolutions/db/utils';
 
-// Omit deletedAt from select responses
-db.select(omit(users, defaultSelectOmit)).from(users);
-
-// Omit id/createdAt/updatedAt/deletedAt from insert types
 type InsertUser = Omit<typeof users.$inferInsert, keyof typeof defaultInsertOmit>;
 ```
 

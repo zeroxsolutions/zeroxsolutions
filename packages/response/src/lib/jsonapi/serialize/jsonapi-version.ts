@@ -1,4 +1,4 @@
-/** The JSON:API version this toolkit emits (ts-japi defaults to `1.0`; we serve full v1.1). */
+/** The JSON:API version stamped on every document this package emits; ts-japi's own default is `1.0`. */
 export const JSONAPI_VERSION = '1.1';
 
 /** Stamps the top-level `jsonapi.version` to {@link JSONAPI_VERSION} on a serialized document. */

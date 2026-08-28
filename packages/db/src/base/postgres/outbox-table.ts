@@ -2,8 +2,8 @@ import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-cor
 import { v7 as uuidv7 } from 'uuid';
 
 /**
- * The transactional-outbox table: a domain event is staged here inside the same transaction as the aggregate
- * write, and a relay later publishes unsent rows to the queue. `published_at` NULL means not yet published.
+ * The transactional-outbox table: an event staged in the same transaction as the aggregate write,
+ * which a relay later publishes. `publishedAt` NULL means not yet published.
  */
 export const outboxTable = pgTable(
   'outbox',

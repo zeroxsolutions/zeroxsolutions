@@ -27,7 +27,7 @@ export type Transaction<TFullSchema extends Record<string, unknown> = Record<str
   ExtractTablesWithRelations<TFullSchema>
 >;
 
-/** Whatever a statement runs on — the D1 database itself or an open {@link Transaction}. */
+/** Whatever a statement runs on: the D1 database itself, or an open {@link Transaction}. */
 export type Executor<TFullSchema extends Record<string, unknown> = Record<string, unknown>> =
   | DrizzleD1Database<TFullSchema>
   | Transaction<TFullSchema>;
@@ -48,17 +48,15 @@ export type FindAllOptions<
   include?: readonly string[];
 };
 
-/** Paging, soft-delete, relation, and ordering controls for {@link BaseRepository.findAllAndCount}. */
+/** Query controls for {@link BaseRepository.findAllAndCount}: {@link FindAllOptions} unchanged. */
 export type FindAllAndCountOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
 > = FindAllOptions<TSchema, TTableName>;
 
 /**
- * A single-resource read. No `sort` and no page window, by the standard's own scoping: Sorting and
- * Pagination each apply "to any endpoint that responds with a resource collection as primary data",
- * where Sparse Fieldsets and Inclusion apply to any primary data. Ordering a `where` that matches
- * several rows is a list query of one - `findAll(where, { limit: 1, sort })` - and says so.
+ * A single-resource read: transaction, soft-delete visibility and relation loading, with no page
+ * window and no `sort`. Ordering a `where` that matches several rows is `findAll(where, { limit: 1, sort })`.
  */
 export type FindOneOptions<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -158,7 +156,11 @@ export interface IBaseRepository<
   nullifyBy(field: keyof TTable, value: string | number, options?: UpdateOptions<TSchema>): Promise<void>;
 }
 
-/** A D1/SQLite repository over `TTable` with CRUD, pagination, soft-delete, and relational reads. */
+/**
+ * A D1/SQLite repository over `TTable` with CRUD, pagination, soft-delete, and relational reads.
+ * Every mutator executes immediately; enlisting one in a {@link DrizzleD1UnitOfWork} batch means
+ * overriding it to push its statement into that run's collector.
+ */
 export abstract class BaseRepository<
   TTable extends SQLiteTable<TableConfig>,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
@@ -178,9 +180,8 @@ export abstract class BaseRepository<
   }
 
   /**
-   * The relational config for one call: whatever `include` names, plus whatever `with` states
-   * outright. `with` is the richer form - it can also select columns, nest a where, cap a limit -
-   * so where both name one relation, what the caller spelled out wins.
+   * The relational config for one call: whatever `include` names, plus whatever `with` states outright.
+   * `with` is spread last, so where both name one relation the caller's richer form wins.
    */
   protected relationalWith(
     executor: Executor<TSchema>,

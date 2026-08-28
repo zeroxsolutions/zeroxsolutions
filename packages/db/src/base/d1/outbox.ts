@@ -6,13 +6,9 @@ import { outboxTable, type OutboxRow } from './outbox-table.js';
 import type { WriteCollector } from './unit-of-work.js';
 
 /**
- * Data access for the D1 transactional outbox. `stage` writes events into the caller's
- * {@link WriteCollector} so they flush in the same D1 `batch()` as the aggregate write (atomic -
- * all-or-nothing). `pullUnpublished` and `markPublished` are the relay's read-then-acknowledge side
- * and execute immediately against the database (the relay runs outside a unit-of-work).
- *
- * Construct with a `collector` inside a {@link DrizzleD1UnitOfWork.run} to enlist `stage` in the
- * batch; construct without one to make `stage` execute its insert immediately (standalone use).
+ * Data access for the D1 transactional outbox. Construct with a run's {@link WriteCollector} to
+ * enlist `stage` in that batch, or without one to have it execute immediately; `pullUnpublished`
+ * and `markPublished` always execute immediately, since the relay runs outside a unit-of-work.
  */
 export class DrizzleOutbox {
   constructor(
@@ -20,11 +16,7 @@ export class DrizzleOutbox {
     private readonly collector?: WriteCollector,
   ) {}
 
-  /**
-   * Stage events for the relay to publish. Inside a unit-of-work this pushes the insert into the
-   * caller's collector so it commits atomically with the aggregate write; standalone it awaits the
-   * insert immediately. No-op for an empty event list.
-   */
+  /** Stage events for the relay to publish; a no-op for an empty list, which touches no collector. */
   async stage(events: DomainEvent[]): Promise<void> {
     if (events.length === 0) return;
     const statement = this.db

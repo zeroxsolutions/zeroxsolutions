@@ -7,11 +7,7 @@ export interface ErrorMeta {
   code: string;
 }
 
-/**
- * Builds a transport's type-keyed error map for the plain body. The domain raises a plain `Error`;
- * this table is the one place that decides how each type answers on the wire, so `lib/` never learns
- * HTTP.
- */
+/** Builds a transport's type-keyed error map - the one place deciding how each error type answers on the wire. */
 export function defineErrorMap(entries: Iterable<readonly [ErrorClass, ErrorMeta]>): ErrorMap<ErrorMeta> {
   return new Map(entries);
 }

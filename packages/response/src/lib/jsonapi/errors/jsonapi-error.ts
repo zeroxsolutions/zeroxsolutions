@@ -1,9 +1,8 @@
 import type { ErrorSource } from './error-document.js';
 import type { ErrorCodeMeta } from './error-registry.js';
 
-/** The fields required to throw a {@link JsonApiError} — a registry entry plus its `code` and context. */
+/** The fields required to throw a {@link JsonApiError} - a registry entry plus its `code` and context. */
 export interface JsonApiErrorInit extends ErrorCodeMeta {
-  /** Machine-readable error code (the registry key). */
   code: string;
   /** Human-readable, request-specific explanation; falls back to the title. */
   detail?: string;
@@ -11,10 +10,7 @@ export interface JsonApiErrorInit extends ErrorCodeMeta {
   source?: ErrorSource;
 }
 
-/**
- * A throwable domain error carrying the members of a JSON:API error object. Services throw it instead
- * of shaping JSON; the transport's `onError` renders it into an error document.
- */
+/** A throwable error carrying the members of a JSON:API error object, which `onError` renders into a document. */
 export class JsonApiError extends Error {
   readonly code: string;
   readonly status: number;

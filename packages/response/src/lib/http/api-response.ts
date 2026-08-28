@@ -3,7 +3,7 @@ import { apiErrorSchema } from './api-error.js';
 
 const JSON_MEDIA_TYPE = 'application/json';
 
-/** The OpenAPI response object for a failure status; spread into a route definition's `responses`. */
+/** The OpenAPI response object for a failure status, assigned to a status key in a route's `responses`. */
 export function errorResponse(description: string) {
   return {
     description,
@@ -19,11 +19,7 @@ export function okResponse<T extends z.ZodType>(description: string, schema: T) 
   };
 }
 
-/**
- * The OpenAPI response object for a collection, taking the ITEM schema and wrapping it in the carrier.
- * Every list on a surface answers this one shape, which is what makes the carrier a property of the
- * contract rather than of whoever wrote the route - a route that spelled it inline could differ.
- */
+/** The OpenAPI response object for a collection - takes the ITEM schema, wraps it in the `{ items, total }` carrier. */
 export function listResponse<T extends z.ZodType>(description: string, schema: T) {
   return {
     description,

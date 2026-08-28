@@ -7,12 +7,7 @@ export interface ErrorCodeMeta {
 /** A lookup from an error `code` to its `{ status, title }`. */
 export type ErrorRegistry = Record<string, ErrorCodeMeta>;
 
-/**
- * The framework error codes every service shares — the transport-level HTTP failures (content
- * negotiation, an unhandled 500) that `JsonApiError` and the central handler render by status, *not*
- * domain errors. A domain error is a plain `Error` subclass mapped to the wire by its TYPE at the
- * transport (see `defineErrorMap` / `createDomainErrorResolver`), never by a shared code table.
- */
+/** The transport-level failures every service shares, rendered by status; a domain error maps by its TYPE instead. */
 export const BASE_ERROR_CODES = {
   BAD_REQUEST: { status: 400, title: 'Bad Request' },
   UNAUTHORIZED: { status: 401, title: 'Unauthorized' },

@@ -11,13 +11,7 @@ const UNEXPECTED: ApiError = {
   message: 'Internal Server Error',
 };
 
-/**
- * Builds the one central `onError` a transport installs, so every route fails in the same shape.
- *
- * Map membership is the sole discriminator between a known domain failure and a bug: an error type the
- * map does not name answers 500 with nothing of its own on the wire, so forgetting an entry is loud
- * rather than a lenient 4xx.
- */
+/** The one central `onError` a transport installs; an unmapped error type answers 500 carrying nothing of itself. */
 export function createErrorHandler(errors: ErrorMap<ErrorMeta> = new Map()): ErrorHandler {
   return (err, c) => {
     if (err instanceof HttpError) return c.json(err.body, err.status);

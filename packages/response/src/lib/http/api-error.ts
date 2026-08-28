@@ -6,11 +6,7 @@ export const fieldErrorSchema = z.object({
   message: z.string(),
 });
 
-/**
- * The error body every transport returns, at every status: a machine-readable `code` a client branches
- * on, a human `message`, and `fields` only where a request was rejected field by field. The HTTP status
- * carries the class of failure, so nothing here repeats it.
- */
+/** The error body every failure answers with - a machine `code`, a human `message`, `fields` per rejected member. */
 export const apiErrorSchema = z.object({
   code: z.string(),
   message: z.string(),

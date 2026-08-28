@@ -4,19 +4,11 @@ import type { ApiError } from './api-error.js';
 import { codeForStatus } from './status-code.js';
 
 /**
- * Builds the `defaultHook` an `OpenAPIHono` is constructed with, so a request its own schema rejects
- * fails in the same shape as every other failure on the surface.
+ * The `defaultHook` an `OpenAPIHono` is constructed with, answering a request its own schema rejects in
+ * the shape every other failure on the surface takes - 422 for a `json` or `form` target, 400 otherwise.
  *
- * It exists because that failure cannot reach `onError`: `@hono/zod-validator` *returns*
- * `c.json(result, 400)` on a rejected parse rather than throwing, so the raw Zod `SafeParseError` is
- * already the response by the time any handler could see it. This is therefore the only seam where the
- * commonest 4xx a public surface emits can be given the shape {@link createErrorHandler} guarantees for
- * every other one.
- *
- * The status is read off the validation target rather than taken as an option: a rejected body is 422
- * and a rejected param/query/header/cookie is 400. `target` is the validator's fact, not a product's
- * choice, and an option here would let two transports answer one failure two ways - which is the
- * uniformity this package exists to hold.
+ * @hono/zod-validator 0.9.0 answers a rejected parse with `return c.json(result, 400)` rather than a
+ * throw, so the raw Zod result is already the response and `onError` never sees it.
  */
 export function createValidationHook<E extends Env = Env>(): Hook<
   unknown,
@@ -32,8 +24,7 @@ export function createValidationHook<E extends Env = Env>(): Hook<
       code: codeForStatus(status),
       message: status === 422 ? 'Request body is invalid' : 'Request parameters are invalid',
       fields: result.error.issues.map((issue) => ({
-        // A whole-object refinement carries an empty path, so name the slot it was read from rather
-        // than emit a blank one the client cannot act on.
+        // A whole-object refinement carries an empty path, so the slot it was read from stands in.
         path: issue.path.map(String).join('.') || result.target,
         message: issue.message,
       })),

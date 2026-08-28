@@ -12,7 +12,7 @@ class ThingConflict extends Error {
   }
 }
 
-/** Not registered — stands in for a programming bug or a forgotten registration. */
+/** Not registered - stands in for a programming bug or a forgotten registration. */
 class UnmappedFailure extends Error {}
 
 describe('defineErrorMap', () => {
@@ -26,7 +26,7 @@ describe('createDomainErrorResolver', () => {
   const resolve = createDomainErrorResolver(
     defineErrorMap([
       [ThingNotFound, { status: 404, title: 'Not Found', code: 'thing.not_found' }],
-      [ThingConflict, { status: 409, title: 'Conflict' }], // no code — a transport that omits codes
+      [ThingConflict, { status: 409, title: 'Conflict' }], // no code - a transport that omits codes
     ]),
   );
 
@@ -51,7 +51,6 @@ describe('createDomainErrorResolver', () => {
   });
 
   it('discriminates by exact constructor identity, not by message or ancestry', () => {
-    // A plain Error with the same message as a registered one is still unregistered.
     expect(resolve(new Error('Thing not found.'))).toBeUndefined();
   });
 });

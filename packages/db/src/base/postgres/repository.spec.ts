@@ -7,9 +7,8 @@ import { BaseRepository } from './repository.js';
 
 const rows = pgTable('rows', { id: text('id').primaryKey(), n: integer('n') });
 
-// The export names deliberately differ from the table names. A relation names its target by TABLE
-// name while the relational schema is keyed by EXPORT name, so an implementation that looks the
-// target up directly resolves nothing - and the nested include below is what catches it.
+// The export names deliberately differ from the table names, which is what the nested include below
+// catches: a relation names its target by TABLE name, the schema is keyed by EXPORT name.
 const authorTable = pgTable('authors', { id: text('id').primaryKey(), name: text('name') });
 const bookTable = pgTable('books', {
   id: text('id').primaryKey(),
@@ -98,9 +97,8 @@ describe('an include path list reaches the relational fetch', () => {
   });
 
   it('refuses a path the schema cannot resolve, naming it', async () => {
-    // Drizzle does raise on a relation it does not hold, but with "Cannot read properties of
-    // undefined (reading 'referencedTable')" - which names neither the path nor that a relation
-    // was the problem. The check exists for the message.
+    // Asserting the path is in the message: drizzle raises here anyway, but names neither the path
+    // nor the relation, so a type-only assertion would pass without the guard.
     await expect(books.findAll(undefined, { include: ['publisher'] })).rejects.toThrow('publisher');
   });
 

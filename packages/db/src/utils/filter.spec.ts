@@ -59,11 +59,7 @@ function sqliteDb() {
 
 const sqlite = sqliteDb();
 
-/**
- * A real Postgres, in-process. The dialect difference this file turns on is only observable by
- * running: SQLite's `LIKE` is already case-insensitive for ASCII, Postgres' is not, so `ilike` is
- * load-bearing on one engine and absent from the other.
- */
+/** A real Postgres, in-process: the `ilike` branch is only observable by running against one. */
 let postgres: ReturnType<typeof drizzlePglite>;
 
 beforeAll(async () => {
@@ -308,9 +304,8 @@ describe('a parsed wire query is the finder options', () => {
   });
 
   it('is the only shape that describes a list query', async () => {
-    // `baseQuerySchema` was the older flat query object, predating the parser and stating the same
-    // four things under its own names. Two entry points for one query is what produced the
-    // hand-written rename at every call site; one of them had to go, and the wire owns the names.
+    // Pinned as an export test: a second query shape reintroduced here would compile green, and the
+    // hand-written rename at every call site is the cost that follows.
     expect(Object.keys(await import('./filter.js'))).not.toContain('baseQuerySchema');
   });
 
@@ -330,9 +325,8 @@ describe('a parsed wire query is the finder options', () => {
 
 
 describe('the JSON spelling carries every operator shape this vocabulary defines', () => {
-  // The vocabulary has three value shapes - scalar, list, range - plus the two that carry none. A
-  // spelling that only ever moved scalars would pass every test above and drop `in` and `between` on
-  // the first real query, so each shape is asserted through the schema a route actually declares.
+  // A spelling that only ever moved scalars passes every test above and drops `in` and `between` on
+  // the first real query, so all four value shapes are asserted here.
   const parser = collectionQuerySchema({
     filterable: {
       name: { operators: ['equals', 'contains'] },

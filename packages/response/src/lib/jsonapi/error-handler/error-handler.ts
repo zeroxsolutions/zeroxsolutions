@@ -7,7 +7,7 @@ import { BASE_ERROR_CODES } from '../errors/error-registry.js';
 import { JsonApiError } from '../errors/jsonapi-error.js';
 import { JSON_API_MEDIA_TYPE } from '../media-type.js';
 
-// status → { code, title }, derived once from the shared base registry (first code per status wins).
+// The `code` and `title` each HTTP status is answered with, from the first entry the base registry gives it.
 const META_BY_STATUS = new Map<number, { code: string; title: string }>();
 for (const [name, meta] of Object.entries(BASE_ERROR_CODES)) {
   if (!META_BY_STATUS.has(meta.status)) {
@@ -36,28 +36,17 @@ export interface ResolvedError {
 
 /** Tunes {@link createErrorHandler} for a specific transport (the edge gateway vs a service). */
 export interface ErrorHandlerOptions {
-  /**
-   * Resolves a transport-specific error type before the built-in dispatch; returning `undefined` falls
-   * through to the `JsonApiError` / `HTTPException` mapping. The edge gateway uses it to forward a
-   * fronted service's error objects verbatim (an upstream error carrier).
-   */
+  /** Resolves a transport's own error type first; `undefined` falls through to the built-in dispatch. */
   resolve?: (err: Error, c: Context) => ResolvedError | undefined;
-  /**
-   * Extracts a request id to stamp onto each error object's `id` when it carries none, so a client can
-   * correlate the failure (the edge gateway supplies Cloudflare's `cf-ray`).
-   */
+  /** A request id stamped onto each error object's `id` when it carries none, so a client can correlate. */
   requestId?: (c: Context) => string | undefined | null;
 }
 
 /**
- * Builds a Hono `onError` handler that renders every failure as one JSON:API `errors[]` document
- * (`application/vnd.api+json`) at a consistent status, so every route fails the same shape (the
- * `error-central-onerror-not-per-handler` discipline). A thrown {@link JsonApiError} renders its own
- * members verbatim; a bare `HTTPException` (or an unhandled error) is mapped by status via the shared
- * base registry. A transport MAY intercept its own error types via `options.resolve` and stamp a
- * request id via `options.requestId`.
+ * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
+ * `errors[]` document: a {@link JsonApiError} verbatim, anything else by its HTTP status.
  *
- * @param options - per-transport hooks; omit for a plain service that only throws {@link JsonApiError}
+ * @param options - per-transport hooks; omit for a service that only throws {@link JsonApiError}
  */
 export function createErrorHandler(options: ErrorHandlerOptions = {}): ErrorHandler {
   return (err, c) => {

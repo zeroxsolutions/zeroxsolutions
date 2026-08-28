@@ -3,14 +3,7 @@ import type { PaginationLinks } from './links.js';
 import type { metaSchema, ResourceObject } from './resource-object.js';
 import type { jsonApiObjectSchema } from './resource-document.js';
 
-/**
- * A top-level document as code holds it while composing a response - single or collection, of no
- * particular entity.
- *
- * The document schemas beside this one are per-entity: `type` is a literal and `attributes` a derived
- * schema, which is what a route needs to declare its contract. A composition step works on the document
- * after it is serialized, where the entity is no longer in the type - hence a second, untyped shape.
- */
+/** A top-level document as code holds it while composing a response - single or collection, of no one entity. */
 export interface JsonApiDocument {
   jsonapi?: z.infer<typeof jsonApiObjectSchema>;
   data?: ResourceObject | ResourceObject[] | null;
@@ -26,17 +19,11 @@ export function documentResources(doc: JsonApiDocument): ResourceObject[] {
 }
 
 /**
- * Applies sparse fieldsets to a document already serialized - narrowing each resource object whose
- * `type` has a requested set to the members it names, attributes and relationships alike, since the
- * standard calls both of them fields. A type with no requested set keeps everything. Returns a new
- * document; the input is not mutated.
+ * Applies sparse fieldsets to an already serialized document, narrowing each targeted resource object to
+ * the attributes and relationships its set names and returning a new document; a type with no set keeps
+ * everything. {@link createSerializer} does this at build time and cannot reach a relator's own
+ * serializer, so a composer assembling `included` from several sources narrows here instead.
  *
- * `createSerializer` takes the same fieldset and is the better place for it when every serializer
- * involved can be built per request. It cannot narrow a resource whose serializer was built elsewhere -
- * a relator carries its own - so a composer that assembles `included` from several sources, or holds
- * its serializers at module level, narrows here instead.
- *
- * @param doc - the serialized document (`data` + optional `included`)
  * @param fields - the parsed `{ [type]: fieldName[] }` map; empty applies no narrowing
  */
 export function applyFields(
@@ -73,11 +60,8 @@ export function applyFields(
 }
 
 /**
- * Merges related resource objects into a document's `included`, de-duplicated by `type` + `id` and
- * never echoing a resource already in the primary `data`, which the standard forbids.
- *
- * @param doc - the primary document
- * @param resources - the related resource objects to compound in
+ * Merges related resource objects into a document's `included`, de-duplicated by `type` + `id` and never
+ * echoing a resource already in the primary `data`, which the standard forbids.
  */
 export function mergeIncluded(
   doc: JsonApiDocument,

@@ -7,19 +7,12 @@ import { DrizzleOutbox } from './outbox.js';
 import { DrizzleD1UnitOfWork } from './unit-of-work.js';
 
 /**
- * Minimal fake of the Cloudflare D1 binding, backed by Node's built-in `node:sqlite`
- * (`DatabaseSync`). This honestly exercises the SQL the drizzle-orm/d1 driver emits AND the
- * batch-atomic semantics: each `batch()` runs its items inside one SQL `BEGIN ... COMMIT` so a
- * failing statement rolls back the whole batch - mirroring the D1 contract documented at
- * https://developers.cloudflare.com/d1/worker-api/d1-database/ ("if a statement fails, an error is
- * thrown and all statements are rolled back").
+ * Minimal fake of the Cloudflare D1 binding, backed by `node:sqlite`, exercising the real SQL the
+ * drizzle-orm/d1 driver emits and the batch-atomic semantics D1 documents ("if a statement fails,
+ * an error is thrown and all statements are rolled back").
  *
- * Miniflare / `@cloudflare/vitest-pool-workers` and `better-sqlite3` are not workspace deps, and
- * adding either is a scaffolding step this change defers. `node:sqlite` ships with Node 22.5+
- * (stable in 24+), needs no install, and executes the same SQLite dialect D1 speaks - so it
- * validates both the SQL and the batch path against the real engine. The drizzle D1 session only
- * needs `prepare(sql)` returning a chainable `bind/run/all/raw` and `batch(items)` returning
- * `{ results, success, meta }` per item, which the fake provides.
+ * The drizzle D1 session needs only `prepare(sql)` returning a chainable `bind/run/all/raw`, and
+ * `batch(items)` returning `{ results, success, meta }` per item, which is what this provides.
  */
 interface D1Result {
   results: unknown[];
@@ -85,8 +78,6 @@ class FakeD1Database {
   }
 }
 
-// --- Shared schema + handler for the cross-driver test ---------------------------------------
-
 const linksTable = sqliteTable('links', {
   id: text('id').primaryKey(),
   url: text('url').notNull().unique(),
@@ -103,11 +94,8 @@ class LinkCreated {
 }
 
 /**
- * Minimal local stand-in for `@zeroxsolutions/cosmic`'s `AggregateRoot` so this spec exercises the
- * UoW + outbox mechanics without loading the cosmic dist package at test runtime (its uuid v7
- * generator pulls the ESM-only `uuid@14`, which Jest would otherwise need to transform). The
- * cosmic `AggregateRoot` API this mirrors - `raise` to record, `pullEvents` to drain - is the only
- * surface the unit-of-work cares about.
+ * Minimal local stand-in for `@zeroxsolutions/cosmic`'s `AggregateRoot`, mirroring the only surface
+ * the unit-of-work uses: `raise` to record, `pullEvents` to drain.
  */
 class LinkAggregate {
   private readonly events: DomainEvent[] = [];
@@ -125,12 +113,8 @@ class LinkAggregate {
 }
 
 /**
- * Driver-agnostic handler: depends ONLY on {@link IUnitOfWork} and a repo interface. Identical
- * source runs against a Postgres-backed UoW and a D1-backed UoW; only the constructed UoW and the
- * makeRepositories closure differ per driver. The Postgres half is exercised with fakes in
- * `../postgres/unit-of-work.spec.ts`; here we run the D1 half for real via the fake binding +
- * `node:sqlite`, and asserting the handler source is driver-agnostic means it is typed against the
- * port and accepts either constructed UoW unchanged.
+ * Driver-agnostic handler: depends ONLY on {@link IUnitOfWork} and a repository interface, so
+ * nothing in it names a driver. It is run below against the D1 unit of work via the fake binding.
  */
 const createLink =
   (uow: IUnitOfWork<LinkRepositories>) =>
@@ -142,8 +126,6 @@ const createLink =
       return id;
     });
   };
-
-// Test setup helpers ------------------------------------------------------------------------------
 
 function setupDatabase(): { d1: FakeD1Database; underlying: DatabaseSync } {
   const underlying = new DatabaseSync(':memory:');
@@ -254,9 +236,8 @@ describe('DrizzleD1UnitOfWork', () => {
   });
 
   it('runs a handler written only against the IUnitOfWork port on the D1 driver unchanged', async () => {
-    // The handler `createLink` is defined ONCE above, typed against `IUnitOfWork<LinkRepositories>`.
-    // Running it here against the D1-backed UoW (and in the postgres spec against a Postgres-shaped
-    // fake) proves the handler source is driver-agnostic: only the UoW construction differs.
+    // `createLink` is typed against `IUnitOfWork<LinkRepositories>` alone, so running it here shows
+    // that adopting the D1 driver costs only the UoW construction.
     const { d1 } = setupDatabase();
     const db = drizzle(d1);
     const d1Uow = new DrizzleD1UnitOfWork<Record<string, unknown>, LinkRepositories>(db, (ctx) => ({
@@ -319,8 +300,7 @@ describe('DrizzleOutbox (D1 relay)', () => {
   });
 });
 
-// Ensure the outbox-table export type-checks against the SQLite table shape it produces; this
-// guards the schema projection at compile time without a runtime assertion.
+// Pins the outbox row shape at compile time, which no runtime assertion in this file would catch.
 const _typeCheck: typeof outboxTable.$inferSelect = {
   id: 'x',
   type: 't',

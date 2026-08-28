@@ -2,9 +2,7 @@ import type { ExtraConfigColumn} from 'drizzle-orm/pg-core';
 import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 
-/**
- * The shared identifier, audit-timestamp, and soft-delete columns spread into every domain table.
- */
+/** The identifier, audit-timestamp and soft-delete columns spread into every domain table. */
 export const baseTable = {
   id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
   createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -15,18 +13,14 @@ export const baseTable = {
   deletedAt: timestamp('deleted_at'),
 };
 
-/**
- * The audit-timestamp columns a table must expose to be indexed by {@link defaultIndexedBaseColumns}.
- */
+/** The audit-timestamp columns a table must expose to be indexed by {@link defaultIndexedBaseColumns}. */
 export interface BaseTableShape {
   createdAt: ExtraConfigColumn;
   updatedAt: ExtraConfigColumn;
   deletedAt: ExtraConfigColumn;
 }
 
-/**
- * Builds indexes over a table's created, updated, and deleted timestamp columns.
- */
+/** Builds indexes over a table's created, updated and deleted timestamps, prefixed `idx_<tableName>_`. */
 export function defaultIndexedBaseColumns<T extends BaseTableShape>(table: T, tableName: string) {
   return [
     index(`idx_${tableName}_created_at`).on(table.createdAt),
