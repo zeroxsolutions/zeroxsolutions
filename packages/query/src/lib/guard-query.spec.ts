@@ -14,7 +14,9 @@ const parsed = (filter: FilterTree<RawFilterCondition>[]): ParsedCollectionQuery
   include: [],
 });
 
-const group = (children: FilterTree<RawFilterCondition>[]) => ({ conjunction: 'and' as const, children });
+const group = (
+  children: FilterTree<RawFilterCondition>[],
+): { conjunction: 'and'; children: FilterTree<RawFilterCondition>[] } => ({ conjunction: 'and' as const, children });
 
 describe('guardCollectionQuery bounds', () => {
   const permits = { filterable: { name: { operators: ['equals'] } }, maxDepth: 2, maxNodes: 3 };

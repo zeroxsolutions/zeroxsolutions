@@ -151,7 +151,7 @@ describe('DrizzleD1UnitOfWork', () => {
     const db = drizzle(d1);
     const uow = new DrizzleD1UnitOfWork<Record<string, unknown>, LinkRepositories>(db, (ctx) => ({
       links: {
-        async save(id: string, url: string) {
+        async save(id: string, url: string): Promise<void> {
           ctx.collector.push(db.insert(linksTable).values({ id, url }));
         },
       },
@@ -186,7 +186,7 @@ describe('DrizzleD1UnitOfWork', () => {
     const db = drizzle(d1);
     const uow = new DrizzleD1UnitOfWork<Record<string, unknown>, LinkRepositories>(db, (ctx) => ({
       links: {
-        async save(id: string, url: string) {
+        async save(id: string, url: string): Promise<void> {
           ctx.collector.push(db.insert(linksTable).values({ id, url }));
         },
       },
@@ -213,7 +213,7 @@ describe('DrizzleD1UnitOfWork', () => {
     const batchSpy = vi.spyOn(d1, 'batch');
     const uow = new DrizzleD1UnitOfWork<Record<string, unknown>, LinkRepositories>(db, (ctx) => ({
       links: {
-        async save(id: string, url: string) {
+        async save(id: string, url: string): Promise<void> {
           ctx.collector.push(db.insert(linksTable).values({ id, url }));
         },
       },
@@ -241,7 +241,7 @@ describe('DrizzleD1UnitOfWork', () => {
     const db = drizzle(d1);
     const d1Uow = new DrizzleD1UnitOfWork<Record<string, unknown>, LinkRepositories>(db, (ctx) => ({
       links: {
-        async save(id: string, url: string) {
+        async save(id: string, url: string): Promise<void> {
           ctx.collector.push(db.insert(linksTable).values({ id, url }));
         },
       },
@@ -288,7 +288,7 @@ describe('DrizzleOutbox (D1 relay)', () => {
     const db = drizzle(d1);
     const collected: unknown[] = [];
     const outbox = new DrizzleOutbox(db, {
-      push: (stmt) => {
+      push: (stmt): void => {
         collected.push(stmt);
       },
     });

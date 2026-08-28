@@ -40,10 +40,10 @@ describe('MessageBus', () => {
     const bus = new MessageBus();
     const seen: string[] = [];
     bus.onEvent(ThingCreated, [
-      async (event) => {
+      async (event): Promise<void> => {
         seen.push(`h1:${event.name}`);
       },
-      async (event) => {
+      async (event): Promise<void> => {
         seen.push(`h2:${event.name}`);
       },
     ]);

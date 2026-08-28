@@ -35,7 +35,7 @@ export function applyFields(
     const allow = fields[resource.type];
     if (!allow) return resource;
     const allowed = new Set(allow);
-    const pick = <T>(bag: Record<string, T> | undefined) =>
+    const pick = <T>(bag: Record<string, T> | undefined): Record<string, T> | undefined =>
       bag &&
       (Object.fromEntries(
         Object.entries(bag).filter(([key]) => allowed.has(key)),
@@ -68,7 +68,7 @@ export function mergeIncluded(
   resources: readonly ResourceObject[],
 ): JsonApiDocument {
   if (resources.length === 0) return doc;
-  const key = (resource: ResourceObject) => `${resource.type}:${resource.id}`;
+  const key = (resource: ResourceObject): string => `${resource.type}:${resource.id}`;
   const primaryKeys = new Set(
     (Array.isArray(doc.data) ? doc.data : doc.data ? [doc.data] : []).map(key),
   );

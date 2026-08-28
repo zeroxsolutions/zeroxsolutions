@@ -25,8 +25,9 @@ const schema = collectionQuerySchema({
  * against zod 4.3.6), because the transport maps it by type - folding it into a `ZodError` would render "not permitted"
  * as a shape complaint and lose the code a client branches on.
  */
-const rejectsShape = (raw: Record<string, string>) => expect(schema.safeParse(raw).success).toBe(false);
-const refusesPermit = (raw: Record<string, string>) => expect(() => schema.parse(raw)).toThrow(QueryNotPermitted);
+const rejectsShape = (raw: Record<string, string>): void => expect(schema.safeParse(raw).success).toBe(false);
+const refusesPermit = (raw: Record<string, string>): void =>
+  expect(() => schema.parse(raw)).toThrow(QueryNotPermitted);
 
 describe('collectionQuerySchema (the JSON spelling)', () => {
   it('reads every family off JSON and hands back the guarded shape', () => {

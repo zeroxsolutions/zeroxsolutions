@@ -9,7 +9,7 @@ import { decode, encode, tryDecode } from './codec.js';
  * are what keep `decode`'s throw unreachable: in zod@4.3.6 a codec transform that throws escapes
  * `safeParse` rather than failing it (measured 2026-08-28 by removing both).
  */
-function typeIdCodec<const P extends string>(prefix: P, uuid: z.ZodUUID) {
+function typeIdCodec<const P extends string>(prefix: P, uuid: z.ZodUUID): z.ZodCodec<z.ZodString, z.ZodUUID> {
   const wire = z
     .string()
     .regex(new RegExp(`^${prefix}_`))
@@ -45,7 +45,10 @@ export function extendZodWithTypeId(zod: typeof z): void {
   if (typeof zod.ZodUUID.prototype.typeid !== 'undefined') {
     return;
   }
-  zod.ZodUUID.prototype.typeid = function typeid<const P extends string>(this: z.ZodUUID, prefix: P) {
+  zod.ZodUUID.prototype.typeid = function typeid<const P extends string>(
+    this: z.ZodUUID,
+    prefix: P,
+  ): ReturnType<typeof typeIdCodec<P>> {
     // The receiver is the column's own declaration, so a `.describe()` / `.meta()` on it survives.
     return typeIdCodec(prefix, this);
   };

@@ -3,7 +3,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
 import { jsonApiContentNegotiation } from './content-negotiation.js';
 
-function appWithNegotiation() {
+function appWithNegotiation(): Hono {
   const app = new Hono();
   app.use('*', jsonApiContentNegotiation());
   app.get('/', (c) => c.json({ ok: true }));

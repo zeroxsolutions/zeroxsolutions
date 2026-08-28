@@ -35,4 +35,12 @@ export default [
       'no-irregular-whitespace': 'error',
     },
   },
+  {
+    files: ['**/*.ts', '**/*.tsx'],
+    rules: {
+      // Without one, a change inside a body rewrites the .d.ts a consumer compiles against.
+      // typescript-eslint ships this in no preset (8.63.0), so taking it is the house's own call.
+      '@typescript-eslint/explicit-function-return-type': 'error',
+    },
+  },
 ];

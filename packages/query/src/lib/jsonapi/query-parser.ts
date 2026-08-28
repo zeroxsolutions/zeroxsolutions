@@ -35,7 +35,7 @@ export function collectionQueryParser<FilterItem extends ZodType>(
 export function collectionQueryParser(permits?: CollectionQueryPermits): CollectionQueryParser<unknown>;
 export function collectionQueryParser(permits: CollectionQueryPermits = {}): CollectionQueryParser<unknown> {
   return {
-    parse(raw) {
+    parse(raw): GuardedCollectionQuery<unknown> {
       const unprocessable = unprocessableQueryParams(Object.keys(raw));
       if (unprocessable.length > 0) {
         const [first] = unprocessable as [string];

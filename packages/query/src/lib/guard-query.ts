@@ -19,7 +19,7 @@ export interface ParsedCollectionQuery {
   include: string[];
 }
 
-const refuse = (parameter: string, detail: string) => new QueryNotPermitted(parameter, detail);
+const refuse = (parameter: string, detail: string): QueryNotPermitted => new QueryNotPermitted(parameter, detail);
 
 const isGroup = <Leaf>(node: FilterTree<Leaf>): node is FilterTreeGroup<Leaf> =>
   typeof node === 'object' && node !== null && 'conjunction' in node;

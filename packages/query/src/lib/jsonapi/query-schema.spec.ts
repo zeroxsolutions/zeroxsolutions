@@ -15,7 +15,9 @@ const PERMITS: CollectionQueryPermits = {
 };
 
 /** What a document generator sees - the shape a route hands `request.query`. */
-const documented = (permits: CollectionQueryPermits) =>
+const documented = (
+  permits: CollectionQueryPermits,
+): { properties: Record<string, { description?: string }> } =>
   z.toJSONSchema(collectionQuerySchema(permits), { io: 'input' }) as {
     properties: Record<string, { description?: string }>;
   };

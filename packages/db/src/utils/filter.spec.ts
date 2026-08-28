@@ -9,7 +9,7 @@ import {
   sqliteTable,
   text as sqliteText,
 } from 'drizzle-orm/sqlite-core';
-import { drizzle as drizzleSqlite } from 'drizzle-orm/sqlite-proxy';
+import { drizzle as drizzleSqlite, type SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import type { FindAllOptions as D1FindAllOptions } from '../base/d1/repository.js';
@@ -43,7 +43,7 @@ const pgItems = pgTable('items', {
 });
 
 /** A real SQLite, so a condition that only type-checks is caught. */
-function sqliteDb() {
+function sqliteDb(): SqliteRemoteDatabase<Record<string, never>> {
   const raw = new DatabaseSync(':memory:');
   raw.exec('create table items (id text primary key, name text, price integer, tag text)');
   for (const row of ROWS) {
@@ -337,7 +337,8 @@ describe('the JSON spelling carries every operator shape this vocabulary defines
     filterItem: filterValueSchema,
   });
 
-  const only = (condition: unknown) => parser.parse({ filter: JSON.stringify([condition]) }).filter[0];
+  const only = (condition: unknown): ReturnType<typeof parser.parse>['filter'][number] =>
+    parser.parse({ filter: JSON.stringify([condition]) }).filter[0];
 
   it.each([
     ['a scalar', { field: 'name', operator: 'contains', value: 'Tur' }, { field: 'name', operator: 'contains', value: 'Tur' }],

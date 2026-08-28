@@ -59,7 +59,7 @@ export function bootstrap(
 
   if (tokens.eventHandler) {
     for (const handler of resolveFamily(scope, tokens.eventHandler)) {
-      bus.onEvent(handler.event, [(event) => handler.handle(event)]); // onEvent appends, so each handler still lands
+      bus.onEvent(handler.event, [(event): Promise<void> => handler.handle(event)]); // onEvent appends, so each handler still lands
     }
   }
 

@@ -16,7 +16,17 @@ export function jsonApiResource<A extends ZodType>(
   type: string,
   attributes: A,
   options: ResourceObjectOptions = {},
-) {
+): z.ZodObject<
+  {
+    type: z.ZodLiteral<string>;
+    id: z.ZodString;
+    attributes: A;
+    relationships: z.ZodOptional<ZodType>;
+    links: z.ZodOptional<typeof resourceLinksSchema>;
+    meta: z.ZodOptional<typeof metaSchema>;
+  },
+  z.core.$strip
+> {
   return z.object({
     type: z.literal(type),
     id: z.string(),

@@ -1,4 +1,4 @@
-import type { AnySQLiteColumn} from 'drizzle-orm/sqlite-core';
+import type { AnySQLiteColumn, IndexBuilder} from 'drizzle-orm/sqlite-core';
 import { index, text } from 'drizzle-orm/sqlite-core';
 import { v7 as uuidv7 } from 'uuid';
 
@@ -25,7 +25,7 @@ export interface BaseTableShape {
 }
 
 /** Builds indexes over a table's created, updated and deleted timestamps, prefixed `idx_<tableName>_`. */
-export function defaultIndexedBaseColumns<T extends BaseTableShape>(table: T, tableName: string) {
+export function defaultIndexedBaseColumns<T extends BaseTableShape>(table: T, tableName: string): IndexBuilder[] {
   return [
     index(`idx_${tableName}_created_at`).on(table.createdAt),
     index(`idx_${tableName}_updated_at`).on(table.updatedAt),

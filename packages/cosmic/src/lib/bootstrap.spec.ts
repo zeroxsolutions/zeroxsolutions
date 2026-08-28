@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { container } from 'tsyringe';
+import { container, type DependencyContainer } from 'tsyringe';
 import { describe, expect, it } from 'vitest';
 import { bootstrap } from './bootstrap.js';
 import { DomainCommand } from './domain-command.js';
@@ -19,11 +19,11 @@ const EVENT_TOKEN = 'ctx.eventHandler';
  * A real container, not a fake: the tokens are resolved through tsyringe's own parent walk, and that
  * walk is what the wiring gets wrong when it is guessed rather than read.
  */
-const rootContainer = () => container.createChildContainer();
+const rootContainer = (): DependencyContainer => container.createChildContainer();
 
 const commandHandler = (record: unknown[]): ICommandHandler<CreateThing> => ({
   command: CreateThing,
-  handle: async (command) => {
+  handle: async (command): Promise<string> => {
     record.push(command);
     return 'thing-1';
   },
@@ -31,7 +31,7 @@ const commandHandler = (record: unknown[]): ICommandHandler<CreateThing> => ({
 
 const eventHandler = (record: unknown[]): IEventHandler<ThingCreated> => ({
   event: ThingCreated,
-  handle: async (event) => {
+  handle: async (event): Promise<void> => {
     record.push(event);
   },
 });

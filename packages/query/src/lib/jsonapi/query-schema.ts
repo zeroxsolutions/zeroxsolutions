@@ -4,9 +4,9 @@ import type { CollectionQueryPermits, FilterableField, GuardedCollectionQuery } 
 import { collectionQueryParser } from './query-parser.js';
 
 /** A query string carries text, so every declared parameter is an optional string. */
-const param = (description: string) => z.string().optional().describe(description);
+const param = (description: string): z.ZodOptional<z.ZodString> => z.string().optional().describe(description);
 
-const listing = (names: readonly string[]) => names.join('`, `');
+const listing = (names: readonly string[]): string => names.join('`, `');
 
 /**
  * Declares the query parameters a list endpoint accepts, off the same permit-list that guards it - so the document a
@@ -31,7 +31,12 @@ export function collectionQuerySchema<FilterItem extends ZodType>(
 export function collectionQuerySchema(
   permits?: CollectionQueryPermits,
 ): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedCollectionQuery<unknown>>>;
-export function collectionQuerySchema(permits: CollectionQueryPermits = {}) {
+export function collectionQuerySchema(
+  permits: CollectionQueryPermits = {},
+): z.ZodPipe<
+  z.ZodObject<Record<string, z.ZodOptional<z.ZodString>>, z.core.$loose>,
+  z.ZodTransform<GuardedCollectionQuery<unknown>, Record<string, string | undefined>>
+> {
   const { defaultLimit = 20, maxLimit = 100 } = permits;
   const shape: Record<string, z.ZodOptional<z.ZodString>> = {
     'page[offset]': param('Zero-based record offset.'),

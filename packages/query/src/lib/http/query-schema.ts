@@ -6,7 +6,10 @@ import { MalformedQueryParam } from '../query-error.js';
 import type { CollectionQueryPermits } from '../query-permits.js';
 
 /** Reads a family off its JSON text - a family that stops being JSON is what would force a grammar into this file. */
-const jsonParam = <T extends z.ZodType>(item: T, parameter: string) =>
+const jsonParam = <T extends z.ZodType>(
+  item: T,
+  parameter: string,
+): z.ZodPipe<z.ZodPipe<z.ZodString, z.ZodTransform<unknown, string>>, T> =>
   z
     .string()
     .transform((raw, ctx): unknown => {
@@ -38,7 +41,7 @@ const filterNodeSchema: z.ZodType<FilterTree<RawFilterCondition>> = z.lazy(() =>
   z.union([z.object({ conjunction: z.enum(['and', 'or']), children: z.array(filterNodeSchema) }), conditionSchema]),
 ) as z.ZodType<FilterTree<RawFilterCondition>>;
 
-const describe = (text: string) => text;
+const describe = (text: string): string => text;
 
 /**
  * Declares the query parameters a collection endpoint accepts in the JSON spelling, off the same permit-list that
@@ -62,7 +65,12 @@ export function collectionQuerySchema<FilterItem extends z.ZodType>(
 export function collectionQuerySchema(
   permits?: CollectionQueryPermits,
 ): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedCollectionQuery<unknown>>>;
-export function collectionQuerySchema(permits: CollectionQueryPermits = {}) {
+export function collectionQuerySchema(
+  permits: CollectionQueryPermits = {},
+): z.ZodPipe<
+  z.ZodObject<Record<string, z.ZodType>, z.core.$strict>,
+  z.ZodTransform<GuardedCollectionQuery<unknown>, Record<string, unknown>>
+> {
   const { defaultLimit = 20, maxLimit = 100 } = permits;
 
   const shape: Record<string, z.ZodType> = {

@@ -46,7 +46,7 @@ const app = new OpenAPIHono({ defaultHook: createValidationHook() })
   .openapi(createClassRoute, (c) => c.json({}, 201))
   .openapi(bookWindowRoute, (c) => c.json({}, 201));
 
-function post(path: string, json: unknown) {
+function post(path: string, json: unknown): Response | Promise<Response> {
   return app.request(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -29,7 +29,7 @@ describe('applyFields', () => {
     ],
   };
 
-  const attributesOf = (out: JsonApiDocument, index: number) =>
+  const attributesOf = (out: JsonApiDocument, index: number): unknown =>
     (out.data as { attributes: unknown }[])[index]?.attributes;
 
   it('narrows a targeted type to only the requested attributes', () => {

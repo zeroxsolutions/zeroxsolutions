@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { GuardedCollectionQuery } from '../collection-query.js';
 import { collectionQueryParser } from './query-parser.js';
 import { renderCollectionQuery } from './render-query.js';
 
@@ -39,7 +40,9 @@ describe('renderCollectionQuery', () => {
   });
 
   describe('round trip', () => {
-    const roundTrip = (query: Parameters<typeof renderCollectionQuery>[0]) => parser.parse(renderCollectionQuery(query));
+    const roundTrip = (
+      query: Parameters<typeof renderCollectionQuery>[0],
+    ): GuardedCollectionQuery<unknown> => parser.parse(renderCollectionQuery(query));
 
     it('carries a page window, sort clauses and a group of alternatives back unchanged', () => {
       const query = {

@@ -26,7 +26,16 @@ export function resourceDocument<A extends ZodType>(
   type: string,
   attributes: A,
   options?: DocumentOptions,
-) {
+): z.ZodObject<
+  {
+    data: ReturnType<typeof jsonApiResource<A>>;
+    included: z.ZodOptional<z.ZodArray<ZodType>>;
+    links: z.ZodOptional<typeof resourceLinksSchema>;
+    meta: z.ZodOptional<typeof metaSchema>;
+    jsonapi: z.ZodOptional<typeof jsonApiObjectSchema>;
+  },
+  z.core.$strip
+> {
   return z.object({
     data: jsonApiResource(type, attributes, options),
     included: z.array(options?.included ?? anyResourceObjectSchema).optional(),
@@ -41,7 +50,16 @@ export function resourceCollectionDocument<A extends ZodType>(
   type: string,
   attributes: A,
   options?: DocumentOptions,
-) {
+): z.ZodObject<
+  {
+    data: z.ZodArray<ReturnType<typeof jsonApiResource<A>>>;
+    included: z.ZodOptional<z.ZodArray<ZodType>>;
+    links: z.ZodOptional<typeof paginationLinksSchema>;
+    meta: z.ZodOptional<typeof metaSchema>;
+    jsonapi: z.ZodOptional<typeof jsonApiObjectSchema>;
+  },
+  z.core.$strip
+> {
   return z.object({
     data: z.array(jsonApiResource(type, attributes, options)),
     included: z.array(options?.included ?? anyResourceObjectSchema).optional(),

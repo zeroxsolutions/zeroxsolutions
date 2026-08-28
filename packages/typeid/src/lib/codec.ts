@@ -9,10 +9,10 @@ export type DecodeResult =
 /**
  * Encode a uuid v7 as a prefixed, K-sortable TypeID: `encode('user', uuid) -> 'user_01h...'`.
  *
- * The return type is left inferred on purpose: `typeid-js@1.2.0` types `TypeID.toString()` as
- * `` `${P}_${string}` ``, and annotating it `string` here would widen that away for every caller.
+ * The return type restates what `typeid-js@1.2.0` types `TypeID.toString()` as, its empty-prefix
+ * branch included; annotating it `string` here would widen that away for every caller.
  */
-export function encode<const P extends string>(prefix: P, uuid: string) {
+export function encode<const P extends string>(prefix: P, uuid: string): P extends '' ? string : `${P}_${string}` {
   return TypeID.fromUUID(prefix, uuid).toString();
 }
 
