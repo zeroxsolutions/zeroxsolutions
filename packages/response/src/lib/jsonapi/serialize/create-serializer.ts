@@ -23,11 +23,17 @@ export interface RequestedDocumentShape {
  * ts-japi 1.12.3 honours an all-`1` projection as a whitelist and an all-`0` one as a blacklist, but a
  * MIXED one as neither: `{a:1,b:0}` emits both `a` and `b` (measured 2026-08-28). A `0` is answered
  * `false` here regardless, so the projection built below is only ever a whitelist.
+ *
+ * An EMPTY projection emits no attribute at all in that version (measured 2026-08-28), so it is a
+ * whitelist of nothing rather than a blacklist of nothing - which is why the blacklist reading below
+ * requires the projection to list something.
  */
 function publishes(projection: SerializerConfig['projection'], name: string): boolean {
   if (projection == null) return true;
   if (projection[name] === 0) return false;
-  return projection[name] === 1 || Object.values(projection).every((value) => value !== 1);
+  if (projection[name] === 1) return true;
+  const configured = Object.values(projection);
+  return configured.length > 0 && configured.every((value) => value !== 1);
 }
 
 /** Keeps the named relators, preserving whichever of ts-japi's three forms was given. */

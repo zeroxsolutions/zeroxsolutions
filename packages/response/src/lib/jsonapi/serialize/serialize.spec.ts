@@ -39,6 +39,14 @@ describe('sparse fieldsets restrict the document', () => {
     expect(attributesOf(doc)).toEqual({});
   });
 
+  it('publishes nothing for an empty projection, which a fieldset cannot widen', async () => {
+    const doc = await serializeResource(
+      createSerializer('students', { projection: {} }, { fields: { students: ['displayName'] } }),
+      row,
+    );
+    expect(attributesOf(doc)).toEqual({});
+  });
+
   it('leaves a type the request did not mention unrestricted', async () => {
     const doc = await serializeResource(
       createSerializer('students', { projection }, { fields: { orders: ['total'] } }),
