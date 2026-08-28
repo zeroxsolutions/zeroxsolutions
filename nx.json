@@ -72,7 +72,8 @@
     "projectsRelationship": "independent",
     "version": {
       "fallbackCurrentVersionResolver": "disk",
-      "conventionalCommits": true
+      "conventionalCommits": true,
+      "preVersionCommand": "pnpm nx run-many -t build"
     },
     "git": {
       "commit": true,
@@ -81,7 +82,10 @@
     "changelog": {
       "workspaceChangelog": false,
       "projectChangelogs": true
-    }
+    },
+    "projects": [
+      "packages/*"
+    ]
   },
   "analytics": false
 }
