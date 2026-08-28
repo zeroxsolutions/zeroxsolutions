@@ -1,3 +1,21 @@
+## 0.4.0 (2026-08-28)
+
+### 💅 Refactors
+
+- ⚠️  **typeid:** drop the type-to-prefix registry ([9b4fc72](https://github.com/zeroxsolutions/zeroxsolutions/commit/9b4fc72))
+- state an explicit return type on every function ([8ee4264](https://github.com/zeroxsolutions/zeroxsolutions/commit/8ee4264))
+
+### ⚠️  Breaking Changes
+
+- **typeid:** drop the type-to-prefix registry  ([9b4fc72](https://github.com/zeroxsolutions/zeroxsolutions/commit/9b4fc72))
+  `createTypeIdRegistry` and `TypeIdRegistry` are removed.
+  Declare the boundary on the field with `z.uuid().typeid(prefix)` and encode the
+  payload with `z.encode(schema, row)`.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.3.0 (2026-08-17)
 
 This was a version bump only for @zeroxsolutions/typeid to align it with other projects, there were no code changes.
