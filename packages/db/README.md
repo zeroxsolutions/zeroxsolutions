@@ -24,7 +24,7 @@ it - two projects resolving two versions of one toolkit is the failure that avoi
 
 ```
 # .npmrc
-@zeroxsolutions:registry=https://npm.chiselart.dev
+@zeroxsolutions:registry=https://npm.zeroxsolutions.com
 ```
 
 ```sh

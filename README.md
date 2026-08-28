@@ -41,7 +41,7 @@ installing:
 
 ```
 # .npmrc in the consuming repo (or ~/.npmrc)
-@zeroxsolutions:registry=https://npm.chiselart.dev
+@zeroxsolutions:registry=https://npm.zeroxsolutions.com
 ```
 
 Pin the version once in that repo's `pnpm-workspace.yaml` catalog and reference `catalog:`
