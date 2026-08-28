@@ -1,3 +1,17 @@
+## 3.2.10 (2026-08-28)
+
+### 💅 Refactors
+
+- state an explicit return type on every function ([8ee4264](https://github.com/zeroxsolutions/zeroxsolutions/commit/8ee4264))
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/cosmic to 0.3.0
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 3.2.9 (2026-08-28)
 
 ### 🧱 Updated Dependencies

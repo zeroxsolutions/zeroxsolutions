@@ -1,3 +1,20 @@
+## 0.3.0 (2026-08-28)
+
+### 💅 Refactors
+
+- ⚠️  **cosmic:** drop the Brand type ([ebe6764](https://github.com/zeroxsolutions/zeroxsolutions/commit/ebe6764))
+- state an explicit return type on every function ([8ee4264](https://github.com/zeroxsolutions/zeroxsolutions/commit/8ee4264))
+
+### ⚠️  Breaking Changes
+
+- **cosmic:** drop the Brand type  ([ebe6764](https://github.com/zeroxsolutions/zeroxsolutions/commit/ebe6764))
+  the Brand type is no longer exported. Declare an id as
+  `z.uuid().brand<'XId'>()` and infer its type from that schema.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.2.1 (2026-08-28)
 
 This was a version bump only for @zeroxsolutions/cosmic to align it with other projects, there were no code changes.
