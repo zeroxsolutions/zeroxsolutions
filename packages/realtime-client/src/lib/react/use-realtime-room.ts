@@ -1,0 +1,276 @@
+import type { RemoteTrack, ServerMessage } from '@zeroxsolutions/realtime';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import { describeLocalTracks } from '../state/local-tracks.js';
+import { initialRoomState, reduceRoomState } from '../state/room-state.js';
+import type { RoomState } from '../state/types.js';
+import { SignalingClient } from '../transport/signaling-client.js';
+
+/** The connection lifecycle the room UI branches on, simplified for the client. */
+export type RoomConnectionStatus = 'connecting' | 'joined' | 'error' | 'left';
+
+/** A room-connect failure the UI maps to copy - a permission denial, the participant cap, or a generic fault. */
+export type RoomConnectionError = 'forbidden' | 'full' | 'generic';
+
+/** The view model the room UI renders - presence state plus the local + remote media and the participant controls. */
+export interface RoomConnection {
+  status: RoomConnectionStatus;
+  error: RoomConnectionError | null;
+  state: RoomState;
+  localStream: MediaStream | null;
+  remoteStreams: ReadonlyMap<string, MediaStream>;
+  isMuted: boolean;
+  isCameraOff: boolean;
+  toggleMute: () => void;
+  toggleCamera: () => void;
+  leave: () => void;
+  rejoin: () => void;
+}
+
+export interface UseRealtimeRoomOptions {
+  /** Resolve the presigned WebSocket URL. The product issues the ticket; this hook never calls an endpoint. */
+  readonly resolveUrl: () => Promise<string>;
+  /**
+   * Which advertised tracks to pull. `true` subscribes to every one, which makes egress N(N-1) in a room of
+   * N - a cost the product owns, so a predicate narrows it.
+   *
+   * @defaultValue true
+   */
+  readonly autoSubscribe?: boolean | ((track: RemoteTrack) => boolean);
+}
+
+/** Whether a resolveUrl rejection carries a 403 - the only failure the caller sees mapped differently from a generic fault. */
+function isForbidden(caught: unknown): boolean {
+  return (
+    typeof caught === 'object' &&
+    caught !== null &&
+    'status' in caught &&
+    (caught as { status: unknown }).status === 403
+  );
+}
+
+/** Drives the room's real-time connection, the one impure adapter to the browser's media/signaling systems; the mockable seam the room UI injects. */
+export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection {
+  const [state, setState] = useState<RoomState>(initialRoomState);
+  const [status, setStatus] = useState<RoomConnectionStatus>('connecting');
+  const [error, setError] = useState<RoomConnectionError | null>(null);
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStreams, setRemoteStreams] = useState<ReadonlyMap<string, MediaStream>>(new Map());
+  const [isMuted, setIsMuted] = useState(false);
+  const [isCameraOff, setIsCameraOff] = useState(false);
+  // An epoch bumped by rejoin() so the connect effect re-runs after a deliberate leave, without unmounting.
+  const [epoch, setEpoch] = useState(0);
+
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const socketRef = useRef<SignalingClient | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  // The remote tracks asked to pull, in order, correlated to the tracks that arrive on `pc.ontrack`.
+  const pendingSubscriptionsRef = useRef<RemoteTrack[]>([]);
+  // A latest ref so the connect effect (keyed only on the rejoin epoch) always reads the current options.
+  const optionsRef = useRef(options);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
+
+  // Close everything the connect effect opened; reads the refs rather than the effect's own locals because `leave()` is an event handler that must not re-run the effect.
+  const teardown = useCallback((): void => {
+    socketRef.current?.close();
+    pcRef.current?.close();
+    localStreamRef.current?.getTracks().forEach((track) => track.stop());
+    pendingSubscriptionsRef.current = [];
+    socketRef.current = null;
+    pcRef.current = null;
+    localStreamRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let socket: SignalingClient | null = null;
+    let pc: RTCPeerConnection | null = null;
+    let stream: MediaStream | null = null;
+
+    const publish = async (): Promise<void> => {
+      if (pc === null || stream === null || socket === null) {
+        return;
+      }
+      for (const track of stream.getTracks()) {
+        pc.addTrack(track, stream);
+      }
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socket.send({ type: 'publish', sdp: offer.sdp ?? '', tracks: describeLocalTracks(pc.getTransceivers()) });
+      if (!cancelled) {
+        setStatus('joined');
+      }
+    };
+
+    const subscribe = async (track: RemoteTrack): Promise<void> => {
+      pendingSubscriptionsRef.current.push(track);
+      socket?.send({ type: 'subscribe', track });
+    };
+
+    // The SFU's SDP answer routes by the negotiation it completes: a publish answer completes our offer, a subscribe answer is the SFU's offer we answer via `renegotiate`.
+    const applyAnswer = async (message: Extract<ServerMessage, { type: 'answer' }>): Promise<void> => {
+      if (pc === null) {
+        return;
+      }
+      if (message.context === 'subscribe') {
+        await pc.setRemoteDescription({ type: 'offer', sdp: message.sdp });
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socket?.send({ type: 'renegotiate', sdp: answer.sdp ?? '' });
+        return;
+      }
+      await pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
+    };
+
+    const handleMessage = (message: ServerMessage): void => {
+      setState((prev) => reduceRoomState(prev, message));
+      switch (message.type) {
+        case 'welcome':
+          void publish();
+          break;
+        case 'track-available': {
+          const policy = optionsRef.current.autoSubscribe;
+          const wanted =
+            policy === undefined || policy === true || (typeof policy === 'function' && policy(message.track));
+          if (wanted) {
+            void subscribe(message.track);
+          }
+          break;
+        }
+        case 'answer':
+          void applyAnswer(message);
+          break;
+        case 'participant-left':
+          setRemoteStreams((prev) => {
+            const next = new Map(prev);
+            next.delete(message.userId);
+            return next;
+          });
+          break;
+        case 'error':
+          if (!cancelled) {
+            setError(message.code === 'room-full' ? 'full' : 'generic');
+            setStatus('error');
+          }
+          break;
+        default:
+          break;
+      }
+    };
+
+    // A pulled remote track arrives here and attaches to the owning participant's stream, FIFO-correlated to the subscribe requests.
+    const handleTrack = (event: RTCTrackEvent): void => {
+      const owner = pendingSubscriptionsRef.current.shift();
+      if (owner === undefined) {
+        return;
+      }
+      setRemoteStreams((prev) => {
+        const next = new Map(prev);
+        const existing = next.get(owner.ownerUserId) ?? new MediaStream();
+        existing.addTrack(event.track);
+        next.set(owner.ownerUserId, existing);
+        return next;
+      });
+    };
+
+    const connect = async (): Promise<void> => {
+      setStatus('connecting');
+      setError(null);
+      try {
+        const url = await optionsRef.current.resolveUrl();
+        if (cancelled) {
+          return;
+        }
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        localStreamRef.current = stream;
+        setLocalStream(stream);
+        setIsMuted(false);
+        setIsCameraOff(false);
+
+        pc = new RTCPeerConnection();
+        pc.addEventListener('track', handleTrack);
+        pcRef.current = pc;
+
+        socket = new SignalingClient(url, {
+          onOpen: (): void => socket?.send({ type: 'join' }),
+          onMessage: handleMessage,
+          onClose: (): void => {
+            if (!cancelled) {
+              setStatus('left');
+            }
+          },
+          onError: (): void => {
+            if (!cancelled) {
+              setError('generic');
+              setStatus('error');
+            }
+          },
+        });
+        socketRef.current = socket;
+      } catch (caught) {
+        if (!cancelled) {
+          setError(isForbidden(caught) ? 'forbidden' : 'generic');
+          setStatus('error');
+        }
+      }
+    };
+    void connect();
+
+    return (): void => {
+      cancelled = true;
+      teardown();
+    };
+    // The effect is keyed only on the rejoin epoch, read through the stable `optionsRef`, so a re-render never reconnects on its own.
+  }, [epoch, teardown]);
+
+  const toggleMute = (): void => {
+    const next = !isMuted;
+    localStreamRef.current?.getAudioTracks().forEach((track) => {
+      track.enabled = !next;
+    });
+    setIsMuted(next);
+  };
+
+  const toggleCamera = (): void => {
+    const next = !isCameraOff;
+    localStreamRef.current?.getVideoTracks().forEach((track) => {
+      track.enabled = !next;
+    });
+    setIsCameraOff(next);
+  };
+
+  const leave = (): void => {
+    socketRef.current?.send({ type: 'leave' });
+    teardown();
+    setLocalStream(null);
+    setRemoteStreams(new Map());
+    setStatus('left');
+  };
+
+  const rejoin = (): void => {
+    setState(initialRoomState);
+    setRemoteStreams(new Map());
+    setLocalStream(null);
+    setEpoch((value) => value + 1);
+  };
+
+  return {
+    status,
+    error,
+    state,
+    localStream,
+    remoteStreams,
+    isMuted,
+    isCameraOff,
+    toggleMute,
+    toggleCamera,
+    leave,
+    rejoin,
+  };
+}
