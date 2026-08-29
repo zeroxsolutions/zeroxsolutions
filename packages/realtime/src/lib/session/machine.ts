@@ -1,4 +1,4 @@
-import { clientMessageSchema, type ClientMessage, type Participant } from '../protocol/index.js';
+import { clientMessageSchema, type ClientMessage, type Participant, type RemoteTrack } from '../protocol/index.js';
 import type { IRealtimeProvider } from '../provider/index.js';
 import {
   departureDispatches,
@@ -45,10 +45,18 @@ const selfError = (code: string, detail: string): Dispatch[] => [
   { audience: 'self', message: { type: 'error', code, detail } },
 ];
 
+/** Whether the room advertised the track a pull names. The SFU session and track name are compared because they are the pair that reaches the provider. */
+const advertises = (tracks: readonly RemoteTrack[], wanted: RemoteTrack): boolean =>
+  tracks.some((track) => track.sfuSessionId === wanted.sfuSessionId && track.trackName === wanted.trackName);
+
 export function createRealtime(config: RealtimeConfig): Realtime {
   const { provider } = config;
 
-  async function broker(frame: MediaFrame, connection: PresenceConnection): Promise<FrameResult> {
+  async function broker(
+    frame: MediaFrame,
+    connection: PresenceConnection,
+    others: readonly PresenceConnection[],
+  ): Promise<FrameResult> {
     const { sfuSessionId } = connection.participant;
     try {
       switch (frame.type) {
@@ -65,6 +73,13 @@ export function createRealtime(config: RealtimeConfig): Realtime {
           };
         }
         case 'subscribe': {
+          // The frame's own `sfuSessionId` and `trackName` are the room's to determine, never the caller's:
+          // it may only pull what the room advertised to it, which is the same table `join` sends. Without
+          // this the pair goes straight to the SFU, so a participant reaches any track in the app whose
+          // session and name it can guess or saw in a room it has since left.
+          if (!advertises(publishedTracksOf(others), frame.track)) {
+            return { dispatches: selfError('unknown-track', 'no such track in this room') };
+          }
           const result = await provider.subscribeTrack({
             sessionId: sfuSessionId,
             remoteSessionId: frame.track.sfuSessionId,
@@ -124,7 +139,7 @@ export function createRealtime(config: RealtimeConfig): Realtime {
         case 'publish':
         case 'subscribe':
         case 'renegotiate':
-          return broker(message, connection);
+          return broker(message, connection, others);
       }
     },
 

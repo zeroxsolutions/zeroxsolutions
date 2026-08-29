@@ -36,12 +36,15 @@ A client establishes a WebSocket connection through a routing hop: `realtimeUpgr
 returns a handler that takes a request and a room key, checks for the upgrade header, and dispatches to
 the room Durable Object by name.
 
-## Unrecognized frames
+## Refused frames
 
-When a frame does not parse against the signaling schema, the machine answers with
-`{ type: 'error', code: 'bad-message', detail: 'unrecognized signaling message' }`.
-The connection stays open - a frame that arrives later must not change behavior as a result.
-Never a close, never a throw.
+Every refusal is an error frame on an open connection. Never a close, never a throw.
+
+| Frame | Answer |
+| --- | --- |
+| one that does not parse against the signaling schema | `{ type: 'error', code: 'bad-message', detail: 'unrecognized signaling message' }` - a frame that arrives later must not change behavior as a result |
+| a `subscribe` naming a track the room never advertised to the caller | `{ type: 'error', code: 'unknown-track', detail: 'no such track in this room' }` - which SFU session and track a pull reaches the provider with is the room's to determine, not the caller's |
+| one the SFU refuses | `{ type: 'error', code: 'media-failed' }` - a failed negotiation is recoverable, so the room stays up |
 
 ## What it does not own
 

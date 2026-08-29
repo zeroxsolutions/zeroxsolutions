@@ -1,14 +1,24 @@
 import { createRealtime } from './machine.js';
 import type { Realtime } from './machine.js';
 import type { IRealtimeProvider } from '../provider/index.js';
-import type { Participant } from '../protocol/index.js';
+import type { Participant, RemoteTrack } from '../protocol/index.js';
 import type { PresenceConnection } from '../presence/index.js';
 
 const participant = (userId: string): Participant => ({ userId, displayName: userId, sfuSessionId: `sfu-${userId}` });
-const connection = (userId: string, joined: boolean): PresenceConnection => ({
+const connection = (
+  userId: string,
+  joined: boolean,
+  publishedTracks: readonly RemoteTrack[] = [],
+): PresenceConnection => ({
   participant: participant(userId),
   joined,
-  publishedTracks: [],
+  publishedTracks,
+});
+const trackOf = (userId: string, trackName: string): RemoteTrack => ({
+  ownerUserId: userId,
+  sfuSessionId: `sfu-${userId}`,
+  trackName,
+  kind: 'video',
 });
 
 const provider = (overrides: Partial<IRealtimeProvider> = {}): IRealtimeProvider =>
@@ -57,6 +67,46 @@ describe('createRealtime onFrame', () => {
     expect(result.dispatches[0]).toEqual({
       audience: 'self',
       message: { type: 'answer', context: 'publish', sdp: 'answer-sdp' },
+    });
+  });
+
+  it('brokers a subscribe for a track the room advertised', async () => {
+    const track = trackOf('bob', 'cam');
+    const result = await realtime().onFrame({ type: 'subscribe', track }, connection('alice', true), [
+      connection('bob', true, [track]),
+    ]);
+
+    expect(result.dispatches).toEqual([
+      { audience: 'self', message: { type: 'answer', context: 'subscribe', sdp: 'sfu-offer' } },
+    ]);
+  });
+
+  it('refuses a subscribe for a track the room never advertised', async () => {
+    const pull = vi.fn(async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }));
+    const result = await realtime(provider({ subscribeTrack: pull })).onFrame(
+      { type: 'subscribe', track: trackOf('bob', 'cam') },
+      connection('alice', true),
+      [connection('bob', true)],
+    );
+
+    expect(result.close).toBeUndefined();
+    expect(result.dispatches).toEqual([
+      { audience: 'self', message: { type: 'error', code: 'unknown-track', detail: 'no such track in this room' } },
+    ]);
+    // The refusal is what stops the pull: without it the caller names any SFU session and track it can guess.
+    expect(pull).not.toHaveBeenCalled();
+  });
+
+  it('refuses a subscribe naming a track published by a connection that has not joined', async () => {
+    const track = trackOf('bob', 'cam');
+    const result = await realtime().onFrame({ type: 'subscribe', track }, connection('alice', true), [
+      connection('bob', false, [track]),
+    ]);
+
+    expect(result.dispatches[0].message).toEqual({
+      type: 'error',
+      code: 'unknown-track',
+      detail: 'no such track in this room',
     });
   });
 
