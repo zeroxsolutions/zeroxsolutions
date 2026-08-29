@@ -23,6 +23,7 @@ the consuming repo's catalog. Each package's own README is the current surface.
 | [`query`](./packages/query) | `.` `./http` `./jsonapi` | The list query for a collection read: one permit-list declaration and one guard (`.`), in two wire spellings that export the same names and produce the same result - plain JSON, read by zod alone (`./http`), and JSON:API bracket params, read by a tokenizer (`./jsonapi`). |
 | [`jsonapi`](./packages/jsonapi) | `.` `./server` `./client` | The JSON:API v1.1 **envelope** toolkit, for a product that answers that media type: the zod document/resource schemas and the `errors[]` builder (`.`); ts-japi serialization and content negotiation (`./server`); jsona deserialization (`./client`). The query families are `query/jsonapi`'s. |
 | [`routing`](./packages/routing) | `.` | Typed static/dynamic route builders and matchers over path-to-regexp. Isomorphic. |
+| [`realtime`](./packages/realtime) | `.` `./server` `./cloudflare` | The WebRTC SFU room mechanism: the signaling wire contract (`.`); a runtime-free room session machine and the provider port (`./server`); the Cloudflare Realtime SFU impl, the Durable Object base and the upgrade hop (`./cloudflare`). Owns no table and ships no CLI. |
 | [`typeid`](./packages/typeid) | `.` `./zod` | The TypeID codec over uuid v7, plus the optional zod entry that adds `.typeid(prefix)` to `z.uuid()`. |
 
 `cosmic` and `db` are backend-only; the rest are consumed on both sides of the wire.
