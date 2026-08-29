@@ -4,6 +4,12 @@ The browser half of the realtime room: a caller-driven WebSocket adapter over th
 signaling channel, a pure reducer that folds inbound frames into room state, local-track
 description helpers, and a React binding that owns the whole connection lifecycle.
 
+## Install
+
+```sh
+pnpm add @zeroxsolutions/realtime-client
+```
+
 ## Entry points
 
 Two subpaths.
@@ -32,6 +38,8 @@ const socket = new SignalingClient(ticketUrl, {
     state = reduceRoomState(state, message);
   },
 });
+
+declare const ticketUrl: string;
 ```
 
 `reduceRoomState` is pure and idempotent for presence, so replaying a message a reconnect
@@ -62,10 +70,15 @@ declare function fetchRoomTicket(sessionId: string): Promise<{ url: string }>;
 every participant pulls every other participant's tracks. Pass a predicate to narrow it:
 
 ```ts
+import { useRealtimeRoom } from '@zeroxsolutions/realtime-client/react';
+
 useRealtimeRoom({
   resolveUrl,
   autoSubscribe: (track) => track.ownerUserId === activeSpeakerId,
 });
+
+declare const resolveUrl: () => Promise<string>;
+declare const activeSpeakerId: string;
 ```
 
 That is a cost decision, not a correctness one - the default is correct-and-simple, and the
