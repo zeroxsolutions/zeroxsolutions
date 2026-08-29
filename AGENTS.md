@@ -50,6 +50,21 @@ up:
   registry - which is how `db@3.2.6` came to exist as a tag before it existed as a package. Read the
   versioning half, and publish anything it bumped: `nx release publish --projects=<the dependent>`.
 
+**A scopeless `fix!` bumps every package it touched, and only one of them broke.** `eef5e7a`
+("send and accept only the two fields a subscribe needs") carries no scope and changes files under
+both `packages/realtime/` and `packages/realtime-client/`, and nx resolves a commit's type per
+project from the files it touched - so both projects resolve the breaking bump. Only
+`@zeroxsolutions/realtime` earned it: the change is to its wire contract, where
+`subscribedTrackSchema` and `localTrackSchema` stopped trimming an undeclared key and started
+refusing it. `@zeroxsolutions/realtime-client`'s public API is untouched by that commit and it talks
+to a room on either side of the change, so its breaking bump is an artifact of the commit's shape.
+
+The history is pushed, so this is documented rather than rewritten, and there is nothing to fix at
+release time: `--projects` does not scope a version bump, and the rule directly below forbids the
+hand-edit that would look like a repair. Expect the bump, and say in the client's changelog entry
+that the breaking note beneath it belongs to the other package - a consumer upgrading
+`@zeroxsolutions/realtime-client` alone has nothing to change.
+
 **Never move a version by hand, and that includes correcting one.** The tag is where `nx release`
 reads the current version from, so a `chore(release)` commit editing `version` publishes something it
 never recorded - and the cost lands on the *next* release rather than that one. `jsonapi@0.7.0` and

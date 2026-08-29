@@ -94,6 +94,41 @@ bytes - otherwise the two disagree about the same frame, since only ASCII costs 
 SDP of 65536 CJK code points is 65536 code units and 196608 bytes: schema-legal, and a frame carrying it is
 accepted whether the client sent it as text or as bytes.
 
+## One frame at a time
+
+A room handles one signaling frame to completion before the next is delivered to it, its own other
+sockets included. `webSocketMessage` reads the socket's attachment, awaits the SFU and writes the
+attachment back, and only a STORAGE operation closes a Durable Object's input gate - a `fetch` does
+not, and `serializeAttachment` is not one either. So the handler runs inside
+`ctx.blockConcurrencyWhile`.
+
+That is what makes the advertised-track cap hold, and what makes every `track-available` the room
+sends one its own table will honour on a pull. Gating publish on membership is not enough on its own,
+which is what an earlier round claimed: measured under workerd, five publishes sent back to back on
+one joined socket each passed the cap check against a table none of them had written yet, so 40
+tracks reached the SFU and 40 advertisements reached the peers against a table holding 8 - and 32 of
+those advertisements would have answered `unknown-track`.
+
+The cost is that the block is object-wide, so a second participant's frame waits behind the first
+participant's SFU round trip: a room's signaling throughput is one SFU round trip per frame. A room
+carries signaling only - media never passes through it - but that is the ceiling to size one against.
+
+## Deployment order
+
+**Ship `@zeroxsolutions/realtime-client` before this package, never the other way round.** A room
+running the current wire contract refuses every `subscribe` a client built before it sends: that
+client echoed back the whole four-field advertisement it was answering, and `subscribedTrackSchema`
+now refuses an undeclared key rather than trimming it. The answer is `bad-message` on an open
+connection, so nothing crashes and no error reaches a log - every participant joins, publishes, and
+appears in the roster, and no participant ever receives another's media.
+
+The reverse pairing is safe: a client sending the two fields is accepted by a room whose schema
+trimmed the other two anyway.
+
+Nothing enforces the order. `@zeroxsolutions/realtime` is a peer dependency of the client, so an app
+resolves one copy of the wire contract at install time - but the room it opens a socket to is
+deployed separately, and no install-time constraint says which version is on the other end.
+
 ## What it does not own
 
 The package owns no database table, no migration, no ORM integration, and no CLI - a product

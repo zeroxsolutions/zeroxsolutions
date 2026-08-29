@@ -101,6 +101,25 @@ A peer dependency turns that into an install-time constraint instead of a runtim
 consuming app resolves one copy of the protocol types, at a version both packages agree on, and
 a mismatched range fails `pnpm install` rather than a WebSocket handshake in production.
 
+## Deployment order
+
+**Ship this package before `@zeroxsolutions/realtime`, never the other way round.** A room running
+the current wire contract refuses every `subscribe` a client built before it sends: that client
+echoed back the whole four-field advertisement it was answering, and the room's
+`subscribedTrackSchema` now refuses an undeclared key rather than trimming it. The answer is
+`bad-message` on an open connection, so nothing crashes and no error reaches a log - every
+participant joins, publishes, and appears in the roster, and no participant ever receives another's
+media.
+
+The reverse pairing is safe: a client sending the two fields is accepted by a room whose schema
+trimmed the other two anyway. So a rollout that puts the client out first is correct at every point
+in between, and one that puts the room out first is broken for as long as it takes the client to
+follow.
+
+Nothing enforces the order. The peer dependency above resolves one copy of the wire contract inside
+the app's own bundle; the room the app opens a socket to is deployed separately, and no install-time
+constraint says which version is on the other end.
+
 ## What it does not own
 
 No table, no migration, no ORM, no CLI. Who joined a room, who left, and what a product records
