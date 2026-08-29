@@ -32,9 +32,11 @@ export class SignalingRoom extends RealtimeRoom<AppBindings> {
 }
 ```
 
-A client establishes a WebSocket connection through a routing hop: `realtimeUpgrade({ room: env.SignalingRoom })`
+A client establishes a WebSocket connection through a routing hop: `realtimeUpgrade({ room: env.ROOM })`
 returns a handler that takes a request and a room key, checks for the upgrade header, and dispatches to
-the room Durable Object by name.
+the room Durable Object by name. `room` is the Durable Object *namespace binding* -
+`"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "SignalingRoom" }] }` in
+`wrangler.jsonc` - not the class the binding points at.
 
 ## Refused frames
 

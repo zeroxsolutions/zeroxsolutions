@@ -271,11 +271,11 @@ import { SignalingClient, reduceRoomState, initialRoomState, type RoomState } fr
 
 let state: RoomState = initialRoomState;
 const socket = new SignalingClient(ticketUrl, {
+  onOpen: () => socket.send({ type: 'join' }),
   onMessage: (message) => {
     state = reduceRoomState(state, message);
   },
 });
-socket.send({ type: 'join' });
 ```
 
 **Deferred: the imperative facade.** This section originally specified `createRealtimeClient()`

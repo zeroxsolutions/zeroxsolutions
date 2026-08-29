@@ -21,16 +21,19 @@ const trackOf = (userId: string, trackName: string): RemoteTrack => ({
   kind: 'video',
 });
 
+// Annotated rather than inlined into the cast below: the overrides need that cast to widen the spread, and
+// the cast is what let two of these results drift from the shapes the port declares.
+const stubProvider: IRealtimeProvider = {
+  appId: 'app-1',
+  createSession: async () => ({ sessionId: 'sfu-1' }),
+  publishTracks: async () => ({ answerSdp: 'answer-sdp', trackNames: [] }),
+  subscribeTrack: async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }),
+  renegotiate: async () => undefined,
+  closeTracks: async () => undefined,
+};
+
 const provider = (overrides: Partial<IRealtimeProvider> = {}): IRealtimeProvider =>
-  ({
-    appId: 'app-1',
-    createSession: async () => ({ sessionId: 'sfu-1' }),
-    publishTracks: async () => ({ answerSdp: 'answer-sdp', tracks: [] }),
-    subscribeTrack: async () => ({ offerSdp: 'sfu-offer' }),
-    renegotiate: async () => undefined,
-    closeTracks: async () => undefined,
-    ...overrides,
-  }) as IRealtimeProvider;
+  ({ ...stubProvider, ...overrides }) as IRealtimeProvider;
 
 const realtime = (p = provider()): Realtime => createRealtime({ provider: p, identity: { header: 'X-User-Id' } });
 
