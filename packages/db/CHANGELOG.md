@@ -1,3 +1,10 @@
+## 3.2.11 (2026-08-29)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/cosmic to 0.3.1
+- Updated @zeroxsolutions/query to 0.2.1
+
 ## 3.2.10 (2026-08-28)
 
 ### 💅 Refactors

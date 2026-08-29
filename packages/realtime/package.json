@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/realtime",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -8,15 +8,43 @@
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "files": ["dist", "README.md", "CHANGELOG.md", "!**/*.tsbuildinfo"],
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
   "exports": {
     "./package.json": "./package.json",
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" },
-    "./server": { "types": "./dist/server.d.ts", "import": "./dist/server.js", "default": "./dist/server.js" },
-    "./cloudflare": { "types": "./dist/cloudflare.d.ts", "workerd": "./dist/cloudflare.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/cloudflare.d.ts",
+      "workerd": "./dist/cloudflare.js"
+    }
   },
-  "dependencies": { "tslib": "^2.3.0" },
-  "peerDependencies": { "zod": "^4.0.0", "@cloudflare/workers-types": "^5.0.0" },
-  "peerDependenciesMeta": { "@cloudflare/workers-types": { "optional": true } },
-  "devDependencies": { "@cloudflare/vitest-plugin": "^1.1.2", "@cloudflare/workers-types": "^5.20260829.1" }
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "zod": "^4.0.0",
+    "@cloudflare/workers-types": "^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.1.2",
+    "@cloudflare/workers-types": "^5.20260829.1"
+  }
 }

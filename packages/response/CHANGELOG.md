@@ -1,3 +1,13 @@
+## 0.2.2 (2026-08-29)
+
+### 💅 Refactors
+
+- state an explicit return type on every function ([8ee4264](https://github.com/zeroxsolutions/zeroxsolutions/commit/8ee4264))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.2.1 (2026-08-28)
 
 ### 🚀 Features
