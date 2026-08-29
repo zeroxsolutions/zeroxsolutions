@@ -101,6 +101,12 @@ A peer dependency turns that into an install-time constraint instead of a runtim
 consuming app resolves one copy of the protocol types, at a version both packages agree on, and
 a mismatched range fails `pnpm install` rather than a WebSocket handshake in production.
 
+The range spans two majors - `>=0.1.0 <0.3.0` - and that is deliberate. This client sends what
+both `0.1.x` and `0.2.x` rooms accept, so a consumer can install it while still running the older
+room. Pinning it to one major would forbid exactly the install that makes the rollout below
+possible, and `nx release` refuses a release whose new version falls outside this range, so the
+two move together or not at all.
+
 ## Deployment order
 
 **Ship this package before `@zeroxsolutions/realtime`, never the other way round.** A room running
