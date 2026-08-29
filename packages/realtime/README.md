@@ -80,13 +80,19 @@ Every refusal is an error frame on an open connection. Never a close, never a th
 | one the SFU refuses | `{ type: 'error', code: 'media-failed', detail: '<publish\|subscribe\|renegotiate> negotiation failed' }` - a failed negotiation is recoverable, so the room stays up |
 | a `publish` taking the connection past the tracks it may advertise | `{ type: 'error', code: 'track-limit', detail: 'too many published tracks on this connection' }` - a connection's tracks are advertised until its socket drops and nothing removes one, so the table is bounded where it grows |
 
-The schema also bounds what one frame may carry: an SDP up to 65536 characters, at most 8 track
-descriptors on a publish and 8 advertised per connection, ids and track names up to 128 characters, and an
+The schema also bounds what one frame may carry: an SDP up to 65536 code units, at most 8 track
+descriptors on a publish and 8 advertised per connection, ids and track names up to 128 code units, and an
 SDP `mid` up to 16. Every frame and every shape nested in one is strict, so a key the contract does not
 declare is refused rather than dropped - a `subscribe` echoing back the four-field advertisement it is
 answering names two slots the room determines, and is refused for them. The whole frame is bounded too, at
-131072 characters, checked before it is parsed - otherwise each of those figures bounds only a member the
+131072 code units, checked before it is parsed - otherwise each of those figures bounds only a member the
 parser has already built. A frame over any of them does not parse, so it draws the `bad-message` answer.
+
+**Every figure above is a count of UTF-16 code units, on both transports.** That is what `String.length` and
+so `z.string().max()` count, and a binary frame is decoded before it is measured rather than weighed in
+bytes - otherwise the two disagree about the same frame, since only ASCII costs one byte per code unit. An
+SDP of 65536 CJK code points is 65536 code units and 196608 bytes: schema-legal, and a frame carrying it is
+accepted whether the client sent it as text or as bytes.
 
 ## What it does not own
 
