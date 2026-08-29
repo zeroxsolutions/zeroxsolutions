@@ -44,7 +44,32 @@ export abstract class RealtimeRoom<Bindings> extends DurableObject<Bindings> {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /**
+   * One frame, with every other event to this object held back while it runs. {@link applyFrame} reads the
+   * attachment, awaits the SFU and writes the attachment back, and only a STORAGE operation closes the input
+   * gate - a `fetch` does not, and `serializeAttachment` is not one either. Without the block, a second frame
+   * on the same socket is delivered inside that window and reads a table the first has not written yet:
+   * measured under workerd at five concurrent publishes pushing 40 tracks to the SFU past a cap of 8, with
+   * the room's own table holding the 8 it will honour and the other 32 advertised to every peer.
+   *
+   * `blockConcurrencyWhile` resets the whole object when its callback rejects, so a failure is carried out of
+   * the block as a value and thrown outside it - a frame that fails must still fail one socket, not the room.
+   */
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    const failure = await this.ctx.blockConcurrencyWhile(async (): Promise<{ caught: unknown } | null> => {
+      try {
+        await this.applyFrame(ws, raw);
+        return null;
+      } catch (caught) {
+        return { caught };
+      }
+    });
+    if (failure) {
+      throw failure.caught;
+    }
+  }
+
+  private async applyFrame(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
     const connection = this.attachment(ws);
     if (!connection) {
       return;
