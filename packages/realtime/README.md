@@ -6,13 +6,16 @@ Realtime provider impl with its Durable Object base and the WebSocket upgrade ho
 
 ## Entry points
 
-Three subpaths, each for a different audience.
+Three subpaths, each for a different audience. Each publishes exactly what this table names; anything else
+in the package is internal and moves without a breaking release. `./cloudflare` is offered under the
+`workerd` condition alone, so a runtime that cannot load `cloudflare:workers` fails to resolve it rather
+than failing on its first line.
 
 | Import | Use in | What it holds |
 | --- | --- | --- |
-| `@zeroxsolutions/realtime` | SPA, server, Cloudflare Workers | The signaling wire contract (`ClientMessage` and `ServerMessage`) the SFU broker understands, and the `Participant` shape. |
-| `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime`, and `IRealtimeProvider` - the port the machine talks through. A spec enforces that `./server` names no Cloudflare type anywhere it reaches. |
-| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` - the routing hop that stamps the caller onto the raw WebSocket upgrade and gets it to the room object. |
+| `@zeroxsolutions/realtime` | SPA, server, Cloudflare Workers | The signaling wire contract the SFU broker understands - `clientMessageSchema` / `ClientMessage`, `serverMessageSchema` / `ServerMessage`, `negotiationContextSchema` / `NegotiationContext` - and the shapes its frames carry: `Participant`, `RemoteTrack`, `LocalTrack` and `SubscribedTrack`, each with its schema. |
+| `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime`, its `FrameResult`, the `PresenceConnection` a transport stores and the `Dispatch` / `DispatchAudience` it executes, and `IRealtimeProvider` with the input and result types it names. A spec enforces that `./server` names no Cloudflare type anywhere it reaches, and that it publishes `createRealtime` alone at runtime. |
+| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper, with the `CloudflareRealtimeProvider` behind it and the `RealtimeCallFailed` it throws; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` and `RealtimeUpgradeTarget` - the routing hop that stamps the caller onto the raw WebSocket upgrade and gets it to the room object. |
 
 ## Wiring example
 

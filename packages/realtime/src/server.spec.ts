@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
+import * as entry from './server.js';
 
 const BANNED = /cloudflare:workers|DurableObject|WebSocketPair/;
 
@@ -33,6 +34,11 @@ function reachableFrom(entry: string): string[] {
 }
 
 describe('the ./server entry', () => {
+  it('publishes the machine and nothing else at runtime', () => {
+    // The reducers behind it are the machine's own workings: unexported, they refactor without a bump.
+    expect(Object.keys(entry).sort()).toEqual(['createRealtime']);
+  });
+
   it('names no Cloudflare type anywhere it reaches', () => {
     const offenders = reachableFrom('src/server.ts').filter((file) => BANNED.test(readFileSync(file, 'utf8')));
 
