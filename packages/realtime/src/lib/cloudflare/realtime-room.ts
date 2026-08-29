@@ -8,8 +8,11 @@ import { decodeFrame, type ServerMessage } from '../protocol/index.js';
  * One instance per room key, holding the sockets of one room. Every decision is the machine's; this class
  * owns only what the Workers runtime owns - the pair, hibernation, and the per-socket attachment.
  *
- * It admits the caller `realtimeUpgrade` stamped and no other, so an upgrade that did not come through that
- * hop names nobody and is refused 401.
+ * It admits the caller the request's identity header names, and refuses 401 when no value there meets the
+ * caller-id contract. That is presence, not provenance: nothing marks a request as having come through
+ * `realtimeUpgrade`, so the object trusts its caller the way a private binding-only worker does. Keeping
+ * that hop the only path to the namespace binding is the consumer's invariant - a worker that calls
+ * `env.ROOM.get(id).fetch(request)` itself hands the client's own header to `admit`.
  *
  * @example
  * ```ts

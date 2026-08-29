@@ -15,7 +15,7 @@ than failing on its first line.
 | --- | --- | --- |
 | `@zeroxsolutions/realtime` | SPA, server, Cloudflare Workers | The signaling wire contract the SFU broker understands - `clientMessageSchema` / `ClientMessage`, `serverMessageSchema` / `ServerMessage`, `negotiationContextSchema` / `NegotiationContext` - and the shapes its frames carry: `Participant`, `RemoteTrack`, `LocalTrack` and `SubscribedTrack`, each with its schema. |
 | `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime`, its `FrameResult`, the `PresenceConnection` a transport stores and the `Dispatch` / `DispatchAudience` it executes, and `IRealtimeProvider` with the input and result types it names. A spec enforces that `./server` names no Cloudflare type anywhere it reaches, and that it publishes `createRealtime` alone at runtime. |
-| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper, with the `CloudflareRealtimeProvider` behind it and the `RealtimeCallFailed` it throws; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` and `RealtimeUpgradeTarget` - the routing hop that stamps the caller onto the raw WebSocket upgrade and gets it to the room object. |
+| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper, with the `CloudflareRealtimeProvider` behind it and the `RealtimeCallFailed` it throws; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` and `RealtimeUpgradeTarget` - the routing hop that stamps the caller onto the raw WebSocket upgrade and gets it to the room object, with the `RealtimeIdentityRejected` it throws and the `MAX_USER_ID_LENGTH` that bounds a caller id. |
 
 ## Wiring example
 
@@ -53,10 +53,16 @@ export default {
 };
 ```
 
-`userId` is the room's only source of participant identity. The hop carries it in an internal header the
-room reads, replacing any value the client put there, and an upgrade that reaches the room without one is
-refused 401. Deciding who the caller is stays the consumer's, and the signature leaves no wiring that
-skips it.
+`userId` is the room's only source of participant identity, and must be 1 to 256 printable ASCII
+characters (U+0021 to U+007E) with no space - `realtimeUpgrade` throws `RealtimeIdentityRejected` rather
+than let a value no HTTP header can carry reach the platform as a `TypeError`. The hop carries it in an
+internal header the room reads, replacing any value the client put there, and an upgrade that reaches the
+room without one meeting that contract is refused 401.
+
+**Keep this hop the only path to the namespace binding.** The room verifies that header's presence, not
+its provenance: nothing marks a request as having come through `realtimeUpgrade`, so a worker calling
+`env.ROOM.get(id).fetch(request)` itself hands the client's own header straight through. That is the
+consumer's invariant to hold, and no signature can hold it for them.
 
 `room` is the Durable Object *namespace binding* -
 `"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "SignalingRoom" }] }` in
@@ -70,12 +76,15 @@ Every refusal is an error frame on an open connection. Never a close, never a th
 | --- | --- |
 | one that does not parse against the signaling schema | `{ type: 'error', code: 'bad-message', detail: 'unrecognized signaling message' }` - a frame that arrives later must not change behavior as a result |
 | a `subscribe` naming a track the room never advertised to the caller | `{ type: 'error', code: 'unknown-track', detail: 'no such track in this room' }` - which SFU session and track a pull reaches the provider with is the room's to determine, not the caller's |
+| a `publish`, `subscribe` or `renegotiate` from a socket that has not joined | `{ type: 'error', code: 'not-joined', detail: 'join the room before this frame' }` - media is for the room's members, and a socket that only opened is in no roster, so it may neither pull what the room advertised nor advertise anything itself. `join` and `leave` stay open to it, or an abandoned socket could never close |
 | one the SFU refuses | `{ type: 'error', code: 'media-failed', detail: '<publish\|subscribe\|renegotiate> negotiation failed' }` - a failed negotiation is recoverable, so the room stays up |
 | a `publish` taking the connection past the tracks it may advertise | `{ type: 'error', code: 'track-limit', detail: 'too many published tracks on this connection' }` - a connection's tracks are advertised until its socket drops and nothing removes one, so the table is bounded where it grows |
 
 The schema also bounds what one frame may carry: an SDP up to 65536 characters, at most 8 track
 descriptors on a publish and 8 advertised per connection, ids and track names up to 128 characters, and an
-SDP `mid` up to 16. A frame over any of them does not parse, so it draws the `bad-message` answer.
+SDP `mid` up to 16. The whole frame is bounded too, at 131072 characters, checked before it is parsed -
+otherwise each of those figures bounds only a member the parser has already built. A frame over any of
+them does not parse, so it draws the `bad-message` answer.
 
 ## What it does not own
 
