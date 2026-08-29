@@ -35,7 +35,7 @@ const stubProvider: IRealtimeProvider = {
 const provider = (overrides: Partial<IRealtimeProvider> = {}): IRealtimeProvider =>
   ({ ...stubProvider, ...overrides }) as IRealtimeProvider;
 
-const realtime = (p = provider()): Realtime => createRealtime({ provider: p, identity: { header: 'X-User-Id' } });
+const realtime = (p = provider()): Realtime => createRealtime({ provider: p });
 
 describe('createRealtime onFrame', () => {
   it('answers an unrecognized frame with bad-message and keeps the connection', async () => {

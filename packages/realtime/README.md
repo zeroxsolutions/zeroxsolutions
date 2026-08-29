@@ -12,7 +12,7 @@ Three subpaths, each for a different audience.
 | --- | --- | --- |
 | `@zeroxsolutions/realtime` | SPA, server, Cloudflare Workers | The signaling wire contract (`ClientMessage` and `ServerMessage`) the SFU broker understands, and the `Participant` shape. |
 | `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime`, and `IRealtimeProvider` - the port the machine talks through. A spec enforces that `./server` names no Cloudflare type anywhere it reaches. |
-| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` - the routing hop that gets the raw WebSocket upgrade to the room object. |
+| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` - the routing hop that stamps the caller onto the raw WebSocket upgrade and gets it to the room object. |
 
 ## Wiring example
 
@@ -26,15 +26,36 @@ export class SignalingRoom extends RealtimeRoom<AppBindings> {
   protected override realtime(env: AppBindings): Realtime {
     return createRealtime({
       provider: cloudflareRealtime({ appId: env.APP_ID, appSecret: env.APP_SECRET }),
-      identity: { header: 'X-Room-User-Id' },
     });
   }
 }
 ```
 
-A client establishes a WebSocket connection through a routing hop: `realtimeUpgrade({ room: env.ROOM })`
-returns a handler that takes a request and a room key, checks for the upgrade header, and dispatches to
-the room Durable Object by name. `room` is the Durable Object *namespace binding* -
+A client reaches that room through the routing hop. `realtimeUpgrade({ room: env.ROOM })` returns a
+handler taking the request plus `{ key, userId }`: it checks the upgrade header, stamps `userId` onto the
+forwarded request, and dispatches to the room Durable Object named by `key`.
+
+```ts
+import { realtimeUpgrade } from '@zeroxsolutions/realtime/cloudflare';
+
+export default {
+  async fetch(request: Request, env: AppBindings): Promise<Response> {
+    const session = await authorize(request); // the product's own authorization, whatever it is
+    if (!session) {
+      return new Response('Unauthorized', { status: 401 });
+    }
+    const upgrade = realtimeUpgrade({ room: env.ROOM });
+    return upgrade(request, { key: `session:${session.roomId}`, userId: session.userId });
+  },
+};
+```
+
+`userId` is the room's only source of participant identity. The hop overwrites whatever that header
+arrived with, so a client cannot supply its own caller, and an upgrade reaching the room carrying none
+is refused 401. Deciding who the caller is stays the consumer's, and the signature leaves no wiring that
+skips it.
+
+`room` is the Durable Object *namespace binding* -
 `"durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "SignalingRoom" }] }` in
 `wrangler.jsonc` - not the class the binding points at.
 

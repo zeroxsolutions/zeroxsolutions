@@ -28,14 +28,11 @@ export interface FrameResult {
 
 export interface RealtimeConfig {
   readonly provider: IRealtimeProvider;
-  /** Which request header carries the server-derived caller. The machine never reads a caller from a frame. */
-  readonly identity: { readonly header: string };
 }
 
 /** The room session machine: a frame plus the room's current connections in, dispatches out. Holds no socket and no state. */
 export interface Realtime {
-  readonly identityHeader: string;
-  /** Provision the SFU session a joining caller publishes on. */
+  /** Provision the SFU session a joining caller publishes on. The caller is the transport's to resolve; the machine never reads one from a frame. */
   admit(userId: string): Promise<Participant>;
   onFrame(frame: unknown, connection: PresenceConnection, others: readonly PresenceConnection[]): Promise<FrameResult>;
   onDropped(connection: PresenceConnection, others: readonly PresenceConnection[]): Dispatch[];
@@ -98,8 +95,6 @@ export function createRealtime(config: RealtimeConfig): Realtime {
   }
 
   return {
-    identityHeader: config.identity.header,
-
     async admit(userId): Promise<Participant> {
       const session = await provider.createSession();
       return {

@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { callerOf } from './identity.js';
 import type { Realtime } from '../session/index.js';
 import type { Dispatch, PresenceConnection } from '../presence/index.js';
 import type { ServerMessage } from '../protocol/index.js';
@@ -7,12 +8,14 @@ import type { ServerMessage } from '../protocol/index.js';
  * One instance per room key, holding the sockets of one room. Every decision is the machine's; this class
  * owns only what the Workers runtime owns - the pair, hibernation, and the per-socket attachment.
  *
+ * It admits the caller `realtimeUpgrade` stamped and no other, so an upgrade that did not come through that
+ * hop names nobody and is refused 401.
+ *
  * @example
  * ```ts
  * export class SignalingRoom extends RealtimeRoom<AppBindings> {
- *   protected override realtime(env: AppBindings) {
- *     return createRealtime({ provider: cloudflareRealtime({ appId: env.APP_ID, appSecret: env.APP_SECRET }),
- *                             identity: { header: 'X-Room-User-Id' } });
+ *   protected override realtime(env: AppBindings): Realtime {
+ *     return createRealtime({ provider: cloudflareRealtime({ appId: env.APP_ID, appSecret: env.APP_SECRET }) });
  *   }
  * }
  * ```
@@ -25,14 +28,13 @@ export abstract class RealtimeRoom<Bindings> extends DurableObject<Bindings> {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
       return new Response('Expected a WebSocket upgrade', { status: 426 });
     }
-    const machine = this.realtime(this.env);
-    const userId = request.headers.get(machine.identityHeader);
+    const userId = callerOf(request);
     if (!userId) {
-      // Identity is server-derived: without the stamped header there is no trustworthy caller.
+      // Identity is server-derived: reached other than through the hop, a request names no trustworthy caller.
       return new Response('Unauthorized', { status: 401 });
     }
 
-    const participant = await machine.admit(userId);
+    const participant = await this.realtime(this.env).admit(userId);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ participant, joined: false, publishedTracks: [] } satisfies PresenceConnection);
