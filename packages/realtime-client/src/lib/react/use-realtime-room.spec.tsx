@@ -202,9 +202,6 @@ describe('useRealtimeRoom', () => {
     const { result } = renderHook(() => useRealtimeRoom({ resolveUrl }));
 
     expect(result.current.status).toBe('connecting');
-    // Wait for the whole connect attempt to land before counting: resolveUrl is called synchronously as
-    // connect()'s first statement, so checking `calls` before this would only ever observe the first call,
-    // even if a later step in the same attempt called resolveUrl again.
     await waitForSignaling();
     expect(calls).toBe(1);
   });
@@ -311,8 +308,8 @@ describe('useRealtimeRoom', () => {
   });
 
   it('does not publish after it leaves while an offer is in flight', async () => {
-    // Deferred like resolveUrl's own pending promise above: held open until the test calls leave(), so the
-    // guard added to publish() - not just connect() - is what's under test, not a race that resolves itself.
+    // Held open until the test calls leave(), so publish()'s own cancellation is what is under test rather
+    // than a race that settles itself.
     let resolveOffer!: (offer: RTCSessionDescriptionInit) => void;
     const offerSpy = vi.spyOn(FakeRTCPeerConnection.prototype, 'createOffer').mockImplementationOnce(
       (): Promise<RTCSessionDescriptionInit> =>
