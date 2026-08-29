@@ -7,7 +7,7 @@ export interface PresenceConnection {
   readonly publishedTracks: readonly RemoteTrack[];
 }
 
-/** Who a reduced Dispatch is sent to: the originating socket only (`self`), every joined socket (`broadcast`. */
+/** Who a reduced Dispatch reaches: the originating socket alone (`self`), every socket in the room (`broadcast`), or every socket but the origin (`others`). */
 export type DispatchAudience = 'self' | 'broadcast' | 'others';
 
 /** One reduced outbound instruction the Room Durable Object executes: a server message and its audience. */

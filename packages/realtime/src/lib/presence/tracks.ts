@@ -1,7 +1,7 @@
 import type { LocalTrack, Participant, RemoteTrack } from '../protocol/index.js';
 import type { Dispatch, PresenceConnection } from './types.js';
 
-/** The pure track-table reducer - it touches no SFU, binding or Hono, which leaves the Durable Object the one I/O seam. */
+/** The pure track-table reducer - it touches no SFU and no binding, which leaves the Durable Object the one I/O seam. */
 
 /** Map a publisher's local track descriptors to the pullable remote tracks the room advertises. */
 export function recordPublishedTracks(owner: Participant, tracks: readonly LocalTrack[]): RemoteTrack[] {

@@ -21,8 +21,8 @@ const trackOf = (userId: string, trackName: string): RemoteTrack => ({
   kind: 'video',
 });
 
-// Annotated rather than inlined into the cast below: the overrides need that cast to widen the spread, and
-// the cast is what let two of these results drift from the shapes the port declares.
+// Annotated rather than inlined into the cast below: that cast accepts any shape, so this annotation is the
+// only thing holding the stub to the port.
 const stubProvider: IRealtimeProvider = {
   appId: 'app-1',
   createSession: async () => ({ sessionId: 'sfu-1' }),

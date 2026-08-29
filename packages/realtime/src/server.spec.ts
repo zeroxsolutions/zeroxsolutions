@@ -48,8 +48,7 @@ describe('the ./server entry', () => {
   it('reaches the whole graph under it, protocol included', () => {
     const reachable = reachableFrom('src/server.ts');
 
-    // Without this the check above passes on an empty scan. `protocol` is here by name because it is the
-    // directory the earlier hand-listed scan missed while `presence/types.ts` imported straight into it.
+    // Without this the check above passes on an empty scan.
     expect(reachable).toEqual(
       expect.arrayContaining([
         'src/server.ts',
