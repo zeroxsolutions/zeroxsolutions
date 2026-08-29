@@ -23,6 +23,9 @@
     },
     {
       "path": "./packages/response"
+    },
+    {
+      "path": "./packages/realtime"
     }
   ],
   "compilerOptions": {
