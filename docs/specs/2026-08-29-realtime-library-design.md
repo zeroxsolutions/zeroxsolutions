@@ -145,6 +145,27 @@ interface Realtime {
 That is the whole generic surface: inbound frame plus current connections in, outbound
 dispatches out. It holds no socket, no state and no binding, so its specs need neither.
 
+### No plugin system, and the one guarantee that keeps the door open
+
+`Realtime` is not generic over its message union and there is no `$Infer`. better-auth needs
+one because its config changes the shapes it answers with - `Auth<Options>` reads
+`InferPluginTypes<Options>` off the `plugins` array, so `betterAuth({ plugins: [organization()] })`
+has a `Session` no static export can name. This union is fixed: five client frames, six server
+frames, no plugin argument. Every consumer's `ClientMessage` and `ServerMessage` are identical
+and already exported from `.`, so `$Infer` would read back exactly what an `import type` gives.
+
+Adding extensibility later is additive on the type side - `interface Realtime` widening to
+`interface Realtime<TExtra = never>` breaks no consumer who wrote `Realtime`. The runtime side
+is the half that could be closed off by accident, so v0 states it as a guarantee:
+
+**An unrecognized frame is answered with `{ type: 'error', code: 'bad-message' }` and the
+connection stays open.** Never a close, never a throw.
+
+Classify already behaves this way (`entrypoints/signaling/app.ts:51`), which is why this costs
+nothing to promise. It is written down because the alternative - closing the socket - would make
+a later message type a behaviour change for every deployed client, and that is not a thing a
+minor version may do.
+
 ### Wiring it in the product
 
 ```ts
@@ -373,6 +394,6 @@ From `AGENTS.md`, each one a defect this repo has already shipped:
 
 ## Open questions
 
-1. **Typed frame extensions.** better-auth exposes `auth.$Infer`; a product adding a message
-   type would want the same. Out of scope for v0, and cheap to add later only if `.` keeps the
-   union open by construction.
+None. The two that stood when this was drafted are decided above: the client is a separate
+package because this repo pins `types: ["node"]` and that code needs a DOM, and the library
+owns no table because it could ever have known two of the five columns a product stores.
