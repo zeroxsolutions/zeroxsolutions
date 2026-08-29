@@ -25,29 +25,66 @@ interface FakeSignalingInstance {
 
 const signaling = vi.mocked(SignalingClient);
 
-function fakeMediaStream(): MediaStream {
-  return { getTracks: (): MediaStreamTrack[] => [] } as unknown as MediaStream;
+/** A local media track with the two members the hook touches - the enabled flag it toggles and the stop it calls on teardown. */
+function fakeTrack(kind: 'audio' | 'video'): MediaStreamTrack {
+  return { kind, id: `${kind}-track`, enabled: true, stop: vi.fn() } as unknown as MediaStreamTrack;
 }
 
-// jsdom has no RTCPeerConnection at all. addEventListener/close cover every happy-path test; the rest
-// (createOffer etc.) exist so the leave-during-publish case below can drive publish() to completion.
+/** The MediaStream half of the media API: the kind-filtered accessors the mute/camera toggles read, over a track list. */
+class FakeMediaStream {
+  private readonly tracks: MediaStreamTrack[];
+
+  constructor(tracks: readonly MediaStreamTrack[] = []) {
+    this.tracks = [...tracks];
+  }
+
+  getTracks(): MediaStreamTrack[] {
+    return [...this.tracks];
+  }
+
+  getAudioTracks(): MediaStreamTrack[] {
+    return this.tracks.filter((track) => track.kind === 'audio');
+  }
+
+  getVideoTracks(): MediaStreamTrack[] {
+    return this.tracks.filter((track) => track.kind === 'video');
+  }
+
+  addTrack(track: MediaStreamTrack): void {
+    this.tracks.push(track);
+  }
+}
+
+/** What `getUserMedia` hands back - one track of each kind, so the two toggles are distinguishable. */
+function fakeMediaStream(): MediaStream {
+  return new FakeMediaStream([fakeTrack('audio'), fakeTrack('video')]) as unknown as MediaStream;
+}
+
+// jsdom has no RTCPeerConnection at all, so this stands in for the whole of it.
 // The negotiation methods are regular prototype methods, not fields, so a test can vi.spyOn one of them.
 // `signalingState` is modelled rather than resolving every description, because which negotiation an
 // `answer` frame completes is only observable through the state machine: WebRTC 1.0's
-// setRemoteDescription steps reject an `answer` offered in `stable` with InvalidStateError, so a fake
-// that always resolves cannot tell a real answer from an ack the client must not apply.
+// setRemoteDescription steps reject an `answer` offered in `stable` with InvalidStateError, and its
+// close() steps set the state to `closed`, after which every setLocal/setRemoteDescription, createOffer
+// and createAnswer rejects with InvalidStateError - the state a leave leaves the connection in.
 class FakeRTCPeerConnection {
   signalingState: RTCSignalingState = 'stable';
 
   addEventListener = (): void => undefined;
-  close = (): void => undefined;
   addTrack = (): void => undefined;
+
+  close = (): void => {
+    this.signalingState = 'closed';
+  };
 
   getTransceivers(): RTCRtpTransceiver[] {
     return [];
   }
 
   createOffer(): Promise<RTCSessionDescriptionInit> {
+    if (this.signalingState === 'closed') {
+      return Promise.reject(this.invalidState('createOffer', 'offer'));
+    }
     return Promise.resolve({ type: 'offer', sdp: 'offer-sdp' });
   }
 
@@ -76,6 +113,9 @@ class FakeRTCPeerConnection {
   }
 
   createAnswer(): Promise<RTCSessionDescriptionInit> {
+    if (this.signalingState === 'closed') {
+      return Promise.reject(this.invalidState('createAnswer', 'answer'));
+    }
     return Promise.resolve({ type: 'answer', sdp: 'answer-sdp' });
   }
 
@@ -109,6 +149,7 @@ describe('useRealtimeRoom', () => {
     originalMediaDevices = (navigator as { mediaDevices?: MediaDevices }).mediaDevices;
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
     vi.stubGlobal('RTCPeerConnection', FakeRTCPeerConnection);
+    vi.stubGlobal('MediaStream', FakeMediaStream);
   });
 
   afterEach(() => {
@@ -371,6 +412,50 @@ describe('useRealtimeRoom', () => {
 
       expect(instance.send).toHaveBeenCalledWith({ type: 'subscribe', track: videoTrack });
       expect(instance.send).not.toHaveBeenCalledWith({ type: 'subscribe', track: audioTrack });
+    });
+  });
+
+  describe('local media controls', () => {
+    it('exposes the acquired stream as the local stream', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+
+      await waitFor(() => expect(result.current.localStream).not.toBeNull());
+
+      expect(result.current.localStream?.getTracks().map((track) => track.kind)).toEqual(['audio', 'video']);
+    });
+
+    it('disables only the audio tracks while muted, and re-enables them', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      await waitFor(() => expect(result.current.localStream).not.toBeNull());
+      const stream = result.current.localStream as MediaStream;
+
+      act(() => result.current.toggleMute());
+
+      expect(result.current.isMuted).toBe(true);
+      expect(stream.getAudioTracks().map((track) => track.enabled)).toEqual([false]);
+      expect(stream.getVideoTracks().map((track) => track.enabled)).toEqual([true]);
+
+      act(() => result.current.toggleMute());
+
+      expect(result.current.isMuted).toBe(false);
+      expect(stream.getAudioTracks().map((track) => track.enabled)).toEqual([true]);
+    });
+
+    it('disables only the video tracks while the camera is off, and re-enables them', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      await waitFor(() => expect(result.current.localStream).not.toBeNull());
+      const stream = result.current.localStream as MediaStream;
+
+      act(() => result.current.toggleCamera());
+
+      expect(result.current.isCameraOff).toBe(true);
+      expect(stream.getVideoTracks().map((track) => track.enabled)).toEqual([false]);
+      expect(stream.getAudioTracks().map((track) => track.enabled)).toEqual([true]);
+
+      act(() => result.current.toggleCamera());
+
+      expect(result.current.isCameraOff).toBe(false);
+      expect(stream.getVideoTracks().map((track) => track.enabled)).toEqual([true]);
     });
   });
 });
