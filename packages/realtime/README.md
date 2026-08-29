@@ -53,9 +53,9 @@ export default {
 };
 ```
 
-`userId` is the room's only source of participant identity. The hop overwrites whatever that header
-arrived with, so a client cannot supply its own caller, and an upgrade reaching the room carrying none
-is refused 401. Deciding who the caller is stays the consumer's, and the signature leaves no wiring that
+`userId` is the room's only source of participant identity. The hop carries it in an internal header the
+room reads, replacing any value the client put there, and an upgrade that reaches the room without one is
+refused 401. Deciding who the caller is stays the consumer's, and the signature leaves no wiring that
 skips it.
 
 `room` is the Durable Object *namespace binding* -
