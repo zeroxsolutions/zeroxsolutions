@@ -1,5 +1,12 @@
 # Realtime Libraries Implementation Plan
 
+> **SUPERSEDED - do not implement this plan.** It was executed on branch `feat/realtime-libraries`
+> and its 58 unchecked boxes record what was planned, not what remains. Two later review rounds
+> reversed decisions this plan argues for, so its inline code is NOT a source to copy: in
+> particular the `identity: { header }` shape at the lines below, whose `fetch` body reads a
+> caller from a consumer-named header with no strip, is the identity-forgery path the review
+> removed. Read `docs/specs/2026-08-29-realtime-library-design.md` and the shipped source instead.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Publish `@zeroxsolutions/realtime` and `@zeroxsolutions/realtime-client` so a product gets a

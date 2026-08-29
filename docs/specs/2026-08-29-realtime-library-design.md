@@ -135,9 +135,9 @@ export function createRealtime(config: {
 }): Realtime;
 
 interface Realtime {
-  onJoin(caller: Participant, connections: readonly PresenceConnection[]): Promise<Dispatch[]>;
-  onMessage(message: ClientMessage, connection: PresenceConnection, connections: readonly PresenceConnection[]): Promise<Dispatch[]>;
-  onClose(connection: PresenceConnection, connections: readonly PresenceConnection[]): Dispatch[];
+  admit(userId: string): Promise<Participant>;
+  onFrame(frame: unknown, connection: PresenceConnection, others: readonly PresenceConnection[]): Promise<FrameResult>;
+  onDropped(connection: PresenceConnection, others: readonly PresenceConnection[]): Dispatch[];
 }
 ```
 
@@ -192,20 +192,33 @@ supplies is a name two halves can disagree about, and neither half owned strippi
 client-supplied value. `realtimeUpgrade` now takes the caller the consumer's own authorization
 resolved and stamps it, and `Headers.set` drops every inbound value of that name in the same
 call - the stamp is the strip. The header name lives in one internal module both halves import,
-so no consumer can name it, forge it, or forget to clear it. What stays product policy is who
-the caller IS; what stopped being configuration is which header carries them.
+so a consumer cannot name it or spell it differently in the two halves. What stays product policy
+is who the caller IS; what stopped being configuration is which header carries them.
+
+**What this does NOT do, and the wiring rule that still matters.** `RealtimeRoom` reads the header
+off whatever request reached it. It verifies presence, not provenance - there is no secret, no
+marker, and nothing distinguishing a stamped request from a raw one. So a consumer who reaches the
+namespace binding directly, `env.ROOM.get(id).fetch(request)`, hands the client's own header
+straight to `admit()`. The room is a private binding-only object that trusts its caller, which the
+trust boundary permits; what makes it safe is that `realtimeUpgrade` is the ONLY path to it. That
+is the consumer's invariant to hold, and no type can hold it for them.
 
 ### The Cloudflare half
 
-Two exports, both in `./cloudflare`.
+Five exports, all in `./cloudflare`: `cloudflareRealtime` and its class `CloudflareRealtimeProvider`,
+the error `RealtimeCallFailed` it throws, `RealtimeRoom`, and `realtimeUpgrade`.
 
 `realtimeUpgrade` is the routing hop - it answers `426` when the request is not an upgrade and
 otherwise hands the raw request to the object named by `key`:
 
 ```ts
-// entrypoints/http/routes/room-ws.ts
+// entrypoints/http/routes/room-ws.ts - the key and the caller both come from the authorized
+// session, never from the path: a room key off the URL lets a client name any room.
 const upgrade = realtimeUpgrade({ room: c.env.ROOM });
-app.get('/orgs/:orgId/rooms/:roomKey/ws', (c) => upgrade(c.req.raw, c.req.param('roomKey')));
+app.get('/orgs/:orgId/rooms/:roomKey/ws', async (c) => {
+  const session = await authorize(c);
+  return upgrade(c.req.raw, { key: `session:${session.roomId}`, userId: session.userId });
+});
 ```
 
 **The library never derives that key.** How a product addresses a room is the product's
