@@ -1,31 +1,71 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { Participant, RemoteTrack } from '@zeroxsolutions/realtime';
+import type { ClientMessage, Participant, RemoteTrack, ServerMessage } from '@zeroxsolutions/realtime';
 import { StrictMode } from 'react';
 import type { Mock } from 'vitest';
 
 import { initialRoomState } from '../state/room-state.js';
-import type { SignalingHandlers } from '../transport/types.js';
-import { SignalingClient } from '../transport/signaling-client.js';
 import { useRealtimeRoom } from './use-realtime-room.js';
 
-// Replaces the transport entirely: jsdom has no RTCPeerConnection or mediaDevices, so the hook's own
-// contract with SignalingClient (constructor args, handlers, what it sends) is what these specs exercise.
-// The implementation is a `function`, not an arrow: vitest only runs a mock's implementation through `new`
-// (rather than falling back to an empty instance) when it can be constructed, which an arrow function cannot.
-vi.mock('../transport/signaling-client.js', () => ({
-  SignalingClient: vi.fn(function (_url: string, handlers: SignalingHandlers): FakeSignalingInstance {
-    return { handlers, send: vi.fn(), close: vi.fn() };
-  }),
-}));
+/**
+ * The socket the real SignalingClient opens. jsdom supplies a WebSocket, but not the server on the other end
+ * of one, so this stands in for the far side: a test completes the handshake and delivers the frames.
+ * `send` refuses a socket that is not open the way every browser does, which keeps the adapter's readyState
+ * guard load-bearing here as well as in its own spec.
+ */
+class FakeWebSocket {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
 
-/** What the mocked `SignalingClient` constructor hands back - the handlers the hook registered, plus spies. */
-interface FakeSignalingInstance {
-  readonly handlers: SignalingHandlers;
-  readonly send: Mock;
-  readonly close: Mock;
+  readyState: number = FakeWebSocket.CONNECTING;
+
+  /** Every frame the hook put on the wire, decoded - the outbound half of its contract with the room. */
+  readonly sentFrames: ClientMessage[] = [];
+
+  private readonly listeners = new Map<string, ((event: unknown) => void)[]>();
+
+  constructor(readonly url: string) {
+    sockets.push(this);
+  }
+
+  addEventListener(type: string, listener: (event: unknown) => void): void {
+    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  send(data: string): void {
+    if (this.readyState !== FakeWebSocket.OPEN) {
+      throw new Error('InvalidStateError: send() on a socket that is not OPEN');
+    }
+    this.sentFrames.push(JSON.parse(data) as ClientMessage);
+  }
+
+  close(): void {
+    this.readyState = FakeWebSocket.CLOSED;
+    this.emit('close', {});
+  }
+
+  /** Complete the handshake, the way a server accepting the upgrade does. Idempotent, so a test may re-await. */
+  open(): void {
+    if (this.readyState === FakeWebSocket.OPEN) {
+      return;
+    }
+    this.readyState = FakeWebSocket.OPEN;
+    this.emit('open', {});
+  }
+
+  /** Deliver one frame from the room, over the wire it really arrives on, so the adapter parses it. */
+  deliver(message: ServerMessage): void {
+    this.emit('message', { data: JSON.stringify(message) });
+  }
+
+  private emit(type: string, event: unknown): void {
+    this.listeners.get(type)?.forEach((listener) => listener(event));
+  }
 }
 
-const signaling = vi.mocked(SignalingClient);
+/** Every socket the hook opened, newest last - the hook keeps its SignalingClient to itself. */
+const sockets: FakeWebSocket[] = [];
 
 /** A local media track with the two members the hook touches - the enabled flag it toggles and the stop it calls on teardown. */
 function fakeTrack(kind: 'audio' | 'video'): MediaStreamTrack {
@@ -163,10 +203,12 @@ const videoTrack: RemoteTrack = { ownerUserId: 'alice', sfuSessionId: 'sfu-alice
 const audioTrack: RemoteTrack = { ownerUserId: 'alice', sfuSessionId: 'sfu-alice', trackName: 'mic', kind: 'audio' };
 const participant: Participant = { userId: 'me', displayName: 'me', sfuSessionId: 'sfu-me' };
 
-/** Wait for the hook to have constructed its SignalingClient, then return the latest captured instance. */
-async function waitForSignaling(): Promise<FakeSignalingInstance> {
-  await waitFor(() => expect(signaling).toHaveBeenCalled());
-  return signaling.mock.results[signaling.mock.results.length - 1].value as unknown as FakeSignalingInstance;
+/** Wait for the hook to open its socket, then accept the upgrade so the frames it sends reach the wire. */
+async function waitForSocket(): Promise<FakeWebSocket> {
+  await waitFor(() => expect(sockets.length).toBeGreaterThan(0));
+  const socket = sockets[sockets.length - 1];
+  act(() => socket.open());
+  return socket;
 }
 
 // A macrotask, not another microtask: it runs only after every microtask already queued has drained, so it
@@ -183,7 +225,9 @@ describe('useRealtimeRoom', () => {
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
     vi.stubGlobal('RTCPeerConnection', FakeRTCPeerConnection);
     vi.stubGlobal('MediaStream', FakeMediaStream);
+    vi.stubGlobal('WebSocket', FakeWebSocket);
     peerConnections.length = 0;
+    sockets.length = 0;
   });
 
   afterEach(() => {
@@ -202,7 +246,7 @@ describe('useRealtimeRoom', () => {
     const { result } = renderHook(() => useRealtimeRoom({ resolveUrl }));
 
     expect(result.current.status).toBe('connecting');
-    await waitForSignaling();
+    await waitForSocket();
     expect(calls).toBe(1);
   });
 
@@ -231,23 +275,22 @@ describe('useRealtimeRoom', () => {
 
   it('joins as soon as the socket opens', async () => {
     renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-    const instance = await waitForSignaling();
 
-    act(() => instance.handlers.onOpen?.());
+    const socket = await waitForSocket();
 
-    expect(instance.send).toHaveBeenCalledWith({ type: 'join' });
+    expect(socket.sentFrames).toContainEqual({ type: 'join' });
   });
 
   it('publishes the tracks the offer negotiated and reports the room joined', async () => {
     const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-    const instance = await waitForSignaling();
+    const socket = await waitForSocket();
 
     act(() => {
-      instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+      socket.deliver({ type: 'welcome', self: participant, roster: [participant] });
     });
 
     await waitFor(() => expect(result.current.status).toBe('joined'));
-    expect(instance.send).toHaveBeenCalledWith({
+    expect(socket.sentFrames).toContainEqual({
       type: 'publish',
       sdp: 'offer-sdp',
       tracks: [
@@ -259,10 +302,10 @@ describe('useRealtimeRoom', () => {
 
   it('leaves no roster behind when it leaves', async () => {
     const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-    const instance = await waitForSignaling();
+    const socket = await waitForSocket();
 
     act(() => {
-      instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+      socket.deliver({ type: 'welcome', self: participant, roster: [participant] });
     });
     expect(result.current.state.roster).toHaveLength(1);
 
@@ -273,11 +316,11 @@ describe('useRealtimeRoom', () => {
 
   it('folds no frame that arrives after it has left into the room state', async () => {
     const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-    const instance = await waitForSignaling();
+    const socket = await waitForSocket();
 
     act(() => result.current.leave());
     // The close is a request, not an instant: a frame the socket had already read still reaches the handler.
-    act(() => instance.handlers.onMessage({ type: 'roster', roster: [participant] }));
+    act(() => socket.deliver({ type: 'roster', roster: [participant] }));
 
     expect(result.current.state).toEqual(initialRoomState);
     expect(result.current.status).toBe('left');
@@ -304,7 +347,7 @@ describe('useRealtimeRoom', () => {
     });
 
     expect(getUserMedia).not.toHaveBeenCalled();
-    expect(signaling).not.toHaveBeenCalled();
+    expect(sockets).toEqual([]);
   });
 
   it('does not publish after it leaves while an offer is in flight', async () => {
@@ -319,10 +362,10 @@ describe('useRealtimeRoom', () => {
     );
 
     const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-    const instance = await waitForSignaling();
+    const socket = await waitForSocket();
 
     act(() => {
-      instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+      socket.deliver({ type: 'welcome', self: participant, roster: [participant] });
     });
     await waitFor(() => expect(offerSpy).toHaveBeenCalled());
 
@@ -335,7 +378,7 @@ describe('useRealtimeRoom', () => {
       await flushMicrotasks();
     });
 
-    expect(instance.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'publish' }));
+    expect(socket.sentFrames).not.toContainEqual(expect.objectContaining({ type: 'publish' }));
   });
 
   describe('negotiation rejections', () => {
@@ -345,17 +388,17 @@ describe('useRealtimeRoom', () => {
       );
 
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
       act(() => {
-        instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+        socket.deliver({ type: 'welcome', self: participant, roster: [participant] });
       });
 
       await waitFor(() => expect(result.current.error).toBe('generic'));
       // The room stays up: a failed publish is not a dead room, matching the server half's own posture of
       // reporting `{ type: 'error' }` without closing. leave() was never called, so nothing else changed.
       expect(result.current.status).not.toBe('error');
-      expect(instance.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'leave' }));
+      expect(socket.sentFrames).not.toContainEqual(expect.objectContaining({ type: 'leave' }));
     });
 
     it('swallows a negotiation rejection that arrives after it has already left', async () => {
@@ -368,10 +411,10 @@ describe('useRealtimeRoom', () => {
       );
 
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
       act(() => {
-        instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+        socket.deliver({ type: 'welcome', self: participant, roster: [participant] });
       });
       await waitFor(() => expect(offerSpy).toHaveBeenCalled());
 
@@ -393,22 +436,22 @@ describe('useRealtimeRoom', () => {
   describe('server error frames', () => {
     it('surfaces a server error without ending the room', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
-      act(() => instance.handlers.onMessage({ type: 'error', code: 'bad-message' }));
+      act(() => socket.deliver({ type: 'error', code: 'bad-message' }));
 
       expect(result.current.error).toBe('generic');
       // The server half answers an unrecognized frame with `{ type: 'error' }` and keeps the socket open, so
       // the client half must not render a dead room. leave() was never called and no close was requested.
       expect(result.current.status).not.toBe('error');
-      expect(instance.close).not.toHaveBeenCalled();
+      expect(socket.readyState).not.toBe(FakeWebSocket.CLOSED);
     });
 
     it('maps the room-full code to its own error', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
-      act(() => instance.handlers.onMessage({ type: 'error', code: 'room-full' }));
+      act(() => socket.deliver({ type: 'error', code: 'room-full' }));
 
       expect(result.current.error).toBe('full');
     });
@@ -417,15 +460,15 @@ describe('useRealtimeRoom', () => {
   describe('answer routing', () => {
     it('applies a publish answer to the offer it completes', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
       act(() => {
-        instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+        socket.deliver({ type: 'welcome', self: participant, roster: [participant] });
       });
-      await waitFor(() => expect(instance.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'publish' })));
+      await waitFor(() => expect(socket.sentFrames).toContainEqual(expect.objectContaining({ type: 'publish' })));
 
       act(() => {
-        instance.handlers.onMessage({ type: 'answer', context: 'publish', sdp: 'sfu-answer' });
+        socket.deliver({ type: 'answer', context: 'publish', sdp: 'sfu-answer' });
       });
       await act(async () => flushMicrotasks());
 
@@ -434,23 +477,23 @@ describe('useRealtimeRoom', () => {
 
     it('answers a subscribe offer and renegotiates', async () => {
       renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
-      act(() => instance.handlers.onMessage({ type: 'answer', context: 'subscribe', sdp: 'sfu-offer' }));
+      act(() => socket.deliver({ type: 'answer', context: 'subscribe', sdp: 'sfu-offer' }));
 
-      await waitFor(() => expect(instance.send).toHaveBeenCalledWith({ type: 'renegotiate', sdp: 'answer-sdp' }));
+      await waitFor(() => expect(socket.sentFrames).toContainEqual({ type: 'renegotiate', sdp: 'answer-sdp' }));
     });
 
     it('treats a renegotiate answer as an ack rather than an SDP to apply', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
-      act(() => instance.handlers.onMessage({ type: 'answer', context: 'subscribe', sdp: 'sfu-offer' }));
-      await waitFor(() => expect(instance.send).toHaveBeenCalledWith({ type: 'renegotiate', sdp: 'answer-sdp' }));
+      act(() => socket.deliver({ type: 'answer', context: 'subscribe', sdp: 'sfu-offer' }));
+      await waitFor(() => expect(socket.sentFrames).toContainEqual({ type: 'renegotiate', sdp: 'answer-sdp' }));
 
       // The server echoes the client's own answer back as the ack. Applying it would be an `answer` set on
       // a connection the previous step already returned to `stable`, which rejects and reports a room error.
-      act(() => instance.handlers.onMessage({ type: 'answer', context: 'renegotiate', sdp: 'answer-sdp' }));
+      act(() => socket.deliver({ type: 'answer', context: 'renegotiate', sdp: 'answer-sdp' }));
       await act(async () => flushMicrotasks());
 
       expect(result.current.error).toBeNull();
@@ -460,43 +503,43 @@ describe('useRealtimeRoom', () => {
   describe('autoSubscribe', () => {
     it('subscribes to an advertised track when left unset', async () => {
       renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
-      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
 
-      expect(instance.send).toHaveBeenCalledWith({ type: 'subscribe', track: videoTrack });
+      expect(socket.sentFrames).toContainEqual({ type: 'subscribe', track: videoTrack });
     });
 
     it('subscribes to an advertised track when set to true', async () => {
       renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately, autoSubscribe: true }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
-      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
 
-      expect(instance.send).toHaveBeenCalledWith({ type: 'subscribe', track: videoTrack });
+      expect(socket.sentFrames).toContainEqual({ type: 'subscribe', track: videoTrack });
     });
 
     it('does not subscribe when set to false', async () => {
       renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately, autoSubscribe: false }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
-      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
 
-      expect(instance.send).not.toHaveBeenCalledWith({ type: 'subscribe', track: videoTrack });
+      expect(socket.sentFrames).not.toContainEqual({ type: 'subscribe', track: videoTrack });
     });
 
     it('subscribes only to the tracks a predicate accepts', async () => {
       const autoSubscribe = (track: RemoteTrack): boolean => track.kind === 'video';
       renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately, autoSubscribe }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
 
       act(() => {
-        instance.handlers.onMessage({ type: 'track-available', track: videoTrack });
-        instance.handlers.onMessage({ type: 'track-available', track: audioTrack });
+        socket.deliver({ type: 'track-available', track: videoTrack });
+        socket.deliver({ type: 'track-available', track: audioTrack });
       });
 
-      expect(instance.send).toHaveBeenCalledWith({ type: 'subscribe', track: videoTrack });
-      expect(instance.send).not.toHaveBeenCalledWith({ type: 'subscribe', track: audioTrack });
+      expect(socket.sentFrames).toContainEqual({ type: 'subscribe', track: videoTrack });
+      expect(socket.sentFrames).not.toContainEqual({ type: 'subscribe', track: audioTrack });
     });
   });
 
@@ -561,7 +604,7 @@ describe('useRealtimeRoom', () => {
       act(() => {
         result.current.rejoin();
       });
-      const second = await waitForSignaling();
+      const second = await waitForSocket();
 
       await act(async () => {
         settleFirst('wss://room/ws?attempt=1');
@@ -570,8 +613,8 @@ describe('useRealtimeRoom', () => {
 
       // The superseded attempt owns none of the refs, so the surviving socket is still the one the
       // rejoin opened - a second construction here would have left it unreachable to teardown().
-      expect(signaling).toHaveBeenCalledTimes(1);
-      expect(second.close).not.toHaveBeenCalled();
+      expect(sockets).toHaveLength(1);
+      expect(second.readyState).not.toBe(FakeWebSocket.CLOSED);
     });
 
     it('stops the media of an attempt a rejoin superseded during getUserMedia', async () => {
@@ -590,14 +633,14 @@ describe('useRealtimeRoom', () => {
       act(() => {
         result.current.rejoin();
       });
-      await waitForSignaling();
+      await waitForSocket();
 
       await act(async () => {
         settleMedia(abandoned);
         await flushMicrotasks();
       });
 
-      expect(signaling).toHaveBeenCalledTimes(1);
+      expect(sockets).toHaveLength(1);
       expect(result.current.localStream).not.toBe(abandoned);
       abandoned.getTracks().forEach((track) => expect(track.stop).toHaveBeenCalled());
     });
@@ -607,11 +650,11 @@ describe('useRealtimeRoom', () => {
         wrapper: StrictMode,
       });
 
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
       await act(async () => flushMicrotasks());
 
-      expect(signaling).toHaveBeenCalledTimes(1);
-      expect(instance.close).not.toHaveBeenCalled();
+      expect(sockets).toHaveLength(1);
+      expect(socket.readyState).not.toBe(FakeWebSocket.CLOSED);
       expect(result.current.localStream).not.toBeNull();
     });
   });
@@ -619,37 +662,42 @@ describe('useRealtimeRoom', () => {
   describe('remote tracks', () => {
     it("attaches a pulled track to its owner's stream", async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
       const connection = latestPeerConnection();
 
-      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
       act(() => connection.emitTrack(fakeTrack('video')));
 
-      expect(result.current.remoteStreams.get('alice')?.getTracks().map((track) => track.kind)).toEqual(['video']);
+      expect(
+        result.current.remoteStreams
+          .get('alice')
+          ?.getTracks()
+          .map((track) => track.kind),
+      ).toEqual(['video']);
     });
 
     it("drops an owner's stream when they leave the room", async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
       const connection = latestPeerConnection();
 
-      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
       act(() => connection.emitTrack(fakeTrack('video')));
-      act(() => instance.handlers.onMessage({ type: 'participant-left', userId: 'alice' }));
+      act(() => socket.deliver({ type: 'participant-left', userId: 'alice' }));
 
       expect(result.current.remoteStreams.has('alice')).toBe(false);
     });
 
     it("gives an owner's stream a new identity when a second track arrives", async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const instance = await waitForSignaling();
+      const socket = await waitForSocket();
       const connection = latestPeerConnection();
 
-      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
       act(() => connection.emitTrack(fakeTrack('video')));
       const first = result.current.remoteStreams.get('alice');
 
-      act(() => instance.handlers.onMessage({ type: 'track-available', track: audioTrack }));
+      act(() => socket.deliver({ type: 'track-available', track: audioTrack }));
       act(() => connection.emitTrack(fakeTrack('audio')));
       const second = result.current.remoteStreams.get('alice');
 
@@ -663,17 +711,17 @@ describe('useRealtimeRoom', () => {
   describe('rejoin', () => {
     it('opens a fresh connection and clears the room it left', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
-      const first = await waitForSignaling();
+      const first = await waitForSocket();
       act(() => {
-        first.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+        first.deliver({ type: 'welcome', self: participant, roster: [participant] });
       });
       act(() => result.current.leave());
 
       act(() => result.current.rejoin());
-      await waitFor(() => expect(signaling).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(sockets).toHaveLength(2));
 
-      expect(await waitForSignaling()).not.toBe(first);
-      expect(first.close).toHaveBeenCalled();
+      expect(await waitForSocket()).not.toBe(first);
+      expect(first.readyState).toBe(FakeWebSocket.CLOSED);
       expect(result.current.state).toEqual(initialRoomState);
       expect(result.current.status).toBe('connecting');
     });
