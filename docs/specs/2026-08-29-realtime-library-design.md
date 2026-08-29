@@ -239,7 +239,7 @@ A second published package, **`@zeroxsolutions/realtime-client`**, not a subpath
 
 | subpath | entry | owns |
 | --- | --- | --- |
-| `.` | `src/index.ts` | `createRealtimeClient()`, the room-state reducer, local-track helpers, server-frame parsing. Framework-free |
+| `.` | `src/index.ts` | `SignalingClient` (a WebSocket adapter class), `parseServerFrame`, `reduceRoomState`, `initialRoomState`, `describeLocalTracks`, and the `RoomState` / `SignalingHandlers` types. Framework-free |
 | `./react` | `src/react.ts` | `useRealtimeRoom()`. `react` as a peer, `^19` |
 | `./svelte`, `./vue` | later | one top-level `src/<name>.ts` each; this repo's `tsc` build emits the entry with no config |
 
@@ -267,13 +267,28 @@ zod schemas only - is the sole thing it reaches for.
 ### The framework-free half
 
 ```ts
-import { createRealtimeClient } from '@zeroxsolutions/realtime-client';
+import { SignalingClient, reduceRoomState, initialRoomState, type RoomState } from '@zeroxsolutions/realtime-client';
 
-const room = createRealtimeClient({ url: ticketUrl });
-room.on('roster', (roster) => { /* ... */ });
-await room.join();
-await room.publish(localStream);
+let state: RoomState = initialRoomState;
+const socket = new SignalingClient(ticketUrl, {
+  onMessage: (message) => {
+    state = reduceRoomState(state, message);
+  },
+});
+socket.send({ type: 'join' });
 ```
+
+**Deferred: the imperative facade.** This section originally specified `createRealtimeClient()`
+returning an object with `.on('roster', cb)`, `.join()` and `.publish(stream)` - the shape the
+"." row above first named. It was not built. Building it would make `useRealtimeRoom` (below) a
+thin subscription over that facade's own connection lifecycle, but the React section specifies
+`useRealtimeRoom` as the lifecycle owner itself - the effect that resolves the ticket, opens the
+socket, negotiates the peer connection and tears both down on leave or unmount. The two halves of
+this spec disagreed on who owns the lifecycle, and the React half is what got built: `.` ships
+`SignalingClient` as a caller-driven WebSocket adapter composed with the pure `reduceRoomState`
+reducer, not behind an owning facade. `createRealtimeClient` stays a live idea for a
+framework-free caller that wants the same lifecycle ownership `useRealtimeRoom` has - recorded
+here as future work, not deleted, for whoever picks it up next.
 
 ### The React half
 
