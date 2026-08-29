@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { Participant, RemoteTrack } from '@zeroxsolutions/realtime';
+import { StrictMode } from 'react';
 import type { Mock } from 'vitest';
 
 import type { SignalingHandlers } from '../transport/types.js';
@@ -456,6 +457,78 @@ describe('useRealtimeRoom', () => {
 
       expect(result.current.isCameraOff).toBe(false);
       expect(stream.getVideoTracks().map((track) => track.enabled)).toEqual([true]);
+    });
+  });
+
+  describe('a superseded connect attempt', () => {
+    it('opens no connection from an attempt a rejoin superseded during resolveUrl', async () => {
+      let settleFirst!: (url: string) => void;
+      let attempts = 0;
+      const resolveUrl = (): Promise<string> => {
+        attempts += 1;
+        return attempts === 1
+          ? new Promise<string>((resolve) => {
+              settleFirst = resolve;
+            })
+          : Promise.resolve('wss://room/ws?attempt=2');
+      };
+
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl }));
+      act(() => {
+        result.current.rejoin();
+      });
+      const second = await waitForSignaling();
+
+      await act(async () => {
+        settleFirst('wss://room/ws?attempt=1');
+        await flushMicrotasks();
+      });
+
+      // The superseded attempt owns none of the refs, so the surviving socket is still the one the
+      // rejoin opened - a second construction here would have left it unreachable to teardown().
+      expect(signaling).toHaveBeenCalledTimes(1);
+      expect(second.close).not.toHaveBeenCalled();
+    });
+
+    it('stops the media of an attempt a rejoin superseded during getUserMedia', async () => {
+      let settleMedia!: (stream: MediaStream) => void;
+      const abandoned = new FakeMediaStream([fakeTrack('audio'), fakeTrack('video')]) as unknown as MediaStream;
+      getUserMedia.mockImplementationOnce(
+        (): Promise<MediaStream> =>
+          new Promise((resolve) => {
+            settleMedia = resolve;
+          }),
+      );
+
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1));
+
+      act(() => {
+        result.current.rejoin();
+      });
+      await waitForSignaling();
+
+      await act(async () => {
+        settleMedia(abandoned);
+        await flushMicrotasks();
+      });
+
+      expect(signaling).toHaveBeenCalledTimes(1);
+      expect(result.current.localStream).not.toBe(abandoned);
+      abandoned.getTracks().forEach((track) => expect(track.stop).toHaveBeenCalled());
+    });
+
+    it('opens one connection under StrictMode, whose setup runs twice around a cleanup', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }), {
+        wrapper: StrictMode,
+      });
+
+      const instance = await waitForSignaling();
+      await act(async () => flushMicrotasks());
+
+      expect(signaling).toHaveBeenCalledTimes(1);
+      expect(instance.close).not.toHaveBeenCalled();
+      expect(result.current.localStream).not.toBeNull();
     });
   });
 });

@@ -76,10 +76,8 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
   useEffect(() => {
     optionsRef.current = options;
   });
-  // Hook-scoped so `leave()` - an event handler outside the connect effect - can cancel the in-flight
-  // attempt too, not just unmount's cleanup: otherwise a connect() paused on resolveUrl/getUserMedia resumes
-  // after leave() and re-populates the refs teardown() just cleared. Reset at the top of each effect run.
-  const cancelledRef = useRef(false);
+  // The running attempt's abort handle, so `leave()` - an event handler outside the connect effect - cancels it without re-running the effect.
+  const attemptRef = useRef<AbortController | null>(null);
 
   // Close everything the connect effect opened; reads the refs rather than the effect's own locals because `leave()` is an event handler that must not re-run the effect.
   const teardown = useCallback((): void => {
@@ -93,21 +91,17 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
   }, []);
 
   useEffect(() => {
-    cancelledRef.current = false;
+    // This attempt's cancellation, and only this one's: the cleanup aborts it, so a run the next run
+    // superseded stays cancelled and can never write the refs the surviving run now owns.
+    const attempt = new AbortController();
+    attemptRef.current = attempt;
     let socket: SignalingClient | null = null;
     let pc: RTCPeerConnection | null = null;
     let stream: MediaStream | null = null;
 
-    // publish/subscribe/applyAnswer are all fired with `void`, so a rejection from any of them - createOffer,
-    // setLocalDescription, setRemoteDescription, createAnswer rejecting, or subscribe's own send throwing -
-    // would otherwise be unhandled. Composes with cancelledRef rather than a second mechanism: a rejection
-    // that only happened because leave()/unmount already tore this attempt down is our own doing, not a room
-    // fault, so it is swallowed; any other rejection is a real negotiation failure. RoomConnectionError is a
-    // published union with no member for "negotiation failed", so this maps to 'generic' - and status is left
-    // alone, not set to 'error': the server half answers a failed negotiation with `{ type: 'error' }` and
-    // keeps the room open, so the client half does too. A failed publish is not a dead room.
+    /** Where every rejection from the void-fired negotiation helpers lands; an aborted attempt caused its own rejection by tearing the connection down, so it reports nothing. */
     const handleNegotiationFailure = (): void => {
-      if (!cancelledRef.current) {
+      if (!attempt.signal.aborted) {
         setError('generic');
       }
     };
@@ -120,15 +114,15 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         pc.addTrack(track, stream);
       }
       const offer = await pc.createOffer();
-      if (cancelledRef.current) {
+      if (attempt.signal.aborted) {
         return;
       }
       await pc.setLocalDescription(offer);
-      if (cancelledRef.current) {
+      if (attempt.signal.aborted) {
         return;
       }
       socket.send({ type: 'publish', sdp: offer.sdp ?? '', tracks: describeLocalTracks(pc.getTransceivers()) });
-      if (!cancelledRef.current) {
+      if (!attempt.signal.aborted) {
         setStatus('joined');
       }
     };
@@ -147,21 +141,19 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       }
       switch (message.context) {
         case 'publish':
-          // Nothing reads pc/socket again after this resolves - the function ends here, so there is no later
-          // touch for cancellation to guard against, unlike the subscribe branch below.
           await pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
           return;
         case 'subscribe': {
           await pc.setRemoteDescription({ type: 'offer', sdp: message.sdp });
-          if (cancelledRef.current) {
+          if (attempt.signal.aborted) {
             return;
           }
           const answer = await pc.createAnswer();
-          if (cancelledRef.current) {
+          if (attempt.signal.aborted) {
             return;
           }
           await pc.setLocalDescription(answer);
-          if (cancelledRef.current) {
+          if (attempt.signal.aborted) {
             return;
           }
           socket?.send({ type: 'renegotiate', sdp: answer.sdp ?? '' });
@@ -201,11 +193,9 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
           });
           break;
         case 'error':
-          // Surfaced, never terminal: `RoomConnectionStatus` has no member between 'joined' and 'error', and
-          // 'error' is what a room UI branches on to render a dead room. The server half's guarantee is that
-          // an error frame - `bad-message`, `media-failed` - is answered without a close, so the socket is
-          // still open and still usable. Same posture as handleNegotiationFailure above.
-          if (!cancelledRef.current) {
+          // Surfaced, never terminal: the server half answers an error frame - `bad-message`, `media-failed` -
+          // without closing the socket, so the room is still live and `status` stays where it is.
+          if (!attempt.signal.aborted) {
             setError(message.code === 'room-full' ? 'full' : 'generic');
           }
           break;
@@ -234,11 +224,11 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       setError(null);
       try {
         const url = await optionsRef.current.resolveUrl();
-        if (cancelledRef.current) {
+        if (attempt.signal.aborted) {
           return;
         }
         stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-        if (cancelledRef.current) {
+        if (attempt.signal.aborted) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
@@ -255,12 +245,12 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
           onOpen: (): void => socket?.send({ type: 'join' }),
           onMessage: handleMessage,
           onClose: (): void => {
-            if (!cancelledRef.current) {
+            if (!attempt.signal.aborted) {
               setStatus('left');
             }
           },
           onError: (): void => {
-            if (!cancelledRef.current) {
+            if (!attempt.signal.aborted) {
               setError('generic');
               setStatus('error');
             }
@@ -268,7 +258,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         });
         socketRef.current = socket;
       } catch (caught) {
-        if (!cancelledRef.current) {
+        if (!attempt.signal.aborted) {
           setError(isForbidden(caught) ? 'forbidden' : 'generic');
           setStatus('error');
         }
@@ -277,10 +267,9 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     void connect();
 
     return (): void => {
-      cancelledRef.current = true;
+      attempt.abort();
       teardown();
     };
-    // The effect is keyed only on the rejoin epoch, read through the stable `optionsRef`, so a re-render never reconnects on its own.
   }, [epoch, teardown]);
 
   const toggleMute = (): void => {
@@ -300,9 +289,9 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
   };
 
   const leave = (): void => {
-    // Same cancellation the connect effect's own cleanup performs on unmount, so an in-flight connect()
-    // (still awaiting resolveUrl or getUserMedia) bails out instead of resuming past this teardown.
-    cancelledRef.current = true;
+    // The same abort the effect's cleanup performs, without re-running the effect: a connect() still awaiting
+    // resolveUrl or getUserMedia bails out instead of resuming past this teardown.
+    attemptRef.current?.abort();
     socketRef.current?.send({ type: 'leave' });
     teardown();
     setLocalStream(null);
