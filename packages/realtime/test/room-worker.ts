@@ -8,13 +8,10 @@
  */
 import type { PresenceConnection } from '../src/lib/presence/index.js';
 import type {
-  CloseTracksInput,
   IRealtimeProvider,
   PublishTracksInput,
   PublishTracksResult,
   RealtimeSession,
-  RenegotiateInput,
-  SubscribeTrackInput,
   SubscribeTrackResult,
 } from '../src/lib/provider/index.js';
 import { RealtimeRoom } from '../src/lib/cloudflare/realtime-room.js';
@@ -100,14 +97,14 @@ export class HarnessRoom extends RealtimeRoom<HarnessEnv> {
           trackNames: input.tracks.map((track) => track.trackName),
         };
       },
-      async subscribeTrack(_input: SubscribeTrackInput): Promise<SubscribeTrackResult> {
+      async subscribeTrack(): Promise<SubscribeTrackResult> {
         await room.callSfu();
         return { offerSdp: 'v=0\r\noffer\r\n', requiresImmediateRenegotiation: true };
       },
-      async renegotiate(_input: RenegotiateInput): Promise<void> {
+      async renegotiate(): Promise<void> {
         await room.callSfu();
       },
-      async closeTracks(_input: CloseTracksInput): Promise<void> {
+      async closeTracks(): Promise<void> {
         await room.callSfu();
       },
     };
