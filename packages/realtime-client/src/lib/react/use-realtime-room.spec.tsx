@@ -72,8 +72,24 @@ function fakeMediaStream(): MediaStream {
 class FakeRTCPeerConnection {
   signalingState: RTCSignalingState = 'stable';
 
-  addEventListener = (): void => undefined;
+  private trackListener: ((event: RTCTrackEvent) => void) | null = null;
+
+  constructor() {
+    peerConnections.push(this);
+  }
+
+  addEventListener = (type: string, listener: (event: RTCTrackEvent) => void): void => {
+    if (type === 'track') {
+      this.trackListener = listener;
+    }
+  };
+
   addTrack = (): void => undefined;
+
+  /** Deliver a pulled remote track, the way the browser fires `track` once a subscribe is answered. */
+  emitTrack(track: MediaStreamTrack): void {
+    this.trackListener?.({ track } as RTCTrackEvent);
+  }
 
   close = (): void => {
     this.signalingState = 'closed';
@@ -126,6 +142,12 @@ class FakeRTCPeerConnection {
   }
 }
 
+// Every connection the hook opens, newest last: the hook keeps its RTCPeerConnection to itself, so this is
+// how a test reaches the one it is driving.
+const peerConnections: FakeRTCPeerConnection[] = [];
+
+const latestPeerConnection = (): FakeRTCPeerConnection => peerConnections[peerConnections.length - 1];
+
 const resolveImmediately = async (): Promise<string> => 'wss://room/ws';
 
 const videoTrack: RemoteTrack = { ownerUserId: 'alice', sfuSessionId: 'sfu-alice', trackName: 'cam', kind: 'video' };
@@ -152,6 +174,7 @@ describe('useRealtimeRoom', () => {
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
     vi.stubGlobal('RTCPeerConnection', FakeRTCPeerConnection);
     vi.stubGlobal('MediaStream', FakeMediaStream);
+    peerConnections.length = 0;
   });
 
   afterEach(() => {
@@ -556,6 +579,27 @@ describe('useRealtimeRoom', () => {
       expect(signaling).toHaveBeenCalledTimes(1);
       expect(instance.close).not.toHaveBeenCalled();
       expect(result.current.localStream).not.toBeNull();
+    });
+  });
+
+  describe('remote tracks', () => {
+    it("gives an owner's stream a new identity when a second track arrives", async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+      const connection = latestPeerConnection();
+
+      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => connection.emitTrack(fakeTrack('video')));
+      const first = result.current.remoteStreams.get('alice');
+
+      act(() => instance.handlers.onMessage({ type: 'track-available', track: audioTrack }));
+      act(() => connection.emitTrack(fakeTrack('audio')));
+      const second = result.current.remoteStreams.get('alice');
+
+      // A consumer memoizing on the stream renders the second track only if the identity changed.
+      expect(second).not.toBe(first);
+      expect(second?.getTracks().map((track) => track.kind)).toEqual(['video', 'audio']);
+      expect(first?.getTracks().map((track) => track.kind)).toEqual(['video']);
     });
   });
 });

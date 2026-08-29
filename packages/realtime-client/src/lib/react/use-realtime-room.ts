@@ -213,9 +213,13 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       }
       setRemoteStreams((prev) => {
         const next = new Map(prev);
-        const existing = next.get(owner.ownerUserId) ?? new MediaStream();
-        existing.addTrack(event.track);
-        next.set(owner.ownerUserId, existing);
+        const existing = next.get(owner.ownerUserId);
+        // A new stream rather than addTrack on the stored one: the map value's identity is what a consumer
+        // memoizes on, and mutating in place leaves it unchanged for every track after the first.
+        next.set(
+          owner.ownerUserId,
+          new MediaStream(existing === undefined ? [event.track] : [...existing.getTracks(), event.track]),
+        );
         return next;
       });
     };
