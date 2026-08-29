@@ -74,6 +74,8 @@ class FakeRTCPeerConnection {
 
   private trackListener: ((event: RTCTrackEvent) => void) | null = null;
 
+  private readonly transceivers: { mid: string | null; sender: { track: MediaStreamTrack } }[] = [];
+
   constructor() {
     peerConnections.push(this);
   }
@@ -84,7 +86,9 @@ class FakeRTCPeerConnection {
     }
   };
 
-  addTrack = (): void => undefined;
+  addTrack = (track: MediaStreamTrack): void => {
+    this.transceivers.push({ mid: null, sender: { track } });
+  };
 
   /** Deliver a pulled remote track, the way the browser fires `track` once a subscribe is answered. */
   emitTrack(track: MediaStreamTrack): void {
@@ -96,7 +100,7 @@ class FakeRTCPeerConnection {
   };
 
   getTransceivers(): RTCRtpTransceiver[] {
-    return [];
+    return this.transceivers as unknown as RTCRtpTransceiver[];
   }
 
   createOffer(): Promise<RTCSessionDescriptionInit> {
@@ -109,6 +113,11 @@ class FakeRTCPeerConnection {
   setLocalDescription(description: RTCSessionDescriptionInit): Promise<void> {
     if (description.type === 'offer' && this.signalingState === 'stable') {
       this.signalingState = 'have-local-offer';
+      // A transceiver has no `mid` until an offer is applied locally - WebRTC 1.0 assigns them as part of
+      // setLocalDescription, and describeLocalTracks skips every transceiver still missing one.
+      this.transceivers.forEach((transceiver, index) => {
+        transceiver.mid ??= String(index);
+      });
       return Promise.resolve();
     }
     if (description.type === 'answer' && this.signalingState === 'have-remote-offer') {
@@ -221,6 +230,34 @@ describe('useRealtimeRoom', () => {
     act(() => result.current.leave());
 
     await waitFor(() => expect(result.current.status).toBe('left'));
+  });
+
+  it('joins as soon as the socket opens', async () => {
+    renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+    const instance = await waitForSignaling();
+
+    act(() => instance.handlers.onOpen?.());
+
+    expect(instance.send).toHaveBeenCalledWith({ type: 'join' });
+  });
+
+  it('publishes the tracks the offer negotiated and reports the room joined', async () => {
+    const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+    const instance = await waitForSignaling();
+
+    act(() => {
+      instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+    });
+
+    await waitFor(() => expect(result.current.status).toBe('joined'));
+    expect(instance.send).toHaveBeenCalledWith({
+      type: 'publish',
+      sdp: 'offer-sdp',
+      tracks: [
+        { mid: '0', trackName: 'audio-track', kind: 'audio' },
+        { mid: '1', trackName: 'video-track', kind: 'video' },
+      ],
+    });
   });
 
   it('leaves no roster behind when it leaves', async () => {
@@ -583,6 +620,29 @@ describe('useRealtimeRoom', () => {
   });
 
   describe('remote tracks', () => {
+    it("attaches a pulled track to its owner's stream", async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+      const connection = latestPeerConnection();
+
+      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => connection.emitTrack(fakeTrack('video')));
+
+      expect(result.current.remoteStreams.get('alice')?.getTracks().map((track) => track.kind)).toEqual(['video']);
+    });
+
+    it("drops an owner's stream when they leave the room", async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+      const connection = latestPeerConnection();
+
+      act(() => instance.handlers.onMessage({ type: 'track-available', track: videoTrack }));
+      act(() => connection.emitTrack(fakeTrack('video')));
+      act(() => instance.handlers.onMessage({ type: 'participant-left', userId: 'alice' }));
+
+      expect(result.current.remoteStreams.has('alice')).toBe(false);
+    });
+
     it("gives an owner's stream a new identity when a second track arrives", async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
       const instance = await waitForSignaling();
@@ -600,6 +660,25 @@ describe('useRealtimeRoom', () => {
       expect(second).not.toBe(first);
       expect(second?.getTracks().map((track) => track.kind)).toEqual(['video', 'audio']);
       expect(first?.getTracks().map((track) => track.kind)).toEqual(['video']);
+    });
+  });
+
+  describe('rejoin', () => {
+    it('opens a fresh connection and clears the room it left', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const first = await waitForSignaling();
+      act(() => {
+        first.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+      });
+      act(() => result.current.leave());
+
+      act(() => result.current.rejoin());
+      await waitFor(() => expect(signaling).toHaveBeenCalledTimes(2));
+
+      expect(await waitForSignaling()).not.toBe(first);
+      expect(first.close).toHaveBeenCalled();
+      expect(result.current.state).toEqual(initialRoomState);
+      expect(result.current.status).toBe('connecting');
     });
   });
 });
