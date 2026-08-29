@@ -1,11 +1,23 @@
 import { z } from 'zod';
-import { localTrackSchema, participantSchema, remoteTrackSchema, subscribedTrackSchema } from './participant.js';
+import {
+  localTrackSchema,
+  MAX_ADVERTISED_TRACKS,
+  participantSchema,
+  remoteTrackSchema,
+  subscribedTrackSchema,
+} from './participant.js';
 
 /** Which SDP negotiation an answer resolves - a publish, a subscribe, or a renegotiate. */
 export const negotiationContextSchema = z.enum(['publish', 'subscribe', 'renegotiate']);
 
 /** Which negotiation an `answer` completes. */
 export type NegotiationContext = z.infer<typeof negotiationContextSchema>;
+
+/**
+ * The ceiling on one session description. An SDP runs a few KB per m-section with a full codec list, so an
+ * offer carrying the advertised-track cap sits well inside this - and the body is relayed to the SFU verbatim.
+ */
+const MAX_SDP_LENGTH = 65536;
 
 // --- Client -> server ---
 // Every frame here is strict: an undeclared key is refused, not dropped. Stripping makes a client that
@@ -17,8 +29,8 @@ export const joinMessageSchema = z.strictObject({ type: z.literal('join') });
 /** Publish local media: an SDP offer plus the local track descriptors the backend relays to the SFU. */
 export const publishMessageSchema = z.strictObject({
   type: z.literal('publish'),
-  sdp: z.string(),
-  tracks: z.array(localTrackSchema),
+  sdp: z.string().max(MAX_SDP_LENGTH),
+  tracks: z.array(localTrackSchema).max(MAX_ADVERTISED_TRACKS),
 });
 
 /** Subscribe to (pull) a remote participant's advertised track, by the session and name that reach the SFU. */
@@ -28,7 +40,10 @@ export const subscribeMessageSchema = z.strictObject({
 });
 
 /** Renegotiate the peer connection after adding or removing a local track. */
-export const renegotiateMessageSchema = z.strictObject({ type: z.literal('renegotiate'), sdp: z.string() });
+export const renegotiateMessageSchema = z.strictObject({
+  type: z.literal('renegotiate'),
+  sdp: z.string().max(MAX_SDP_LENGTH),
+});
 
 /** Leave the room; the backend removes the participant and notifies the others. */
 export const leaveMessageSchema = z.strictObject({ type: z.literal('leave') });

@@ -68,6 +68,11 @@ Every refusal is an error frame on an open connection. Never a close, never a th
 | one that does not parse against the signaling schema | `{ type: 'error', code: 'bad-message', detail: 'unrecognized signaling message' }` - a frame that arrives later must not change behavior as a result |
 | a `subscribe` naming a track the room never advertised to the caller | `{ type: 'error', code: 'unknown-track', detail: 'no such track in this room' }` - which SFU session and track a pull reaches the provider with is the room's to determine, not the caller's |
 | one the SFU refuses | `{ type: 'error', code: 'media-failed', detail: '<publish\|subscribe\|renegotiate> negotiation failed' }` - a failed negotiation is recoverable, so the room stays up |
+| a `publish` taking the connection past the tracks it may advertise | `{ type: 'error', code: 'track-limit', detail: 'too many published tracks on this connection' }` - a connection's tracks are advertised until its socket drops and nothing removes one, so the table is bounded where it grows |
+
+The schema also bounds what one frame may carry: an SDP up to 65536 characters, at most 8 track
+descriptors on a publish and 8 advertised per connection, ids and track names up to 128 characters, and an
+SDP `mid` up to 16. A frame over any of them does not parse, so it draws the `bad-message` answer.
 
 ## What it does not own
 

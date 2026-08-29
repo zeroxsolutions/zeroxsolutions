@@ -44,6 +44,50 @@ describe('room-protocol signaling', () => {
     });
   });
 
+  it('refuses a frame whose field exceeds its bound', () => {
+    const long = (length: number): string => 'x'.repeat(length);
+    const frames = [
+      { type: 'publish', sdp: long(65537), tracks: [] },
+      { type: 'renegotiate', sdp: long(65537) },
+      {
+        type: 'publish',
+        sdp: 'v=0',
+        tracks: Array.from({ length: 9 }, () => ({ mid: '0', trackName: 'cam', kind: 'video' })),
+      },
+      { type: 'publish', sdp: 'v=0', tracks: [{ mid: long(17), trackName: 'cam', kind: 'video' }] },
+      { type: 'publish', sdp: 'v=0', tracks: [{ mid: '0', trackName: long(129), kind: 'video' }] },
+      { type: 'subscribe', track: { sfuSessionId: long(129), trackName: 'cam' } },
+      { type: 'subscribe', track: { sfuSessionId: 's2', trackName: long(129) } },
+    ];
+
+    expect(frames.map((frame) => clientMessageSchema.safeParse(frame).success)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('accepts a frame sitting on each bound', () => {
+    const long = (length: number): string => 'x'.repeat(length);
+    const frames = [
+      { type: 'publish', sdp: long(65536), tracks: [] },
+      { type: 'renegotiate', sdp: long(65536) },
+      {
+        type: 'publish',
+        sdp: 'v=0',
+        tracks: Array.from({ length: 8 }, () => ({ mid: '0', trackName: 'cam', kind: 'video' })),
+      },
+      { type: 'publish', sdp: 'v=0', tracks: [{ mid: long(16), trackName: long(128), kind: 'video' }] },
+      { type: 'subscribe', track: { sfuSessionId: long(128), trackName: long(128) } },
+    ];
+
+    expect(frames.map((frame) => clientMessageSchema.safeParse(frame).success)).toEqual([true, true, true, true, true]);
+  });
+
   it('rejects an unknown message type', () => {
     expect(clientMessageSchema.safeParse({ type: 'nope' }).success).toBe(false);
     expect(serverMessageSchema.safeParse({ type: 'nope' }).success).toBe(false);

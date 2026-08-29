@@ -1,5 +1,15 @@
 import { z } from 'zod';
 
+/**
+ * How many tracks one connection may have the room advertising at once - camera, microphone, a screen share
+ * and its audio is four, and this is double that. It bounds a single publish frame and the table a sequence
+ * of them builds, because a frame cannot carry more than the total it may reach.
+ */
+export const MAX_ADVERTISED_TRACKS = 8;
+
+// The string bounds below are ceilings on what one frame may carry, not format checks: every one of these
+// values is an id or a descriptor a browser or the SFU generates, orders of magnitude shorter than its cap.
+
 /** One participant in a room roster, every field server-derived - the identity is the authenticated user id, never a client-declared one. */
 export const participantSchema = z.object({
   userId: z.string(),
@@ -27,8 +37,8 @@ export type RemoteTrack = z.infer<typeof remoteTrackSchema>;
  * determines both, which is why neither is a slot a caller may fill.
  */
 export const subscribedTrackSchema = z.object({
-  sfuSessionId: z.string(),
-  trackName: z.string(),
+  sfuSessionId: z.string().max(128),
+  trackName: z.string().max(128),
 });
 
 /** The track a subscribe names. */
@@ -36,8 +46,11 @@ export type SubscribedTrack = z.infer<typeof subscribedTrackSchema>;
 
 /** A local track a client declares when it publishes: its peer-connection media id, name and kind. */
 export const localTrackSchema = z.object({
-  mid: z.string(),
-  trackName: z.string(),
+  // An SDP media id is a short token: browsers number them from "0", and Firefox's longest form is
+  // "sdparta_<n>".
+  mid: z.string().max(16),
+  // A MediaStreamTrack id, which browsers generate as a UUID.
+  trackName: z.string().max(128),
   kind: z.enum(['audio', 'video']),
 });
 

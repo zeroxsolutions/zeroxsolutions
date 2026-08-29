@@ -1,5 +1,6 @@
 import {
   clientMessageSchema,
+  MAX_ADVERTISED_TRACKS,
   type ClientMessage,
   type Participant,
   type RemoteTrack,
@@ -64,6 +65,11 @@ export function createRealtime(config: RealtimeConfig): Realtime {
     try {
       switch (frame.type) {
         case 'publish': {
+          // Nothing removes an entry from a connection's table - it is advertised until the socket drops - so
+          // without this a sequence of publishes grows the roster's track list for every member of the room.
+          if (connection.publishedTracks.length + frame.tracks.length > MAX_ADVERTISED_TRACKS) {
+            return { dispatches: selfError('track-limit', 'too many published tracks on this connection') };
+          }
           const published = recordPublishedTracks(connection.participant, frame.tracks);
           const result = await provider.publishTracks({
             sessionId: sfuSessionId,

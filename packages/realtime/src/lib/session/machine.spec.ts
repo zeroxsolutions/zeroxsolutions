@@ -82,6 +82,28 @@ describe('createRealtime onFrame', () => {
     });
   });
 
+  it('refuses a publish that would take the connection past the advertised-track cap', async () => {
+    const advertised = Array.from({ length: 8 }, (_, index) => trackOf('alice', `cam-${index}`));
+    const push = vi.fn(async () => ({ answerSdp: 'answer-sdp', trackNames: [] }));
+
+    const result = await realtime(provider({ publishTracks: push })).onFrame(
+      { type: 'publish', sdp: 'offer', tracks: [{ mid: '0', trackName: 'one-too-many', kind: 'video' }] },
+      connection('alice', true, advertised),
+      [],
+    );
+
+    expect(result.close).toBeUndefined();
+    expect(result.dispatches).toEqual([
+      {
+        audience: 'self',
+        message: { type: 'error', code: 'track-limit', detail: 'too many published tracks on this connection' },
+      },
+    ]);
+    // The refusal is what bounds the table: an unchanged connection is the one that is stored back.
+    expect(result.connection).toBeUndefined();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('brokers a subscribe for a track the room advertised', async () => {
     const track = trackOf('bob', 'cam');
     const result = await realtime().onFrame({ type: 'subscribe', track }, connection('alice', true), [
