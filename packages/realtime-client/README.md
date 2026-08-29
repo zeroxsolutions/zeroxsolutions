@@ -16,7 +16,7 @@ Two subpaths.
 
 | Import | Use in | What it holds |
 | --- | --- | --- |
-| `@zeroxsolutions/realtime-client` | Any browser-side caller, framework-free | `SignalingClient` (a WebSocket adapter class), `parseServerFrame`, `reduceRoomState`, `initialRoomState`, `describeLocalTracks`, and the `RoomState` / `SignalingHandlers` types. |
+| `@zeroxsolutions/realtime-client` | Any browser-side caller, framework-free | `SignalingClient` (a WebSocket adapter class), `parseServerFrame`, `reduceRoomState`, `initialRoomState`, `describeLocalTracks`, and the `RoomState` / `SignalingHandlers` / `SendOutcome` types. |
 | `@zeroxsolutions/realtime-client/react` | A React app | `useRealtimeRoom(options)` - the connection lifecycle owner: it resolves the ticket URL, opens the socket, negotiates the peer connection, and tears both down on leave or unmount. Plus `UseRealtimeRoomOptions`, `RoomConnection`, `RoomConnectionStatus`, `RoomConnectionError`. |
 
 `react` is a peer dependency marked optional, so `.` installs without pulling it in - only
@@ -44,6 +44,13 @@ declare const ticketUrl: string;
 
 `reduceRoomState` is pure and idempotent for presence, so replaying a message a reconnect
 already delivered cannot corrupt the roster.
+
+`send` returns a `SendOutcome` - `'sent'`, `'not-open'`, or `'invalid-frame'` - and never throws or
+closes the channel. It parses every outbound frame against the same `clientMessageSchema` the room
+parses it with, so a frame the room would answer `bad-message` to does not reach the wire and the
+caller is told why. TypeScript does not catch that class at the call site: excess-property checking
+does not reach a value passed by reference, so a whole `RemoteTrack` handed to a `subscribe` frame
+compiles. `'not-open'` is the one worth resending once the socket opens; `'invalid-frame'` never is.
 
 ## The React half
 

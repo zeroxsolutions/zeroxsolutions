@@ -1,11 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import {
-  clientMessageSchema,
-  type ClientMessage,
-  type Participant,
-  type RemoteTrack,
-  type ServerMessage,
-} from '@zeroxsolutions/realtime';
+import type { ClientMessage, Participant, RemoteTrack, ServerMessage } from '@zeroxsolutions/realtime';
 import { StrictMode } from 'react';
 import type { Mock } from 'vitest';
 
@@ -16,7 +10,8 @@ import { useRealtimeRoom } from './use-realtime-room.js';
  * The socket the real SignalingClient opens. jsdom supplies a WebSocket, but not the server on the other end
  * of one, so this stands in for the far side: a test completes the handshake and delivers the frames.
  * `send` refuses a socket that is not open the way every browser does, which keeps the adapter's readyState
- * guard load-bearing here as well as in its own spec.
+ * guard load-bearing here as well as in its own spec. It judges nothing else: what reaches it is what the
+ * adapter put on the wire.
  */
 class FakeWebSocket {
   static readonly CONNECTING = 0;
@@ -43,14 +38,10 @@ class FakeWebSocket {
     if (this.readyState !== FakeWebSocket.OPEN) {
       throw new Error('InvalidStateError: send() on a socket that is not OPEN');
     }
-    // The room parses every frame against this and answers `bad-message` to anything that fails, so a frame
-    // it would refuse must fail here too: TypeScript's excess-property check does not reach a variable
-    // passed by reference, which is the whole class this catches.
-    const frame = clientMessageSchema.safeParse(JSON.parse(data));
-    if (!frame.success) {
-      throw new Error(`the room would answer bad-message to this frame: ${data}`);
-    }
-    this.sentFrames.push(frame.data);
+    // Whatever arrives here is on the wire. `SignalingClient.send` is what parses an outbound frame against
+    // `clientMessageSchema` now, so a frame the room would refuse is absent from this list rather than
+    // rejected by it - and every assertion below is on what this list holds.
+    this.sentFrames.push(JSON.parse(data) as ClientMessage);
   }
 
   close(): void {

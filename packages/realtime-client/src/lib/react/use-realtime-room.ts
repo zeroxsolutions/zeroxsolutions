@@ -259,7 +259,9 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         pcRef.current = pc;
 
         socket = new SignalingClient(url, {
-          onOpen: (): void => socket?.send({ type: 'join' }),
+          onOpen: (): void => {
+            socket?.send({ type: 'join' });
+          },
           onMessage: handleMessage,
           onClose: (): void => {
             if (!attempt.signal.aborted) {

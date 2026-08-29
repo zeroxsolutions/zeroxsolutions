@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@zeroxsolutions/realtime';
+import type { ClientMessage, RemoteTrack, ServerMessage } from '@zeroxsolutions/realtime';
 
 import { SignalingClient } from './signaling-client.js';
 
@@ -65,6 +65,14 @@ const latest = (): FakeWebSocket => sockets[sockets.length - 1];
 
 const roster: ServerMessage = { type: 'roster', roster: [] };
 
+/** One advertised track exactly as the room hands it over - four fields, of which a pull may name only two. */
+const pulledTrack: RemoteTrack = {
+  ownerUserId: 'someone-else',
+  sfuSessionId: 'sfu-session',
+  trackName: 'camera',
+  kind: 'video',
+};
+
 describe('SignalingClient', () => {
   beforeEach(() => {
     sockets.length = 0;
@@ -105,6 +113,33 @@ describe('SignalingClient', () => {
 
     expect(() => client.send({ type: 'leave' })).not.toThrow();
     expect(latest().sent).toEqual([]);
+  });
+
+  it('keeps a frame the room would refuse off the wire, and says so', () => {
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    latest().open();
+
+    // The advertisement a client is handed, echoed back whole. `subscribedTrackSchema` is strict and the
+    // room determines the owner and the kind, so the room answers `bad-message` to this - and TypeScript's
+    // excess-property check does not reach a variable passed by reference, which is how it gets sent at all.
+    const echoed = { type: 'subscribe', track: pulledTrack } as unknown as ClientMessage;
+
+    expect(client.send(echoed)).toBe('invalid-frame');
+    expect(latest().sent).toEqual([]);
+  });
+
+  it('reports what it did with every frame it was handed', () => {
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+
+    const beforeOpen = client.send({ type: 'join' });
+    latest().open();
+    const whileOpen = client.send({ type: 'join' });
+    client.close();
+    const afterClose = client.send({ type: 'leave' });
+
+    // Three outcomes, all values: a caller learns that a frame never left, and whether resending it later
+    // could work. Nothing throws and the channel is untouched either way.
+    expect([beforeOpen, whileOpen, afterClose]).toEqual(['not-open', 'sent', 'not-open']);
   });
 
   it('closes the underlying socket', () => {
