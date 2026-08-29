@@ -90,6 +90,18 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     localStreamRef.current = null;
   }, []);
 
+  // Everything the view model holds about one connection, cleared together. Three sites reset a different
+  // subset of it - which is how a deliberate `leave()` left `error: 'full'` standing for a UI to render as
+  // "this room is full", and left the mute and camera toggles reading a room the user is no longer in.
+  const clearRoom = useCallback((): void => {
+    setState(initialRoomState);
+    setLocalStream(null);
+    setRemoteStreams(new Map());
+    setIsMuted(false);
+    setIsCameraOff(false);
+    setError(null);
+  }, []);
+
   useEffect(() => {
     // This attempt's cancellation, and only this one's: the cleanup aborts it, so a run the next run
     // superseded stays cancelled and can never write the refs the surviving run now owns.
@@ -228,7 +240,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
 
     const connect = async (): Promise<void> => {
       setStatus('connecting');
-      setError(null);
+      clearRoom();
       try {
         const url = await optionsRef.current.resolveUrl();
         if (attempt.signal.aborted) {
@@ -241,8 +253,6 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         }
         localStreamRef.current = stream;
         setLocalStream(stream);
-        setIsMuted(false);
-        setIsCameraOff(false);
 
         pc = new RTCPeerConnection();
         pc.addEventListener('track', handleTrack);
@@ -277,7 +287,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       attempt.abort();
       teardown();
     };
-  }, [epoch, teardown]);
+  }, [epoch, teardown, clearRoom]);
 
   const toggleMute = (): void => {
     const next = !isMuted;
@@ -301,16 +311,12 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     attemptRef.current?.abort();
     socketRef.current?.send({ type: 'leave' });
     teardown();
-    setState(initialRoomState);
-    setLocalStream(null);
-    setRemoteStreams(new Map());
+    clearRoom();
     setStatus('left');
   };
 
   const rejoin = (): void => {
-    setState(initialRoomState);
-    setRemoteStreams(new Map());
-    setLocalStream(null);
+    clearRoom();
     setEpoch((value) => value + 1);
   };
 

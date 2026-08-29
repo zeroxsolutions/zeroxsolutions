@@ -727,6 +727,41 @@ describe('useRealtimeRoom', () => {
     });
   });
 
+  describe('the fields an exit clears', () => {
+    it('clears every field of the room it left, not three of five', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const socket = await waitForSocket();
+      await waitFor(() => expect(result.current.localStream).not.toBeNull());
+
+      act(() => result.current.toggleMute());
+      act(() => result.current.toggleCamera());
+      act(() => socket.deliver({ type: 'error', code: 'room-full' }));
+
+      act(() => result.current.leave());
+
+      // A UI branching on `error` renders "this room is full" for a deliberate exit, and one branching on
+      // `isMuted` shows the microphone crossed out in a room the user is no longer in.
+      expect({
+        status: result.current.status,
+        error: result.current.error,
+        isMuted: result.current.isMuted,
+        isCameraOff: result.current.isCameraOff,
+      }).toEqual({ status: 'left', error: null, isMuted: false, isCameraOff: false });
+    });
+
+    it('clears them again on the way into a rejoin, before any media is acquired', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      await waitForSocket();
+      await waitFor(() => expect(result.current.localStream).not.toBeNull());
+
+      act(() => result.current.toggleMute());
+      act(() => result.current.rejoin());
+
+      // Not after getUserMedia settles: between the two the UI renders a room that is connecting and muted.
+      expect(result.current.isMuted).toBe(false);
+    });
+  });
+
   describe('rejoin', () => {
     it('opens a fresh connection and clears the room it left', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
