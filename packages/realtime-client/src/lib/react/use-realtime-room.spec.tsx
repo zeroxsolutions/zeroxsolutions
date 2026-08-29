@@ -186,6 +186,58 @@ describe('useRealtimeRoom', () => {
     expect(instance.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'publish' }));
   });
 
+  describe('negotiation rejections', () => {
+    it('surfaces a publish failure as error without ending the connection', async () => {
+      vi.spyOn(FakeRTCPeerConnection.prototype, 'createOffer').mockImplementationOnce(
+        (): Promise<RTCSessionDescriptionInit> => Promise.reject(new Error('negotiation failed')),
+      );
+
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+
+      act(() => {
+        instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+      });
+
+      await waitFor(() => expect(result.current.error).toBe('generic'));
+      // The room stays up: a failed publish is not a dead room, matching the server half's own posture of
+      // reporting `{ type: 'error' }` without closing. leave() was never called, so nothing else changed.
+      expect(result.current.status).not.toBe('error');
+      expect(instance.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'leave' }));
+    });
+
+    it('swallows a negotiation rejection that arrives after it has already left', async () => {
+      let rejectOffer!: (reason: unknown) => void;
+      const offerSpy = vi.spyOn(FakeRTCPeerConnection.prototype, 'createOffer').mockImplementationOnce(
+        (): Promise<RTCSessionDescriptionInit> =>
+          new Promise((_resolve, reject) => {
+            rejectOffer = reject;
+          }),
+      );
+
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+
+      act(() => {
+        instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+      });
+      await waitFor(() => expect(offerSpy).toHaveBeenCalled());
+
+      act(() => {
+        result.current.leave();
+      });
+
+      await act(async () => {
+        rejectOffer(new Error('negotiation failed'));
+        await flushMicrotasks();
+      });
+
+      // We caused this rejection by tearing down; reporting our own teardown as a room error would be a lie.
+      expect(result.current.error).toBeNull();
+      expect(result.current.status).toBe('left');
+    });
+  });
+
   describe('autoSubscribe', () => {
     it('subscribes to an advertised track when left unset', async () => {
       renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));

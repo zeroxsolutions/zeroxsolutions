@@ -98,6 +98,20 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     let pc: RTCPeerConnection | null = null;
     let stream: MediaStream | null = null;
 
+    // publish/subscribe/applyAnswer are all fired with `void`, so a rejection from any of them - createOffer,
+    // setLocalDescription, setRemoteDescription, createAnswer rejecting, or subscribe's own send throwing -
+    // would otherwise be unhandled. Composes with cancelledRef rather than a second mechanism: a rejection
+    // that only happened because leave()/unmount already tore this attempt down is our own doing, not a room
+    // fault, so it is swallowed; any other rejection is a real negotiation failure. RoomConnectionError is a
+    // published union with no member for "negotiation failed", so this maps to 'generic' - and status is left
+    // alone, not set to 'error': the server half answers a failed negotiation with `{ type: 'error' }` and
+    // keeps the room open, so the client half does too. A failed publish is not a dead room.
+    const handleNegotiationFailure = (): void => {
+      if (!cancelledRef.current) {
+        setError('generic');
+      }
+    };
+
     const publish = async (): Promise<void> => {
       if (pc === null || stream === null || socket === null) {
         return;
@@ -154,19 +168,19 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       setState((prev) => reduceRoomState(prev, message));
       switch (message.type) {
         case 'welcome':
-          void publish();
+          void publish().catch(handleNegotiationFailure);
           break;
         case 'track-available': {
           const policy = optionsRef.current.autoSubscribe;
           const wanted =
             policy === undefined || policy === true || (typeof policy === 'function' && policy(message.track));
           if (wanted) {
-            void subscribe(message.track);
+            void subscribe(message.track).catch(handleNegotiationFailure);
           }
           break;
         }
         case 'answer':
-          void applyAnswer(message);
+          void applyAnswer(message).catch(handleNegotiationFailure);
           break;
         case 'participant-left':
           setRemoteStreams((prev) => {
