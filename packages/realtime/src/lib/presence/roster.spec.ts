@@ -1,6 +1,6 @@
 import type { Participant } from '../protocol/index.js';
 import type { PresenceConnection } from './types.js';
-import { departureDispatches, joinDispatches, rosterOf } from './roster.js';
+import { departureDispatches, isInRoom, joinDispatches, rosterOf } from './roster.js';
 
 const participant = (userId: string): Participant => ({
   userId,
@@ -12,6 +12,20 @@ const connection = (userId: string, joined: boolean): PresenceConnection => ({
   participant: participant(userId),
   joined,
   publishedTracks: [],
+});
+
+describe('isInRoom', () => {
+  it('holds for a connection that has completed its join', () => {
+    expect(isInRoom(connection('alice', true))).toBe(true);
+  });
+
+  it('refuses a connection that has not joined, so nothing addressed to the room reaches it', () => {
+    expect(isInRoom(connection('alice', false))).toBe(false);
+  });
+
+  it('refuses a socket carrying no attachment at all', () => {
+    expect(isInRoom(null)).toBe(false);
+  });
 });
 
 describe('rosterOf', () => {

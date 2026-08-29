@@ -157,6 +157,66 @@ describe('createRealtime onFrame', () => {
     });
   });
 
+  it('refuses a subscribe from a caller that has not joined', async () => {
+    const track = trackOf('bob', 'cam');
+    const pull = vi.fn(async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }));
+
+    const result = await realtime(provider({ subscribeTrack: pull })).onFrame(
+      { type: 'subscribe', track },
+      connection('alice', false),
+      [connection('bob', true, [track])],
+    );
+
+    expect(result.close).toBeUndefined();
+    expect(result.dispatches).toEqual([
+      { audience: 'self', message: { type: 'error', code: 'not-joined', detail: 'join the room before this frame' } },
+    ]);
+    // The caller is in nobody's roster, so without this it pulls every stream in the room while invisible to it.
+    expect(pull).not.toHaveBeenCalled();
+  });
+
+  it('refuses a publish from a caller that has not joined, advertising nothing', async () => {
+    const push = vi.fn(async () => ({ answerSdp: 'answer-sdp', trackNames: [] }));
+
+    const result = await realtime(provider({ publishTracks: push })).onFrame(
+      { type: 'publish', sdp: 'offer', tracks: [{ mid: '0', trackName: 'cam', kind: 'video' }] },
+      connection('alice', false),
+      [connection('bob', true)],
+    );
+
+    expect(result.close).toBeUndefined();
+    expect(result.dispatches).toEqual([
+      { audience: 'self', message: { type: 'error', code: 'not-joined', detail: 'join the room before this frame' } },
+    ]);
+    // The room table only holds joined connections, so an advertisement from an unjoined one names a track
+    // every pull of it is then refused as `unknown-track`.
+    expect(result.connection).toBeUndefined();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('refuses a renegotiate from a caller that has not joined', async () => {
+    const renegotiate = vi.fn(async () => undefined);
+
+    const result = await realtime(provider({ renegotiate })).onFrame(
+      { type: 'renegotiate', sdp: 'answer' },
+      connection('alice', false),
+      [],
+    );
+
+    expect(result.close).toBeUndefined();
+    expect(result.dispatches).toEqual([
+      { audience: 'self', message: { type: 'error', code: 'not-joined', detail: 'join the room before this frame' } },
+    ]);
+    expect(renegotiate).not.toHaveBeenCalled();
+  });
+
+  it('lets a caller that never joined leave, so a socket opened and abandoned still closes', async () => {
+    const result = await realtime().onFrame({ type: 'leave' }, connection('alice', false), [connection('bob', true)]);
+
+    expect(result.close).toEqual({ code: 1000, reason: 'left' });
+    expect(result.dispatches).toEqual([]);
+  });
+
   it('reports media-failed when the provider throws, without closing', async () => {
     const failing = provider({
       publishTracks: async () => {

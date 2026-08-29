@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { callerOf } from './identity.js';
 import type { Realtime } from '../session/index.js';
-import type { Dispatch, PresenceConnection } from '../presence/index.js';
+import { isInRoom, type Dispatch, type PresenceConnection } from '../presence/index.js';
 import type { ServerMessage } from '../protocol/index.js';
 
 /**
@@ -104,10 +104,11 @@ export abstract class RealtimeRoom<Bindings> extends DurableObject<Bindings> {
     }
   }
 
+  /** Send to the room's members, which is the set the roster names - a socket that has not joined is not in it. */
   private broadcast(message: ServerMessage, exclude?: WebSocket): void {
     const payload = JSON.stringify(message);
     for (const socket of this.ctx.getWebSockets()) {
-      if (socket !== exclude) {
+      if (socket !== exclude && isInRoom(this.attachment(socket))) {
         socket.send(payload);
       }
     }

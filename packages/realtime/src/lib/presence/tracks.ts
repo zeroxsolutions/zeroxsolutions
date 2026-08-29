@@ -1,4 +1,5 @@
 import type { LocalTrack, Participant, RemoteTrack } from '../protocol/index.js';
+import { isInRoom } from './roster.js';
 import type { Dispatch, PresenceConnection } from './types.js';
 
 /** The pure track-table reducer - it touches no SFU and no binding, which leaves the Durable Object the one I/O seam. */
@@ -15,7 +16,9 @@ export function recordPublishedTracks(owner: Participant, tracks: readonly Local
 
 /** The room track table: every joined connection's published tracks, in registration order. */
 export function publishedTracksOf(connections: readonly PresenceConnection[]): RemoteTrack[] {
-  return connections.filter((connection) => connection.joined).flatMap((connection) => [...connection.publishedTracks]);
+  return connections
+    .filter((connection) => isInRoom(connection))
+    .flatMap((connection) => [...connection.publishedTracks]);
 }
 
 /** The dispatches for a successful publish: the SFU's answer to the publisher, then the track to the rest. */

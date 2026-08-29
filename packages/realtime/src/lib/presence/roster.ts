@@ -3,9 +3,18 @@ import type { Dispatch, PresenceConnection } from './types.js';
 
 /** The pure roster/presence reducer - the transport-agnostic core of the Room Durable Object. */
 
+/**
+ * Whether a connection is in the room: it completed a `join`. This is the one definition of membership - the
+ * roster, the track table and every room-wide dispatch address the same set, so a socket that only opened
+ * appears in no roster, publishes nothing pullable, and receives nothing sent to the room.
+ */
+export function isInRoom(connection: PresenceConnection | null): boolean {
+  return connection?.joined === true;
+}
+
 /** The live roster: the participants of the connections that have completed a `join` (in registration order). */
 export function rosterOf(connections: readonly PresenceConnection[]): Participant[] {
-  return connections.filter((connection) => connection.joined).map((connection) => connection.participant);
+  return connections.filter((connection) => isInRoom(connection)).map((connection) => connection.participant);
 }
 
 /** The dispatches for a join: a `welcome` to the joiner alone, and the updated `roster` to every joined socket. */

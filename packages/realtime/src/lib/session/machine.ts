@@ -10,6 +10,7 @@ import type { IRealtimeProvider } from '../provider/index.js';
 import {
   departureDispatches,
   existingTracksDispatches,
+  isInRoom,
   joinDispatches,
   publishDispatches,
   publishedTracksOf,
@@ -61,6 +62,12 @@ export function createRealtime(config: RealtimeConfig): Realtime {
     connection: PresenceConnection,
     others: readonly PresenceConnection[],
   ): Promise<FrameResult> {
+    // Media is for the room's members. A socket that only opened is in no roster and its tracks are in no
+    // track table, so without this it both pulls every advertised stream while invisible to everyone, and
+    // advertises tracks the room then refuses every pull of - two halves of one missing membership check.
+    if (!isInRoom(connection)) {
+      return { dispatches: selfError('not-joined', 'join the room before this frame') };
+    }
     const { sfuSessionId } = connection.participant;
     try {
       switch (frame.type) {
