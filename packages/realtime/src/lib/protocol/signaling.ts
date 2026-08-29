@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localTrackSchema, participantSchema, remoteTrackSchema } from './participant.js';
+import { localTrackSchema, participantSchema, remoteTrackSchema, subscribedTrackSchema } from './participant.js';
 
 /** Which SDP negotiation an answer resolves - a publish, a subscribe, or a renegotiate. */
 export const negotiationContextSchema = z.enum(['publish', 'subscribe', 'renegotiate']);
@@ -21,10 +21,10 @@ export const publishMessageSchema = z.strictObject({
   tracks: z.array(localTrackSchema),
 });
 
-/** Subscribe to (pull) a remote participant's advertised track. */
+/** Subscribe to (pull) a remote participant's advertised track, by the session and name that reach the SFU. */
 export const subscribeMessageSchema = z.strictObject({
   type: z.literal('subscribe'),
-  track: remoteTrackSchema,
+  track: subscribedTrackSchema,
 });
 
 /** Renegotiate the peer connection after adding or removing a local track. */

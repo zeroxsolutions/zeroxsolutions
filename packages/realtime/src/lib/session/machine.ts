@@ -1,4 +1,10 @@
-import { clientMessageSchema, type ClientMessage, type Participant, type RemoteTrack } from '../protocol/index.js';
+import {
+  clientMessageSchema,
+  type ClientMessage,
+  type Participant,
+  type RemoteTrack,
+  type SubscribedTrack,
+} from '../protocol/index.js';
 import type { IRealtimeProvider } from '../provider/index.js';
 import {
   departureDispatches,
@@ -43,7 +49,7 @@ const selfError = (code: string, detail: string): Dispatch[] => [
 ];
 
 /** Whether the room advertised the track a pull names. The SFU session and track name are compared because they are the pair that reaches the provider. */
-const advertises = (tracks: readonly RemoteTrack[], wanted: RemoteTrack): boolean =>
+const advertises = (tracks: readonly RemoteTrack[], wanted: SubscribedTrack): boolean =>
   tracks.some((track) => track.sfuSessionId === wanted.sfuSessionId && track.trackName === wanted.trackName);
 
 export function createRealtime(config: RealtimeConfig): Realtime {

@@ -21,6 +21,19 @@ export const remoteTrackSchema = z.object({
 /** A pullable remote track advertised to the room. */
 export type RemoteTrack = z.infer<typeof remoteTrackSchema>;
 
+/**
+ * The pair a pull reaches the SFU with: which session holds the track, and which track on it. A subscriber
+ * echoes back the four-field advertisement, so the owner and the kind arrive and are dropped - the room
+ * determines both, which is why neither is a slot a caller may fill.
+ */
+export const subscribedTrackSchema = z.object({
+  sfuSessionId: z.string(),
+  trackName: z.string(),
+});
+
+/** The track a subscribe names. */
+export type SubscribedTrack = z.infer<typeof subscribedTrackSchema>;
+
 /** A local track a client declares when it publishes: its peer-connection media id, name and kind. */
 export const localTrackSchema = z.object({
   mid: z.string(),

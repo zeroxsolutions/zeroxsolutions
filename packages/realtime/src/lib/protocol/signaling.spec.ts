@@ -5,10 +5,7 @@ describe('room-protocol signaling', () => {
     const messages = [
       { type: 'join' },
       { type: 'publish', sdp: 'v=0', tracks: [{ mid: '0', trackName: 'cam', kind: 'video' }] },
-      {
-        type: 'subscribe',
-        track: { ownerUserId: 'u2', sfuSessionId: 's2', trackName: 'cam', kind: 'video' },
-      },
+      { type: 'subscribe', track: { sfuSessionId: 's2', trackName: 'cam' } },
       { type: 'renegotiate', sdp: 'v=0' },
       { type: 'leave' },
     ];
@@ -33,6 +30,18 @@ describe('room-protocol signaling', () => {
     for (const message of messages) {
       expect(serverMessageSchema.parse(message)).toEqual(message);
     }
+  });
+
+  it('keeps only the pair a pull reaches the SFU with, from a client echoing the advertisement', () => {
+    const echoed = {
+      type: 'subscribe',
+      track: { ownerUserId: 'u2', sfuSessionId: 's2', trackName: 'cam', kind: 'video' },
+    };
+
+    expect(clientMessageSchema.parse(echoed)).toEqual({
+      type: 'subscribe',
+      track: { sfuSessionId: 's2', trackName: 'cam' },
+    });
   });
 
   it('rejects an unknown message type', () => {

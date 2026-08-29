@@ -93,6 +93,19 @@ describe('createRealtime onFrame', () => {
     ]);
   });
 
+  it('brokers a subscribe naming only the session and track the pull needs', async () => {
+    const track = trackOf('bob', 'cam');
+    const result = await realtime().onFrame(
+      { type: 'subscribe', track: { sfuSessionId: track.sfuSessionId, trackName: track.trackName } },
+      connection('alice', true),
+      [connection('bob', true, [track])],
+    );
+
+    expect(result.dispatches).toEqual([
+      { audience: 'self', message: { type: 'answer', context: 'subscribe', sdp: 'sfu-offer' } },
+    ]);
+  });
+
   it('refuses a subscribe for a track the room never advertised', async () => {
     const pull = vi.fn(async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }));
     const result = await realtime(provider({ subscribeTrack: pull })).onFrame(
