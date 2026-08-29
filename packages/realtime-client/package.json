@@ -1,0 +1,22 @@
+{
+  "name": "@zeroxsolutions/realtime-client",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The browser half of the realtime room: the signaling transport, the room-state reducer and local-track helpers, plus the React binding.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "README.md", "CHANGELOG.md", "!**/*.tsbuildinfo"],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" }
+  },
+  "dependencies": { "tslib": "^2.3.0" },
+  "peerDependencies": {
+    "@zeroxsolutions/realtime": "^0.1.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": { "@zeroxsolutions/realtime": "workspace:*" }
+}
