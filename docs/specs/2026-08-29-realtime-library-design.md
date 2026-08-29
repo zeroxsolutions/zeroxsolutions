@@ -82,7 +82,7 @@ top-level files; concerns are folders under `src/lib/`. That is `jsonapi`'s layo
 | subpath | entry | owns | may be loaded by |
 | --- | --- | --- | --- |
 | `.` | `src/index.ts` | the wire contract: `participantSchema`, `localTrackSchema`, `remoteTrackSchema`, `clientMessageSchema`, `serverMessageSchema` and their inferred types | both sides |
-| `./server` | `src/server.ts` | `createRealtime()` - the room session machine; the presence and track reducers; `Dispatch` / `PresenceConnection`; the `IRealtimeProvider` port | any server runtime |
+| `./server` | `src/server.ts` | `createRealtime()` - the room session machine - plus the types its signature names: `Realtime`, `Dispatch`, `PresenceConnection`, the `IRealtimeProvider` port. The reducers stay internal, so renaming one is not a breaking change | any server runtime |
 | `./cloudflare` | `src/cloudflare.ts` | everything Cloudflare: `cloudflareRealtime()` (the SFU control-API impl), `RealtimeRoom extends DurableObject`, and `realtimeUpgrade()` (the routing hop) | a Worker only |
 
 `.` depends on zod alone and is the half a browser reaches, through the client package below.
@@ -132,7 +132,6 @@ generic and the handler ships from `./cloudflare`.
 // @zeroxsolutions/realtime/server - no Cloudflare type appears here
 export function createRealtime(config: {
   provider: IRealtimeProvider;             // the SFU port, already constructed
-  identity: { header: string };            // which header carries the server-derived caller
 }): Realtime;
 
 interface Realtime {
@@ -171,7 +170,7 @@ minor version may do.
 ```ts
 // packages/rooms/src/lib/utils/room-realtime.ts - the product's own factory, mirroring createBetterAuth
 export function createRoomRealtime(config: { provider: IRealtimeProvider }): Realtime {
-  return createRealtime({ provider: config.provider, identity: { header: INTERNAL_USER_HEADER } });
+  return createRealtime({ provider: config.provider });
 }
 ```
 
@@ -186,10 +185,15 @@ tsyringe((container) => {
 });
 ```
 
-`identity.header` is configuration, not a constant. Classify hardcodes `X-Room-User-Id` in
-`entrypoints/signaling/app.ts` today, and `classify/CLAUDE.md` records that header as a
-deliberate deviation from `auth-gate-scope-and-rbac` - a product policy the library takes as
-input and never decides.
+**Reversed after review: the identity header is a constant internal to the hop, not
+configuration.** It was specified as `identity.header` on the theory that the header name is
+product policy the library takes as input. That was wrong for one reason: a name the consumer
+supplies is a name two halves can disagree about, and neither half owned stripping a
+client-supplied value. `realtimeUpgrade` now takes the caller the consumer's own authorization
+resolved and stamps it, and `Headers.set` drops every inbound value of that name in the same
+call - the stamp is the strip. The header name lives in one internal module both halves import,
+so no consumer can name it, forge it, or forget to clear it. What stays product policy is who
+the caller IS; what stopped being configuration is which header carries them.
 
 ### The Cloudflare half
 
@@ -231,7 +235,7 @@ export class SignalingRoom extends RealtimeRoom<AppBindings> {
 
 `RealtimeRoom` owns everything the machine refuses to: `acceptWebSocket`, hibernation, and
 rebuilding `PresenceConnection[]` from `ctx.getWebSockets()` on wake. It reads the caller from
-the configured identity header and from nothing else - never from a signaling message.
+the header the hop stamped and from nothing else - never from a signaling message.
 
 ## The client package
 
@@ -333,7 +337,7 @@ no router, no store - so `./react` needs `react` as its only peer.
 **The library owns no table, no migration and no ORM.** It never reads or writes a database,
 and it ships no CLI, because there is no schema to generate.
 
-`createRealtime()` takes a provider and an identity header. `provider.createSession()` answers
+`createRealtime()` takes a provider. `provider.createSession()` answers
 a `RealtimeSession`; the machine hands that value back to its caller and forgets it. Whether the
 value is stored, in what column, under whose tenancy and with what index is the product's
 decision, and only the product can make it - classify's `room_connections` is
