@@ -1,0 +1,126 @@
+import { DurableObject } from 'cloudflare:workers';
+import type { Realtime } from '../session/index.js';
+import type { Dispatch, PresenceConnection } from '../presence/index.js';
+import type { ServerMessage } from '../protocol/index.js';
+
+/**
+ * One instance per room key, holding the sockets of one room. Every decision is the machine's; this class
+ * owns only what the Workers runtime owns - the pair, hibernation, and the per-socket attachment.
+ *
+ * @example
+ * ```ts
+ * export class SignalingRoom extends RealtimeRoom<AppBindings> {
+ *   protected override realtime(env: AppBindings) {
+ *     return createRealtime({ provider: cloudflareRealtime({ appId: env.APP_ID, appSecret: env.APP_SECRET }),
+ *                             identity: { header: 'X-Room-User-Id' } });
+ *   }
+ * }
+ * ```
+ */
+export abstract class RealtimeRoom<Bindings> extends DurableObject<Bindings> {
+  /** The machine this room runs, built from the deploying worker's own bindings. */
+  protected abstract realtime(env: Bindings): Realtime;
+
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
+      return new Response('Expected a WebSocket upgrade', { status: 426 });
+    }
+    const machine = this.realtime(this.env);
+    const userId = request.headers.get(machine.identityHeader);
+    if (!userId) {
+      // Identity is server-derived: without the stamped header there is no trustworthy caller.
+      return new Response('Unauthorized', { status: 401 });
+    }
+
+    const participant = await machine.admit(userId);
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ participant, joined: false, publishedTracks: [] } satisfies PresenceConnection);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+    const connection = this.attachment(ws);
+    if (!connection) {
+      return;
+    }
+    const result = await this.realtime(this.env).onFrame(this.decode(raw), connection, this.connections(ws));
+    if (result.connection) {
+      ws.serializeAttachment(result.connection);
+    }
+    this.execute(ws, result.dispatches, result.close !== undefined);
+    if (result.close) {
+      ws.close(result.close.code, result.close.reason);
+    }
+  }
+
+  override async webSocketClose(ws: WebSocket): Promise<void> {
+    this.onDropped(ws);
+  }
+
+  override async webSocketError(ws: WebSocket): Promise<void> {
+    this.onDropped(ws);
+  }
+
+  private onDropped(ws: WebSocket): void {
+    const connection = this.attachment(ws);
+    if (!connection) {
+      return;
+    }
+    ws.serializeAttachment({ ...connection, joined: false } satisfies PresenceConnection);
+    this.execute(ws, this.realtime(this.env).onDropped(connection, this.connections(ws)), true);
+  }
+
+  private attachment(ws: WebSocket): PresenceConnection | null {
+    return (ws.deserializeAttachment() as PresenceConnection | null) ?? null;
+  }
+
+  /** The live connections rebuilt from the hibernatable sockets - the reason presence needs no storage. */
+  private connections(exclude?: WebSocket): PresenceConnection[] {
+    return this.ctx
+      .getWebSockets()
+      .filter((socket) => socket !== exclude)
+      .map((socket) => this.attachment(socket))
+      .filter((connection): connection is PresenceConnection => connection !== null);
+  }
+
+  private execute(origin: WebSocket, dispatches: readonly Dispatch[], excludeOrigin = false): void {
+    for (const dispatch of dispatches) {
+      switch (dispatch.audience) {
+        case 'self':
+          if (!excludeOrigin) {
+            this.send(origin, dispatch.message);
+          }
+          break;
+        case 'others':
+          this.broadcast(dispatch.message, origin);
+          break;
+        case 'broadcast':
+          this.broadcast(dispatch.message, excludeOrigin ? origin : undefined);
+          break;
+      }
+    }
+  }
+
+  private broadcast(message: ServerMessage, exclude?: WebSocket): void {
+    const payload = JSON.stringify(message);
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket !== exclude) {
+        socket.send(payload);
+      }
+    }
+  }
+
+  private send(socket: WebSocket, message: ServerMessage): void {
+    socket.send(JSON.stringify(message));
+  }
+
+  private decode(raw: string | ArrayBuffer): unknown {
+    const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+}

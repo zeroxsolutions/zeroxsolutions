@@ -12,6 +12,8 @@ export default [
             '{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}',
             '{projectRoot}/vitest.config.{js,ts,mjs,mts}',
           ],
+          // Ambient-only: its types are pulled in via tsconfig `types`, never a module specifier a checker can see.
+          ignoredDependencies: ['@cloudflare/workers-types'],
         },
       ],
     },
