@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { callerOf } from './identity.js';
 import type { Realtime } from '../session/index.js';
 import { isInRoom, type Dispatch, type PresenceConnection } from '../presence/index.js';
-import type { ServerMessage } from '../protocol/index.js';
+import { decodeFrame, type ServerMessage } from '../protocol/index.js';
 
 /**
  * One instance per room key, holding the sockets of one room. Every decision is the machine's; this class
@@ -46,7 +46,7 @@ export abstract class RealtimeRoom<Bindings> extends DurableObject<Bindings> {
     if (!connection) {
       return;
     }
-    const result = await this.realtime(this.env).onFrame(this.decode(raw), connection, this.connections(ws));
+    const result = await this.realtime(this.env).onFrame(decodeFrame(raw), connection, this.connections(ws));
     if (result.connection) {
       ws.serializeAttachment(result.connection);
     }
@@ -116,14 +116,5 @@ export abstract class RealtimeRoom<Bindings> extends DurableObject<Bindings> {
 
   private send(socket: WebSocket, message: ServerMessage): void {
     socket.send(JSON.stringify(message));
-  }
-
-  private decode(raw: string | ArrayBuffer): unknown {
-    const text = typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
-    try {
-      return JSON.parse(text);
-    } catch {
-      return null;
-    }
   }
 }

@@ -17,7 +17,7 @@ export type NegotiationContext = z.infer<typeof negotiationContextSchema>;
  * The ceiling on one session description. An SDP runs a few KB per m-section with a full codec list, so an
  * offer carrying the advertised-track cap sits well inside this - and the body is relayed to the SFU verbatim.
  */
-const MAX_SDP_LENGTH = 65536;
+export const MAX_SDP_LENGTH = 65536;
 
 // --- Client -> server ---
 // Every frame here is strict: an undeclared key is refused, not dropped. Stripping makes a client that
