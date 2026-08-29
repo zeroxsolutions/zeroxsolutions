@@ -10,8 +10,8 @@ Three subpaths, each for a different audience.
 
 | Import | Use in | What it holds |
 | --- | --- | --- |
-| `@zeroxsolutions/realtime` | SPA, server, Cloudflare Workers | The signaling wire contract (`ClientMessage` and `ServerMessage`) the SFU broker understands, the `Participant` shape, and `IRealtimeProvider` - the port the machine talks through. |
-| `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime` - no Cloudflare types at all. A spec enforces that `./server` names only a single runtime. |
+| `@zeroxsolutions/realtime` | SPA, server, Cloudflare Workers | The signaling wire contract (`ClientMessage` and `ServerMessage`) the SFU broker understands, and the `Participant` shape. |
+| `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime`, and `IRealtimeProvider` - the port the machine talks through. A spec enforces that `./server` names no Cloudflare type anywhere it reaches. |
 | `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` - the routing hop that gets the raw WebSocket upgrade to the room object. |
 
 ## Wiring example
@@ -20,7 +20,7 @@ Three subpaths, each for a different audience.
 import { createRealtime, type Realtime } from '@zeroxsolutions/realtime/server';
 import { cloudflareRealtime, RealtimeRoom } from '@zeroxsolutions/realtime/cloudflare';
 
-type AppBindings = { Bindings: { APP_ID: string; APP_SECRET: string } };
+type AppBindings = { APP_ID: string; APP_SECRET: string };
 
 export class SignalingRoom extends RealtimeRoom<AppBindings> {
   protected override realtime(env: AppBindings): Realtime {
