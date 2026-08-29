@@ -138,30 +138,41 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       socket?.send({ type: 'subscribe', track });
     };
 
-    // The SFU's SDP answer routes by the negotiation it completes: a publish answer completes our offer, a subscribe answer is the SFU's offer we answer via `renegotiate`.
+    // The SFU's SDP answer routes by the negotiation it completes, and the three contexts are three different
+    // things on the wire: a publish answer completes our own offer, a subscribe answer is the SFU's OFFER we
+    // must answer via `renegotiate`, and a renegotiate answer is only an acknowledgement.
     const applyAnswer = async (message: Extract<ServerMessage, { type: 'answer' }>): Promise<void> => {
       if (pc === null) {
         return;
       }
-      if (message.context === 'subscribe') {
-        await pc.setRemoteDescription({ type: 'offer', sdp: message.sdp });
-        if (cancelledRef.current) {
+      switch (message.context) {
+        case 'publish':
+          // Nothing reads pc/socket again after this resolves - the function ends here, so there is no later
+          // touch for cancellation to guard against, unlike the subscribe branch below.
+          await pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
+          return;
+        case 'subscribe': {
+          await pc.setRemoteDescription({ type: 'offer', sdp: message.sdp });
+          if (cancelledRef.current) {
+            return;
+          }
+          const answer = await pc.createAnswer();
+          if (cancelledRef.current) {
+            return;
+          }
+          await pc.setLocalDescription(answer);
+          if (cancelledRef.current) {
+            return;
+          }
+          socket?.send({ type: 'renegotiate', sdp: answer.sdp ?? '' });
           return;
         }
-        const answer = await pc.createAnswer();
-        if (cancelledRef.current) {
+        case 'renegotiate':
+          // An ack, not a description: the SFU returns no body for a renegotiate, so the room echoes back the
+          // answer this client just sent. Setting it would apply an `answer` to a connection the subscribe
+          // branch already returned to `stable`, which rejects with InvalidStateError.
           return;
-        }
-        await pc.setLocalDescription(answer);
-        if (cancelledRef.current) {
-          return;
-        }
-        socket?.send({ type: 'renegotiate', sdp: answer.sdp ?? '' });
-        return;
       }
-      // Nothing reads pc/socket again after this resolves - the function ends here either way, so there is
-      // no later touch for cancellation to guard against, unlike the subscribe branch above.
-      await pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
     };
 
     const handleMessage = (message: ServerMessage): void => {

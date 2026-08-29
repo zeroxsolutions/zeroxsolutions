@@ -32,7 +32,13 @@ function fakeMediaStream(): MediaStream {
 // jsdom has no RTCPeerConnection at all. addEventListener/close cover every happy-path test; the rest
 // (createOffer etc.) exist so the leave-during-publish case below can drive publish() to completion.
 // The negotiation methods are regular prototype methods, not fields, so a test can vi.spyOn one of them.
+// `signalingState` is modelled rather than resolving every description, because which negotiation an
+// `answer` frame completes is only observable through the state machine: WebRTC 1.0's
+// setRemoteDescription steps reject an `answer` offered in `stable` with InvalidStateError, so a fake
+// that always resolves cannot tell a real answer from an ack the client must not apply.
 class FakeRTCPeerConnection {
+  signalingState: RTCSignalingState = 'stable';
+
   addEventListener = (): void => undefined;
   close = (): void => undefined;
   addTrack = (): void => undefined;
@@ -45,16 +51,36 @@ class FakeRTCPeerConnection {
     return Promise.resolve({ type: 'offer', sdp: 'offer-sdp' });
   }
 
-  setLocalDescription(): Promise<void> {
-    return Promise.resolve();
+  setLocalDescription(description: RTCSessionDescriptionInit): Promise<void> {
+    if (description.type === 'offer' && this.signalingState === 'stable') {
+      this.signalingState = 'have-local-offer';
+      return Promise.resolve();
+    }
+    if (description.type === 'answer' && this.signalingState === 'have-remote-offer') {
+      this.signalingState = 'stable';
+      return Promise.resolve();
+    }
+    return Promise.reject(this.invalidState('setLocalDescription', description.type));
   }
 
-  setRemoteDescription(): Promise<void> {
-    return Promise.resolve();
+  setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
+    if (description.type === 'offer' && this.signalingState === 'stable') {
+      this.signalingState = 'have-remote-offer';
+      return Promise.resolve();
+    }
+    if (description.type === 'answer' && this.signalingState === 'have-local-offer') {
+      this.signalingState = 'stable';
+      return Promise.resolve();
+    }
+    return Promise.reject(this.invalidState('setRemoteDescription', description.type));
   }
 
   createAnswer(): Promise<RTCSessionDescriptionInit> {
     return Promise.resolve({ type: 'answer', sdp: 'answer-sdp' });
+  }
+
+  private invalidState(method: string, type: string | undefined): Error {
+    return new Error(`InvalidStateError: ${method}(${String(type)}) in ${this.signalingState}`);
   }
 }
 
@@ -235,6 +261,49 @@ describe('useRealtimeRoom', () => {
       // We caused this rejection by tearing down; reporting our own teardown as a room error would be a lie.
       expect(result.current.error).toBeNull();
       expect(result.current.status).toBe('left');
+    });
+  });
+
+  describe('answer routing', () => {
+    it('applies a publish answer to the offer it completes', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+
+      act(() => {
+        instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+      });
+      await waitFor(() => expect(instance.send).toHaveBeenCalledWith(expect.objectContaining({ type: 'publish' })));
+
+      act(() => {
+        instance.handlers.onMessage({ type: 'answer', context: 'publish', sdp: 'sfu-answer' });
+      });
+      await act(async () => flushMicrotasks());
+
+      expect(result.current.error).toBeNull();
+    });
+
+    it('answers a subscribe offer and renegotiates', async () => {
+      renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+
+      act(() => instance.handlers.onMessage({ type: 'answer', context: 'subscribe', sdp: 'sfu-offer' }));
+
+      await waitFor(() => expect(instance.send).toHaveBeenCalledWith({ type: 'renegotiate', sdp: 'answer-sdp' }));
+    });
+
+    it('treats a renegotiate answer as an ack rather than an SDP to apply', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+
+      act(() => instance.handlers.onMessage({ type: 'answer', context: 'subscribe', sdp: 'sfu-offer' }));
+      await waitFor(() => expect(instance.send).toHaveBeenCalledWith({ type: 'renegotiate', sdp: 'answer-sdp' }));
+
+      // The server echoes the client's own answer back as the ack. Applying it would be an `answer` set on
+      // a connection the previous step already returned to `stable`, which rejects and reports a room error.
+      act(() => instance.handlers.onMessage({ type: 'answer', context: 'renegotiate', sdp: 'answer-sdp' }));
+      await act(async () => flushMicrotasks());
+
+      expect(result.current.error).toBeNull();
     });
   });
 
