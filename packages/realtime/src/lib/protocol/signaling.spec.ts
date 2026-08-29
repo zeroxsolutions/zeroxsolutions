@@ -32,16 +32,24 @@ describe('room-protocol signaling', () => {
     }
   });
 
-  it('keeps only the pair a pull reaches the SFU with, from a client echoing the advertisement', () => {
+  it('refuses a client that echoes the four-field advertisement back at a pull', () => {
     const echoed = {
       type: 'subscribe',
       track: { ownerUserId: 'u2', sfuSessionId: 's2', trackName: 'cam', kind: 'video' },
     };
 
-    expect(clientMessageSchema.parse(echoed)).toEqual({
-      type: 'subscribe',
-      track: { sfuSessionId: 's2', trackName: 'cam' },
-    });
+    // Refused rather than trimmed: a client sending a slot the room determines is speaking a wire this room
+    // does not, and stripping makes it indistinguishable from one that got the frame right.
+    expect(clientMessageSchema.safeParse(echoed).success).toBe(false);
+  });
+
+  it('refuses an unknown key on a nested shape, not only on the frame around it', () => {
+    const frames = [
+      { type: 'subscribe', track: { sfuSessionId: 's2', trackName: 'cam', padding: 'x' } },
+      { type: 'publish', sdp: 'v=0', tracks: [{ mid: '0', trackName: 'cam', kind: 'video', padding: 'x' }] },
+    ];
+
+    expect(frames.map((frame) => clientMessageSchema.safeParse(frame).success)).toEqual([false, false]);
   });
 
   it('refuses a frame whose field exceeds its bound', () => {

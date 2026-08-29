@@ -129,7 +129,9 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
 
     const subscribe = async (track: RemoteTrack): Promise<void> => {
       pendingSubscriptionsRef.current.push(track);
-      socket?.send({ type: 'subscribe', track });
+      // The pair the pull reaches the SFU with, never the advertisement it answers: the owner and the kind
+      // are the room's to determine, and it refuses a frame naming them.
+      socket?.send({ type: 'subscribe', track: { sfuSessionId: track.sfuSessionId, trackName: track.trackName } });
     };
 
     // The SFU's SDP answer routes by the negotiation it completes, and the three contexts are three different

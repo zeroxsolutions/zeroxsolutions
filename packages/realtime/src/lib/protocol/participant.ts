@@ -32,11 +32,11 @@ export const remoteTrackSchema = z.object({
 export type RemoteTrack = z.infer<typeof remoteTrackSchema>;
 
 /**
- * The pair a pull reaches the SFU with: which session holds the track, and which track on it. A subscriber
- * echoes back the four-field advertisement, so the owner and the kind arrive and are dropped - the room
- * determines both, which is why neither is a slot a caller may fill.
+ * The pair a pull reaches the SFU with: which session holds the track, and which track on it. The owner and
+ * the kind of the advertisement a subscriber is answering are the room's to determine, so neither is a slot
+ * a caller may fill - strict, so echoing the four-field advertisement back is refused rather than trimmed.
  */
-export const subscribedTrackSchema = z.object({
+export const subscribedTrackSchema = z.strictObject({
   sfuSessionId: z.string().max(128),
   trackName: z.string().max(128),
 });
@@ -45,7 +45,7 @@ export const subscribedTrackSchema = z.object({
 export type SubscribedTrack = z.infer<typeof subscribedTrackSchema>;
 
 /** A local track a client declares when it publishes: its peer-connection media id, name and kind. */
-export const localTrackSchema = z.object({
+export const localTrackSchema = z.strictObject({
   // An SDP media id is a short token: browsers number them from "0", and Firefox's longest form is
   // "sdparta_<n>".
   mid: z.string().max(16),

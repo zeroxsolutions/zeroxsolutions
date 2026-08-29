@@ -82,9 +82,11 @@ Every refusal is an error frame on an open connection. Never a close, never a th
 
 The schema also bounds what one frame may carry: an SDP up to 65536 characters, at most 8 track
 descriptors on a publish and 8 advertised per connection, ids and track names up to 128 characters, and an
-SDP `mid` up to 16. The whole frame is bounded too, at 131072 characters, checked before it is parsed -
-otherwise each of those figures bounds only a member the parser has already built. A frame over any of
-them does not parse, so it draws the `bad-message` answer.
+SDP `mid` up to 16. Every frame and every shape nested in one is strict, so a key the contract does not
+declare is refused rather than dropped - a `subscribe` echoing back the four-field advertisement it is
+answering names two slots the room determines, and is refused for them. The whole frame is bounded too, at
+131072 characters, checked before it is parsed - otherwise each of those figures bounds only a member the
+parser has already built. A frame over any of them does not parse, so it draws the `bad-message` answer.
 
 ## What it does not own
 

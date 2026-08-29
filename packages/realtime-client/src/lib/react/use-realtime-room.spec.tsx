@@ -1,5 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ClientMessage, Participant, RemoteTrack, ServerMessage } from '@zeroxsolutions/realtime';
+import {
+  clientMessageSchema,
+  type ClientMessage,
+  type Participant,
+  type RemoteTrack,
+  type ServerMessage,
+} from '@zeroxsolutions/realtime';
 import { StrictMode } from 'react';
 import type { Mock } from 'vitest';
 
@@ -37,7 +43,14 @@ class FakeWebSocket {
     if (this.readyState !== FakeWebSocket.OPEN) {
       throw new Error('InvalidStateError: send() on a socket that is not OPEN');
     }
-    this.sentFrames.push(JSON.parse(data) as ClientMessage);
+    // The room parses every frame against this and answers `bad-message` to anything that fails, so a frame
+    // it would refuse must fail here too: TypeScript's excess-property check does not reach a variable
+    // passed by reference, which is the whole class this catches.
+    const frame = clientMessageSchema.safeParse(JSON.parse(data));
+    if (!frame.success) {
+      throw new Error(`the room would answer bad-message to this frame: ${data}`);
+    }
+    this.sentFrames.push(frame.data);
   }
 
   close(): void {
@@ -201,6 +214,12 @@ const resolveImmediately = async (): Promise<string> => 'wss://room/ws';
 
 const videoTrack: RemoteTrack = { ownerUserId: 'alice', sfuSessionId: 'sfu-alice', trackName: 'cam', kind: 'video' };
 const audioTrack: RemoteTrack = { ownerUserId: 'alice', sfuSessionId: 'sfu-alice', trackName: 'mic', kind: 'audio' };
+
+/** The subscribe frame an advertised track produces - the pair that reaches the SFU, and nothing the room already knows. */
+const pullOf = (track: RemoteTrack): ClientMessage => ({
+  type: 'subscribe',
+  track: { sfuSessionId: track.sfuSessionId, trackName: track.trackName },
+});
 const participant: Participant = { userId: 'me', displayName: 'me', sfuSessionId: 'sfu-me' };
 
 /** Wait for the hook to open its socket, then accept the upgrade so the frames it sends reach the wire. */
@@ -507,7 +526,7 @@ describe('useRealtimeRoom', () => {
 
       act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
 
-      expect(socket.sentFrames).toContainEqual({ type: 'subscribe', track: videoTrack });
+      expect(socket.sentFrames).toContainEqual(pullOf(videoTrack));
     });
 
     it('subscribes to an advertised track when set to true', async () => {
@@ -516,7 +535,7 @@ describe('useRealtimeRoom', () => {
 
       act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
 
-      expect(socket.sentFrames).toContainEqual({ type: 'subscribe', track: videoTrack });
+      expect(socket.sentFrames).toContainEqual(pullOf(videoTrack));
     });
 
     it('does not subscribe when set to false', async () => {
@@ -525,7 +544,7 @@ describe('useRealtimeRoom', () => {
 
       act(() => socket.deliver({ type: 'track-available', track: videoTrack }));
 
-      expect(socket.sentFrames).not.toContainEqual({ type: 'subscribe', track: videoTrack });
+      expect(socket.sentFrames).not.toContainEqual(pullOf(videoTrack));
     });
 
     it('subscribes only to the tracks a predicate accepts', async () => {
@@ -538,8 +557,8 @@ describe('useRealtimeRoom', () => {
         socket.deliver({ type: 'track-available', track: audioTrack });
       });
 
-      expect(socket.sentFrames).toContainEqual({ type: 'subscribe', track: videoTrack });
-      expect(socket.sentFrames).not.toContainEqual({ type: 'subscribe', track: audioTrack });
+      expect(socket.sentFrames).toContainEqual(pullOf(videoTrack));
+      expect(socket.sentFrames).not.toContainEqual(pullOf(audioTrack));
     });
   });
 

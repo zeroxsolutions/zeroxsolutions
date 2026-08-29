@@ -1,7 +1,7 @@
 import { createRealtime } from './machine.js';
 import type { Realtime } from './machine.js';
 import type { IRealtimeProvider } from '../provider/index.js';
-import type { Participant, RemoteTrack } from '../protocol/index.js';
+import type { Participant, RemoteTrack, SubscribedTrack } from '../protocol/index.js';
 import type { PresenceConnection } from '../presence/index.js';
 
 const participant = (userId: string): Participant => ({ userId, displayName: userId, sfuSessionId: `sfu-${userId}` });
@@ -19,6 +19,11 @@ const trackOf = (userId: string, trackName: string): RemoteTrack => ({
   sfuSessionId: `sfu-${userId}`,
   trackName,
   kind: 'video',
+});
+/** The pair a `subscribe` frame carries - the owner and the kind of the advertisement are not slots. */
+const pullOf = (track: RemoteTrack): SubscribedTrack => ({
+  sfuSessionId: track.sfuSessionId,
+  trackName: track.trackName,
 });
 
 // Annotated rather than inlined into the cast below: that cast accepts any shape, so this annotation is the
@@ -106,22 +111,9 @@ describe('createRealtime onFrame', () => {
 
   it('brokers a subscribe for a track the room advertised', async () => {
     const track = trackOf('bob', 'cam');
-    const result = await realtime().onFrame({ type: 'subscribe', track }, connection('alice', true), [
+    const result = await realtime().onFrame({ type: 'subscribe', track: pullOf(track) }, connection('alice', true), [
       connection('bob', true, [track]),
     ]);
-
-    expect(result.dispatches).toEqual([
-      { audience: 'self', message: { type: 'answer', context: 'subscribe', sdp: 'sfu-offer' } },
-    ]);
-  });
-
-  it('brokers a subscribe naming only the session and track the pull needs', async () => {
-    const track = trackOf('bob', 'cam');
-    const result = await realtime().onFrame(
-      { type: 'subscribe', track: { sfuSessionId: track.sfuSessionId, trackName: track.trackName } },
-      connection('alice', true),
-      [connection('bob', true, [track])],
-    );
 
     expect(result.dispatches).toEqual([
       { audience: 'self', message: { type: 'answer', context: 'subscribe', sdp: 'sfu-offer' } },
@@ -131,7 +123,7 @@ describe('createRealtime onFrame', () => {
   it('refuses a subscribe for a track the room never advertised', async () => {
     const pull = vi.fn(async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }));
     const result = await realtime(provider({ subscribeTrack: pull })).onFrame(
-      { type: 'subscribe', track: trackOf('bob', 'cam') },
+      { type: 'subscribe', track: pullOf(trackOf('bob', 'cam')) },
       connection('alice', true),
       [connection('bob', true)],
     );
@@ -146,7 +138,7 @@ describe('createRealtime onFrame', () => {
 
   it('refuses a subscribe naming a track published by a connection that has not joined', async () => {
     const track = trackOf('bob', 'cam');
-    const result = await realtime().onFrame({ type: 'subscribe', track }, connection('alice', true), [
+    const result = await realtime().onFrame({ type: 'subscribe', track: pullOf(track) }, connection('alice', true), [
       connection('bob', false, [track]),
     ]);
 
@@ -162,7 +154,7 @@ describe('createRealtime onFrame', () => {
     const pull = vi.fn(async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }));
 
     const result = await realtime(provider({ subscribeTrack: pull })).onFrame(
-      { type: 'subscribe', track },
+      { type: 'subscribe', track: pullOf(track) },
       connection('alice', false),
       [connection('bob', true, [track])],
     );
