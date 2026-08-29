@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { RemoteTrack } from '@zeroxsolutions/realtime';
+import type { Participant, RemoteTrack } from '@zeroxsolutions/realtime';
 import type { Mock } from 'vitest';
 
 import type { SignalingHandlers } from '../transport/types.js';
@@ -29,16 +29,40 @@ function fakeMediaStream(): MediaStream {
   return { getTracks: (): MediaStreamTrack[] => [] } as unknown as MediaStream;
 }
 
-// jsdom has no RTCPeerConnection at all; the hook only needs to register a listener and close on teardown.
+// jsdom has no RTCPeerConnection at all. addEventListener/close cover every happy-path test; the rest
+// (createOffer etc.) exist so the leave-during-publish case below can drive publish() to completion.
+// The negotiation methods are regular prototype methods, not fields, so a test can vi.spyOn one of them.
 class FakeRTCPeerConnection {
   addEventListener = (): void => undefined;
   close = (): void => undefined;
+  addTrack = (): void => undefined;
+
+  getTransceivers(): RTCRtpTransceiver[] {
+    return [];
+  }
+
+  createOffer(): Promise<RTCSessionDescriptionInit> {
+    return Promise.resolve({ type: 'offer', sdp: 'offer-sdp' });
+  }
+
+  setLocalDescription(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  setRemoteDescription(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  createAnswer(): Promise<RTCSessionDescriptionInit> {
+    return Promise.resolve({ type: 'answer', sdp: 'answer-sdp' });
+  }
 }
 
 const resolveImmediately = async (): Promise<string> => 'wss://room/ws';
 
 const videoTrack: RemoteTrack = { ownerUserId: 'alice', sfuSessionId: 'sfu-alice', trackName: 'cam', kind: 'video' };
 const audioTrack: RemoteTrack = { ownerUserId: 'alice', sfuSessionId: 'sfu-alice', trackName: 'mic', kind: 'audio' };
+const participant: Participant = { userId: 'me', displayName: 'me', sfuSessionId: 'sfu-me' };
 
 /** Wait for the hook to have constructed its SignalingClient, then return the latest captured instance. */
 async function waitForSignaling(): Promise<FakeSignalingInstance> {
@@ -129,6 +153,37 @@ describe('useRealtimeRoom', () => {
 
     expect(getUserMedia).not.toHaveBeenCalled();
     expect(signaling).not.toHaveBeenCalled();
+  });
+
+  it('does not publish after it leaves while an offer is in flight', async () => {
+    // Deferred like resolveUrl's own pending promise above: held open until the test calls leave(), so the
+    // guard added to publish() - not just connect() - is what's under test, not a race that resolves itself.
+    let resolveOffer!: (offer: RTCSessionDescriptionInit) => void;
+    const offerSpy = vi.spyOn(FakeRTCPeerConnection.prototype, 'createOffer').mockImplementationOnce(
+      (): Promise<RTCSessionDescriptionInit> =>
+        new Promise((resolve) => {
+          resolveOffer = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+    const instance = await waitForSignaling();
+
+    act(() => {
+      instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+    });
+    await waitFor(() => expect(offerSpy).toHaveBeenCalled());
+
+    act(() => {
+      result.current.leave();
+    });
+
+    await act(async () => {
+      resolveOffer({ type: 'offer', sdp: 'late-offer' });
+      await flushMicrotasks();
+    });
+
+    expect(instance.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'publish' }));
   });
 
   describe('autoSubscribe', () => {

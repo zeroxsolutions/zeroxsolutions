@@ -106,7 +106,13 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         pc.addTrack(track, stream);
       }
       const offer = await pc.createOffer();
+      if (cancelledRef.current) {
+        return;
+      }
       await pc.setLocalDescription(offer);
+      if (cancelledRef.current) {
+        return;
+      }
       socket.send({ type: 'publish', sdp: offer.sdp ?? '', tracks: describeLocalTracks(pc.getTransceivers()) });
       if (!cancelledRef.current) {
         setStatus('joined');
@@ -125,11 +131,22 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       }
       if (message.context === 'subscribe') {
         await pc.setRemoteDescription({ type: 'offer', sdp: message.sdp });
+        if (cancelledRef.current) {
+          return;
+        }
         const answer = await pc.createAnswer();
+        if (cancelledRef.current) {
+          return;
+        }
         await pc.setLocalDescription(answer);
+        if (cancelledRef.current) {
+          return;
+        }
         socket?.send({ type: 'renegotiate', sdp: answer.sdp ?? '' });
         return;
       }
+      // Nothing reads pc/socket again after this resolves - the function ends here either way, so there is
+      // no later touch for cancellation to guard against, unlike the subscribe branch above.
       await pc.setRemoteDescription({ type: 'answer', sdp: message.sdp });
     };
 
