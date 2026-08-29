@@ -77,8 +77,11 @@ describe('useRealtimeRoom', () => {
     const { result } = renderHook(() => useRealtimeRoom({ resolveUrl }));
 
     expect(result.current.status).toBe('connecting');
-    await waitFor(() => expect(calls).toBe(1));
+    // Wait for the whole connect attempt to land before counting: resolveUrl is called synchronously as
+    // connect()'s first statement, so checking `calls` before this would only ever observe the first call,
+    // even if a later step in the same attempt called resolveUrl again.
     await waitForSignaling();
+    expect(calls).toBe(1);
   });
 
   it('reports an error status when the url cannot be resolved', async () => {
