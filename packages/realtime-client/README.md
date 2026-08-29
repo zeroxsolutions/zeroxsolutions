@@ -70,15 +70,16 @@ declare function fetchRoomTicket(sessionId: string): Promise<{ url: string }>;
 every participant pulls every other participant's tracks. Pass a predicate to narrow it:
 
 ```ts
-import { useRealtimeRoom } from '@zeroxsolutions/realtime-client/react';
+import { useRealtimeRoom, type RoomConnection } from '@zeroxsolutions/realtime-client/react';
 
-useRealtimeRoom({
-  resolveUrl,
-  autoSubscribe: (track) => track.ownerUserId === activeSpeakerId,
-});
+export function useActiveSpeakerRoom(activeSpeakerId: string): RoomConnection {
+  return useRealtimeRoom({
+    resolveUrl,
+    autoSubscribe: (track) => track.ownerUserId === activeSpeakerId,
+  });
+}
 
 declare const resolveUrl: () => Promise<string>;
-declare const activeSpeakerId: string;
 ```
 
 That is a cost decision, not a correctness one - the default is correct-and-simple, and the
