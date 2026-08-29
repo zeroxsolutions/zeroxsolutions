@@ -47,6 +47,15 @@ describe('createRealtime onFrame', () => {
     ]);
   });
 
+  it('answers a known frame carrying an unknown key with bad-message, keeping the connection', async () => {
+    const result = await realtime().onFrame({ type: 'leave', role: 'host' }, connection('alice', true), []);
+
+    expect(result.close).toBeUndefined();
+    expect(result.dispatches).toEqual([
+      { audience: 'self', message: { type: 'error', code: 'bad-message', detail: 'unrecognized signaling message' } },
+    ]);
+  });
+
   it('marks the connection joined and welcomes it', async () => {
     const result = await realtime().onFrame({ type: 'join' }, connection('alice', false), []);
 

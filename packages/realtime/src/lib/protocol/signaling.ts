@@ -8,28 +8,30 @@ export const negotiationContextSchema = z.enum(['publish', 'subscribe', 'renegot
 export type NegotiationContext = z.infer<typeof negotiationContextSchema>;
 
 // --- Client -> server ---
+// Every frame here is strict: an undeclared key is refused, not dropped. Stripping makes a client that
+// speaks a wire this room does not indistinguishable from one that sent nothing extra.
 
 /** Enter the room; the backend replies with a `welcome` (self + current roster). */
-export const joinMessageSchema = z.object({ type: z.literal('join') });
+export const joinMessageSchema = z.strictObject({ type: z.literal('join') });
 
 /** Publish local media: an SDP offer plus the local track descriptors the backend relays to the SFU. */
-export const publishMessageSchema = z.object({
+export const publishMessageSchema = z.strictObject({
   type: z.literal('publish'),
   sdp: z.string(),
   tracks: z.array(localTrackSchema),
 });
 
 /** Subscribe to (pull) a remote participant's advertised track. */
-export const subscribeMessageSchema = z.object({
+export const subscribeMessageSchema = z.strictObject({
   type: z.literal('subscribe'),
   track: remoteTrackSchema,
 });
 
 /** Renegotiate the peer connection after adding or removing a local track. */
-export const renegotiateMessageSchema = z.object({ type: z.literal('renegotiate'), sdp: z.string() });
+export const renegotiateMessageSchema = z.strictObject({ type: z.literal('renegotiate'), sdp: z.string() });
 
 /** Leave the room; the backend removes the participant and notifies the others. */
-export const leaveMessageSchema = z.object({ type: z.literal('leave') });
+export const leaveMessageSchema = z.strictObject({ type: z.literal('leave') });
 
 /** Any message a client sends to the room over the signaling channel. */
 export const clientMessageSchema = z.discriminatedUnion('type', [

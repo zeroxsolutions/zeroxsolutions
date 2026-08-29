@@ -45,4 +45,23 @@ describe('clientMessageSchema', () => {
   it('rejects an unknown frame type rather than widening the union', () => {
     expect(clientMessageSchema.safeParse({ type: 'raise-hand' }).success).toBe(false);
   });
+
+  it('refuses an unknown key on every client frame rather than dropping it', () => {
+    const track = { ownerUserId: 'u2', sfuSessionId: 's2', trackName: 'cam', kind: 'video' };
+    const frames = [
+      { type: 'join', role: 'host' },
+      { type: 'publish', sdp: 'v=0', tracks: [], role: 'host' },
+      { type: 'subscribe', track, role: 'host' },
+      { type: 'renegotiate', sdp: 'v=0', role: 'host' },
+      { type: 'leave', role: 'host' },
+    ];
+
+    expect(frames.map((frame) => clientMessageSchema.safeParse(frame).success)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
 });
