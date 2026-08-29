@@ -104,10 +104,6 @@ class FakeMediaStream {
   getVideoTracks(): MediaStreamTrack[] {
     return this.tracks.filter((track) => track.kind === 'video');
   }
-
-  addTrack(track: MediaStreamTrack): void {
-    this.tracks.push(track);
-  }
 }
 
 /** What `getUserMedia` hands back - one track of each kind, so the two toggles are distinguishable. */
@@ -119,9 +115,9 @@ function fakeMediaStream(): MediaStream {
 // The negotiation methods are regular prototype methods, not fields, so a test can vi.spyOn one of them.
 // `signalingState` is modelled rather than resolving every description, because which negotiation an
 // `answer` frame completes is only observable through the state machine: WebRTC 1.0's
-// setRemoteDescription steps reject an `answer` offered in `stable` with InvalidStateError, and its
-// close() steps set the state to `closed`, after which every setLocal/setRemoteDescription, createOffer
-// and createAnswer rejects with InvalidStateError - the state a leave leaves the connection in.
+// setRemoteDescription steps reject an `answer` offered in `stable` with InvalidStateError. Its close()
+// steps set the state to `closed`, after which every setLocal/setRemoteDescription, createOffer and
+// createAnswer rejects too, which is what makes a teardown that never closed the connection visible.
 class FakeRTCPeerConnection {
   signalingState: RTCSignalingState = 'stable';
 
@@ -290,6 +286,17 @@ describe('useRealtimeRoom', () => {
     act(() => result.current.leave());
 
     await waitFor(() => expect(result.current.status).toBe('left'));
+  });
+
+  it('closes the peer connection it opened when it leaves', async () => {
+    const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+    await waitForSocket();
+    const connection = latestPeerConnection();
+
+    act(() => result.current.leave());
+
+    // The one path to `closed`, so without it a teardown that drops `pc.close()` leaves the camera live.
+    expect(connection.signalingState).toBe('closed');
   });
 
   it('joins as soon as the socket opens', async () => {
