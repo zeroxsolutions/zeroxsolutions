@@ -264,6 +264,30 @@ describe('useRealtimeRoom', () => {
     });
   });
 
+  describe('server error frames', () => {
+    it('surfaces a server error without ending the room', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+
+      act(() => instance.handlers.onMessage({ type: 'error', code: 'bad-message' }));
+
+      expect(result.current.error).toBe('generic');
+      // The server half answers an unrecognized frame with `{ type: 'error' }` and keeps the socket open, so
+      // the client half must not render a dead room. leave() was never called and no close was requested.
+      expect(result.current.status).not.toBe('error');
+      expect(instance.close).not.toHaveBeenCalled();
+    });
+
+    it('maps the room-full code to its own error', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const instance = await waitForSignaling();
+
+      act(() => instance.handlers.onMessage({ type: 'error', code: 'room-full' }));
+
+      expect(result.current.error).toBe('full');
+    });
+  });
+
   describe('answer routing', () => {
     it('applies a publish answer to the offer it completes', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));

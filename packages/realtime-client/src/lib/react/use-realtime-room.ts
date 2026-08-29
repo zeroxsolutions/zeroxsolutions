@@ -201,9 +201,12 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
           });
           break;
         case 'error':
+          // Surfaced, never terminal: `RoomConnectionStatus` has no member between 'joined' and 'error', and
+          // 'error' is what a room UI branches on to render a dead room. The server half's guarantee is that
+          // an error frame - `bad-message`, `media-failed` - is answered without a close, so the socket is
+          // still open and still usable. Same posture as handleNegotiationFailure above.
           if (!cancelledRef.current) {
             setError(message.code === 'room-full' ? 'full' : 'generic');
-            setStatus('error');
           }
           break;
         default:
