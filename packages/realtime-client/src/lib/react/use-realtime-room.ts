@@ -168,6 +168,9 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     };
 
     const handleMessage = (message: ServerMessage): void => {
+      if (attempt.signal.aborted) {
+        return;
+      }
       setState((prev) => reduceRoomState(prev, message));
       switch (message.type) {
         case 'welcome':
@@ -195,9 +198,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         case 'error':
           // Surfaced, never terminal: the server half answers an error frame - `bad-message`, `media-failed` -
           // without closing the socket, so the room is still live and `status` stays where it is.
-          if (!attempt.signal.aborted) {
-            setError(message.code === 'room-full' ? 'full' : 'generic');
-          }
+          setError(message.code === 'room-full' ? 'full' : 'generic');
           break;
         default:
           break;
@@ -294,6 +295,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     attemptRef.current?.abort();
     socketRef.current?.send({ type: 'leave' });
     teardown();
+    setState(initialRoomState);
     setLocalStream(null);
     setRemoteStreams(new Map());
     setStatus('left');

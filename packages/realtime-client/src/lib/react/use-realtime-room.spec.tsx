@@ -3,6 +3,7 @@ import type { Participant, RemoteTrack } from '@zeroxsolutions/realtime';
 import { StrictMode } from 'react';
 import type { Mock } from 'vitest';
 
+import { initialRoomState } from '../state/room-state.js';
 import type { SignalingHandlers } from '../transport/types.js';
 import { SignalingClient } from '../transport/signaling-client.js';
 import { useRealtimeRoom } from './use-realtime-room.js';
@@ -197,6 +198,32 @@ describe('useRealtimeRoom', () => {
     act(() => result.current.leave());
 
     await waitFor(() => expect(result.current.status).toBe('left'));
+  });
+
+  it('leaves no roster behind when it leaves', async () => {
+    const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+    const instance = await waitForSignaling();
+
+    act(() => {
+      instance.handlers.onMessage({ type: 'welcome', self: participant, roster: [participant] });
+    });
+    expect(result.current.state.roster).toHaveLength(1);
+
+    act(() => result.current.leave());
+
+    expect(result.current.state).toEqual(initialRoomState);
+  });
+
+  it('folds no frame that arrives after it has left into the room state', async () => {
+    const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+    const instance = await waitForSignaling();
+
+    act(() => result.current.leave());
+    // The close is a request, not an instant: a frame the socket had already read still reaches the handler.
+    act(() => instance.handlers.onMessage({ type: 'roster', roster: [participant] }));
+
+    expect(result.current.state).toEqual(initialRoomState);
+    expect(result.current.status).toBe('left');
   });
 
   it('does not open a connection when it leaves before resolveUrl settles', async () => {
