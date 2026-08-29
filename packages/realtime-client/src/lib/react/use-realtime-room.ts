@@ -1,3 +1,5 @@
+'use client';
+
 import type { RemoteTrack, ServerMessage } from '@zeroxsolutions/realtime';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -28,7 +30,10 @@ export interface RoomConnection {
 }
 
 export interface UseRealtimeRoomOptions {
-  /** Resolve the presigned WebSocket URL. The product issues the ticket; this hook never calls an endpoint. */
+  /**
+   * Resolve the presigned WebSocket URL. The product issues the ticket; this hook never calls an endpoint.
+   * Pointing this at a different room does not reconnect the current session; call `rejoin()` for that.
+   */
   readonly resolveUrl: () => Promise<string>;
   /**
    * Which advertised tracks to pull. `true` subscribes to every one, which makes egress N(N-1) in a room of
@@ -71,6 +76,10 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
   useEffect(() => {
     optionsRef.current = options;
   });
+  // Hook-scoped so `leave()` - an event handler outside the connect effect - can cancel the in-flight
+  // attempt too, not just unmount's cleanup: otherwise a connect() paused on resolveUrl/getUserMedia resumes
+  // after leave() and re-populates the refs teardown() just cleared. Reset at the top of each effect run.
+  const cancelledRef = useRef(false);
 
   // Close everything the connect effect opened; reads the refs rather than the effect's own locals because `leave()` is an event handler that must not re-run the effect.
   const teardown = useCallback((): void => {
@@ -84,7 +93,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
+    cancelledRef.current = false;
     let socket: SignalingClient | null = null;
     let pc: RTCPeerConnection | null = null;
     let stream: MediaStream | null = null;
@@ -99,7 +108,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       socket.send({ type: 'publish', sdp: offer.sdp ?? '', tracks: describeLocalTracks(pc.getTransceivers()) });
-      if (!cancelled) {
+      if (!cancelledRef.current) {
         setStatus('joined');
       }
     };
@@ -150,7 +159,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
           });
           break;
         case 'error':
-          if (!cancelled) {
+          if (!cancelledRef.current) {
             setError(message.code === 'room-full' ? 'full' : 'generic');
             setStatus('error');
           }
@@ -180,11 +189,11 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       setError(null);
       try {
         const url = await optionsRef.current.resolveUrl();
-        if (cancelled) {
+        if (cancelledRef.current) {
           return;
         }
         stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-        if (cancelled) {
+        if (cancelledRef.current) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
@@ -201,12 +210,12 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
           onOpen: (): void => socket?.send({ type: 'join' }),
           onMessage: handleMessage,
           onClose: (): void => {
-            if (!cancelled) {
+            if (!cancelledRef.current) {
               setStatus('left');
             }
           },
           onError: (): void => {
-            if (!cancelled) {
+            if (!cancelledRef.current) {
               setError('generic');
               setStatus('error');
             }
@@ -214,7 +223,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         });
         socketRef.current = socket;
       } catch (caught) {
-        if (!cancelled) {
+        if (!cancelledRef.current) {
           setError(isForbidden(caught) ? 'forbidden' : 'generic');
           setStatus('error');
         }
@@ -223,7 +232,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     void connect();
 
     return (): void => {
-      cancelled = true;
+      cancelledRef.current = true;
       teardown();
     };
     // The effect is keyed only on the rejoin epoch, read through the stable `optionsRef`, so a re-render never reconnects on its own.
@@ -246,6 +255,9 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
   };
 
   const leave = (): void => {
+    // Same cancellation the connect effect's own cleanup performs on unmount, so an in-flight connect()
+    // (still awaiting resolveUrl or getUserMedia) bails out instead of resuming past this teardown.
+    cancelledRef.current = true;
     socketRef.current?.send({ type: 'leave' });
     teardown();
     setLocalStream(null);
