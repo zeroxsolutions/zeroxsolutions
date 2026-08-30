@@ -1,4 +1,4 @@
-import { stampCaller } from './identity.js';
+import { stampCaller } from '../protocol/identity.js';
 
 /** Which room an upgrade opens, and who the consumer's own authorization resolved the caller to be. */
 export interface RealtimeUpgradeTarget {

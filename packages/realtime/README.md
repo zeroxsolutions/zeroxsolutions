@@ -14,8 +14,8 @@ than failing on its first line.
 | Import | Use in | What it holds |
 | --- | --- | --- |
 | `@zeroxsolutions/realtime` | SPA, server, Cloudflare Workers | The signaling wire contract the SFU broker understands - `clientMessageSchema` / `ClientMessage`, `serverMessageSchema` / `ServerMessage`, `negotiationContextSchema` / `NegotiationContext` - and the shapes its frames carry: `Participant`, `RemoteTrack`, `LocalTrack` and `SubscribedTrack`, each with its schema. |
-| `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime`, its `FrameResult`, the `PresenceConnection` a transport stores and the `Dispatch` / `DispatchAudience` it executes, and `IRealtimeProvider` with the input and result types it names. A spec enforces that `./server` names no Cloudflare type anywhere it reaches, and that it publishes `createRealtime` alone at runtime. |
-| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper, with the `CloudflareRealtimeProvider` behind it and the `RealtimeCallFailed` it throws; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` and `RealtimeUpgradeTarget` - the routing hop that stamps the caller onto the raw WebSocket upgrade and gets it to the room object, with the `RealtimeIdentityRejected` it throws and the `MAX_USER_ID_LENGTH` that bounds a caller id. |
+| `@zeroxsolutions/realtime/server` | Any server runtime (Node, Deno, Bun, ...) | The room session machine `createRealtime(config: RealtimeConfig)` that returns `Realtime`, its `FrameResult`, the `PresenceConnection` a transport stores and the `Dispatch` / `DispatchAudience` it executes, and `IRealtimeProvider` with the input and result types it names. Plus the caller-identity contract the room admits a participant by - `isCallerId(value)`, the `MAX_USER_ID_LENGTH` that bounds one, and the `RealtimeIdentityRejected` a rejected id raises, which is the class an error map keys on. A spec enforces that `./server` names no Cloudflare type anywhere it reaches, and that it publishes those four and nothing else at runtime. |
+| `@zeroxsolutions/realtime/cloudflare` | Cloudflare Workers only | `cloudflareRealtime(config)` - the SFU control API wrapper, with the `CloudflareRealtimeProvider` behind it and the `RealtimeCallFailed` it throws; `RealtimeRoom` - the Durable Object base; `realtimeUpgrade(config)` and `RealtimeUpgradeTarget` - the routing hop that stamps the caller onto the raw WebSocket upgrade and gets it to the room object; and the `RealtimeIdentityRejected` and `MAX_USER_ID_LENGTH` that `./server` also publishes, from the one module, so a class caught here is the class matched there. |
 
 ## Wiring example
 
@@ -55,7 +55,9 @@ export default {
 
 `userId` is the room's only source of participant identity, and must be 1 to 256 printable ASCII
 characters (U+0021 to U+007E) with no space - `realtimeUpgrade` throws `RealtimeIdentityRejected` rather
-than let a value no HTTP header can carry reach the platform as a `TypeError`. The hop carries it in an
+than let a value no HTTP header can carry reach the platform as a `TypeError`. Ask `isCallerId(value)`
+before you get there, and read the bound off `MAX_USER_ID_LENGTH`; both come from `./server`, so a route
+module on any runtime states the contract rather than transcribing the pattern. The hop carries it in an
 internal header the room reads, replacing any value the client put there, and an upgrade that reaches the
 room without one meeting that contract is refused 401.
 

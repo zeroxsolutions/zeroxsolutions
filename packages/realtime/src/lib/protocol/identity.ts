@@ -24,11 +24,12 @@ export class RealtimeIdentityRejected extends Error {
 }
 
 /**
- * Whether a value meets the caller-id contract. `Headers.set` throws above U+00FF and for NUL, CR and LF,
- * and trims a leading or trailing space so the value read back is not the one written (measured 2026-08-30,
+ * Whether the room admits `value` as a caller id: 1 to {@link MAX_USER_ID_LENGTH} printable ASCII
+ * characters (U+0021 to U+007E), no space. `Headers.set` throws above U+00FF and for NUL, CR and LF, and
+ * trims a leading or trailing space so the value read back is not the one written (measured 2026-08-30,
  * undici); a permit-list of printable ASCII is inside all three without enumerating them.
  */
-function isCallerId(value: string): boolean {
+export function isCallerId(value: string): boolean {
   return value.length <= MAX_USER_ID_LENGTH && USER_ID.test(value);
 }
 

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { callerOf } from './identity.js';
+import { callerOf } from '../protocol/identity.js';
 import type { Realtime } from '../session/index.js';
 import { isInRoom, type Dispatch, type PresenceConnection } from '../presence/index.js';
 import { decodeFrame, type ServerMessage } from '../protocol/index.js';

@@ -34,9 +34,29 @@ function reachableFrom(entry: string): string[] {
 }
 
 describe('the ./server entry', () => {
-  it('publishes the machine and nothing else at runtime', () => {
+  it('publishes the machine and the caller-identity contract, and nothing else at runtime', () => {
     // The reducers behind it are the machine's own workings: unexported, they refactor without a bump.
-    expect(Object.keys(entry).sort()).toEqual(['createRealtime']);
+    expect(Object.keys(entry).sort()).toEqual([
+      'MAX_USER_ID_LENGTH',
+      'RealtimeIdentityRejected',
+      'createRealtime',
+      'isCallerId',
+    ]);
+  });
+
+  it('hands a Node consumer the caller-id refusal as a class, so an error map keys on it', () => {
+    const status = new Map<unknown, number>([[entry.RealtimeIdentityRejected, 401]]);
+
+    expect(status.get(new entry.RealtimeIdentityRejected('nope').constructor)).toBe(401);
+  });
+
+  it('answers whether a caller id is one the room admits, so nobody retypes the pattern', () => {
+    expect(entry.MAX_USER_ID_LENGTH).toBe(256);
+    expect(entry.isCallerId('user-01HZY.7@example.com')).toBe(true);
+    expect(entry.isCallerId('x'.repeat(entry.MAX_USER_ID_LENGTH))).toBe(true);
+    expect(entry.isCallerId('x'.repeat(entry.MAX_USER_ID_LENGTH + 1))).toBe(false);
+    expect(entry.isCallerId('al ice')).toBe(false);
+    expect(entry.isCallerId('')).toBe(false);
   });
 
   it('names no Cloudflare type anywhere it reaches', () => {
@@ -53,6 +73,7 @@ describe('the ./server entry', () => {
       expect.arrayContaining([
         'src/server.ts',
         'src/lib/presence/types.ts',
+        'src/lib/protocol/identity.ts',
         'src/lib/protocol/participant.ts',
         'src/lib/protocol/signaling.ts',
         'src/lib/provider/port.ts',
