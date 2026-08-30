@@ -1,3 +1,14 @@
+## 0.2.1 (2026-08-30)
+
+### 🚀 Features
+
+- **realtime:** publish the caller-identity contract from ./server ([4e5f938](https://github.com/zeroxsolutions/zeroxsolutions/commit/4e5f938))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.2.0 (2026-08-29)
 
 ### 🚀 Features

@@ -1,3 +1,9 @@
+## 0.1.3 (2026-08-30)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/realtime to 0.2.1
+
 ## 0.1.2 (2026-08-30)
 
 ### 🩹 Fixes
