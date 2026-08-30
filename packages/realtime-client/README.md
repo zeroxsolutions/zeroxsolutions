@@ -101,26 +101,30 @@ A peer dependency turns that into an install-time constraint instead of a runtim
 consuming app resolves one copy of the protocol types, at a version both packages agree on, and
 a mismatched range fails `pnpm install` rather than a WebSocket handshake in production.
 
-The range spans two majors - `>=0.1.0 <0.3.0` - and that is deliberate. This client sends what
-both `0.1.x` and `0.2.x` rooms accept, so a consumer can install it while still running the older
-room. Pinning it to one major would forbid exactly the install that makes the rollout below
-possible, and `nx release` refuses a release whose new version falls outside this range, so the
-two move together or not at all.
+The range spans two majors - `>=0.1.0 <0.3.0` - because the two packages version independently and
+`nx release` refuses a release whose new version falls outside it. That is a versioning bound, not a
+compatibility claim. `@zeroxsolutions/realtime` has exactly one published version, `0.2.0`, so there
+is no `0.1.x` room; what decides whether a pairing works is the section below.
 
 ## Deployment order
 
-**Ship this package before `@zeroxsolutions/realtime`, never the other way round.** A room running
-the current wire contract refuses every `subscribe` a client built before it sends: that client
-echoed back the whole four-field advertisement it was answering, and the room's
-`subscribedTrackSchema` now refuses an undeclared key rather than trimming it. The answer is
-`bad-message` on an open connection, so nothing crashes and no error reaches a log - every
-participant joins, publishes, and appears in the roster, and no participant ever receives another's
-media.
+**A room and a client that disagree about the wire fail silently, so read the direction of the
+change before choosing an order.** A refused frame answers `bad-message` on an open connection:
+nothing crashes and no error reaches a log, every participant joins, publishes and appears in the
+roster, and no participant ever receives another's media.
 
-The reverse pairing is safe: a client sending the two fields is accepted by a room whose schema
-trimmed the other two anyway. So a rollout that puts the client out first is correct at every point
-in between, and one that puts the room out first is broken for as long as it takes the client to
-follow.
+The change behind `0.2.0` is breaking in BOTH directions, so a room and a client across it land in
+one deploy. `subscribedTrackSchema` became a strict two-field object where it had been a four-field
+one, and neither payload survives the other's schema:
+
+| a `subscribe` carrying | a `0.2.x` room | a four-field room |
+| --- | --- | --- |
+| `{sfuSessionId, trackName}` | accepted | refused - `invalid_type ownerUserId` |
+| the four-field advertisement | refused - `unrecognized_keys` | accepted |
+
+An order exists only where one side accepts strictly more than the other sends. Widening what a
+room accepts lets the room go first; narrowing it, or making a field required, leaves no safe point
+in between.
 
 Nothing enforces the order. The peer dependency above resolves one copy of the wire contract inside
 the app's own bundle; the room the app opens a socket to is deployed separately, and no install-time
