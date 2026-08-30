@@ -1,7 +1,8 @@
-import { PGlite } from '@electric-sql/pglite';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { relations } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
-import { drizzle } from 'drizzle-orm/pglite';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
 import { MAX_PAGE_SIZE } from '../../utils/constants.js';
 import { BaseRepository } from './repository.js';
 
@@ -29,21 +30,29 @@ type BookWith<T> = typeof bookTable.$inferSelect & T;
 
 let repository: RowRepository;
 let books: BookRepository;
+let container: StartedPostgreSqlContainer;
+let client: ReturnType<typeof postgres>;
 
 beforeAll(async () => {
-  const client = new PGlite();
-  await client.exec('create table rows (id text primary key, n integer)');
+  container = await new PostgreSqlContainer('postgres:16-alpine').start();
+  client = postgres(container.getConnectionUri());
+  await client.unsafe('create table rows (id text primary key, n integer)');
   for (let n = 0; n < 150; n++) {
-    await client.query('insert into rows values ($1, $2)', [String(n).padStart(3, '0'), n]);
+    await client.unsafe('insert into rows values ($1, $2)', [String(n).padStart(3, '0'), n]);
   }
-  await client.exec('create table authors (id text primary key, name text)');
-  await client.exec('create table books (id text primary key, author_id text, title text)');
-  await client.exec("insert into authors values ('a1', 'Le Guin')");
-  await client.exec("insert into books values ('b1', 'a1', 'A Wizard of Earthsea')");
-  await client.exec("insert into books values ('b2', 'a1', 'The Dispossessed')");
+  await client.unsafe('create table authors (id text primary key, name text)');
+  await client.unsafe('create table books (id text primary key, author_id text, title text)');
+  await client.unsafe("insert into authors values ('a1', 'Le Guin')");
+  await client.unsafe("insert into books values ('b1', 'a1', 'A Wizard of Earthsea')");
+  await client.unsafe("insert into books values ('b2', 'a1', 'The Dispossessed')");
 
   repository = new RowRepository(drizzle(client), rows);
   books = new BookRepository(drizzle(client, { schema }), bookTable, 'bookTable');
+});
+
+afterAll(async () => {
+  await client?.end();
+  await container?.stop();
 });
 
 describe('the page window the repository actually serves', () => {

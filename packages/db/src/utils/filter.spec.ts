@@ -1,9 +1,9 @@
-import { PGlite } from '@electric-sql/pglite';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { type SortField } from '@zeroxsolutions/query';
 import { collectionQuerySchema } from '@zeroxsolutions/query/http';
 import type { SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
-import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
+import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
 import {
   integer as sqliteInteger,
   sqliteTable,
@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/sqlite-core';
 import { drizzle as drizzleSqlite, type SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy';
 import { DatabaseSync } from 'node:sqlite';
+import postgresJs from 'postgres';
 import { z } from 'zod';
 import type { FindAllOptions as D1FindAllOptions } from '../base/d1/repository.js';
 import type { FindAllOptions as PgFindAllOptions } from '../base/postgres/repository.js';
@@ -59,21 +60,29 @@ function sqliteDb(): SqliteRemoteDatabase<Record<string, never>> {
 
 const sqlite = sqliteDb();
 
-/** A real Postgres, in-process: the `ilike` branch is only observable by running against one. */
-let postgres: ReturnType<typeof drizzlePglite>;
+/** A real Postgres, on the deployed engine: the `ilike` branch is only observable by running against one. */
+let postgres: ReturnType<typeof drizzlePg>;
+let container: StartedPostgreSqlContainer;
+let client: ReturnType<typeof postgresJs>;
 
 beforeAll(async () => {
-  const client = new PGlite();
-  await client.exec('create table items (id text primary key, name text, price integer, tag text)');
+  container = await new PostgreSqlContainer('postgres:16-alpine').start();
+  client = postgresJs(container.getConnectionUri());
+  await client.unsafe('create table items (id text primary key, name text, price integer, tag text)');
   for (const row of ROWS) {
-    await client.query('insert into items values ($1, $2, $3, $4)', [
+    await client.unsafe('insert into items values ($1, $2, $3, $4)', [
       row.id,
       row.name,
       row.price,
       row.tag,
     ]);
   }
-  postgres = drizzlePglite(client);
+  postgres = drizzlePg(client);
+});
+
+afterAll(async () => {
+  await client?.end();
+  await container?.stop();
 });
 
 const BY_ID: SortField[] = [{ field: 'id', direction: 'asc' }];

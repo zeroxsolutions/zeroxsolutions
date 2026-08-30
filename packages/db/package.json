@@ -38,6 +38,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.4"
+    "@testcontainers/postgresql": "^12.1.0",
+    "postgres": "^3.4.9"
   }
 }
