@@ -76,6 +76,13 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
   useEffect(() => {
     optionsRef.current = options;
   });
+  // The error standing right now, readable from a socket callback: those close over the render that made them.
+  const errorRef = useRef<RoomConnectionError | null>(null);
+  // The one writer of both, so the ref is exact for a close arriving in the same turn as the frame that set it.
+  const reportError = useCallback((next: RoomConnectionError | null): void => {
+    errorRef.current = next;
+    setError(next);
+  }, []);
   // The running attempt's abort handle, so `leave()` - an event handler outside the connect effect - cancels it without re-running the effect.
   const attemptRef = useRef<AbortController | null>(null);
 
@@ -99,8 +106,8 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     setRemoteStreams(new Map());
     setIsMuted(false);
     setIsCameraOff(false);
-    setError(null);
-  }, []);
+    reportError(null);
+  }, [reportError]);
 
   useEffect(() => {
     // This attempt's cancellation, and only this one's: the cleanup aborts it, so a run the next run
@@ -114,7 +121,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
     /** Where every rejection from the void-fired negotiation helpers lands; an aborted attempt caused its own rejection by tearing the connection down, so it reports nothing. */
     const handleNegotiationFailure = (): void => {
       if (!attempt.signal.aborted) {
-        setError('generic');
+        reportError('generic');
       }
     };
 
@@ -212,7 +219,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         case 'error':
           // Surfaced, never terminal: the server half answers an error frame - `bad-message`, `media-failed` -
           // without closing the socket, so the room is still live and `status` stays where it is.
-          setError(message.code === 'room-full' ? 'full' : 'generic');
+          reportError(message.code === 'room-full' ? 'full' : 'generic');
           break;
         default:
           break;
@@ -264,13 +271,15 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
           },
           onMessage: handleMessage,
           onClose: (): void => {
-            if (!attempt.signal.aborted) {
+            // A close under a standing error stays that error rather than becoming a plain exit.
+            // `left` is what a deliberate leave() reports, so it would replace the reason a refused user never got in.
+            if (!attempt.signal.aborted && errorRef.current === null) {
               setStatus('left');
             }
           },
           onError: (): void => {
             if (!attempt.signal.aborted) {
-              setError('generic');
+              reportError('generic');
               setStatus('error');
             }
           },
@@ -278,7 +287,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
         socketRef.current = socket;
       } catch (caught) {
         if (!attempt.signal.aborted) {
-          setError(isForbidden(caught) ? 'forbidden' : 'generic');
+          reportError(isForbidden(caught) ? 'forbidden' : 'generic');
           setStatus('error');
         }
       }
@@ -289,7 +298,7 @@ export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
       attempt.abort();
       teardown();
     };
-  }, [epoch, teardown, clearRoom]);
+  }, [epoch, teardown, clearRoom, reportError]);
 
   const toggleMute = (): void => {
     const next = !isMuted;

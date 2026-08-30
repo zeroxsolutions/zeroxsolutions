@@ -474,6 +474,38 @@ describe('useRealtimeRoom', () => {
     });
   });
 
+  describe('a socket that drops', () => {
+    it('reports the room left when the close carries nothing to explain it', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const socket = await waitForSocket();
+
+      act(() => socket.close());
+
+      expect({ status: result.current.status, error: result.current.error }).toEqual({
+        status: 'left',
+        error: null,
+      });
+    });
+
+    it('keeps the error that explains the close rather than reporting the room left', async () => {
+      const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
+      const socket = await waitForSocket();
+
+      // One act, so nothing renders between the two: the room refuses the join and drops the socket in the
+      // same turn, which is the case a mirror of `error` written on commit would still read as empty.
+      act(() => {
+        socket.deliver({ type: 'error', code: 'room-full' });
+        socket.close();
+      });
+
+      // `left` here renders "you left the room" to someone who never got in, over the reason they did not.
+      expect({ status: result.current.status, error: result.current.error }).toEqual({
+        status: 'connecting',
+        error: 'full',
+      });
+    });
+  });
+
   describe('answer routing', () => {
     it('applies a publish answer to the offer it completes', async () => {
       const { result } = renderHook(() => useRealtimeRoom({ resolveUrl: resolveImmediately }));
