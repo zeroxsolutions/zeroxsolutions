@@ -27,7 +27,7 @@ responses: {
 Both take the **item** schema on a list and wrap it, so no route restates the carrier. The envelope
 spelling additionally takes the resource `type`, because the document carries it and a plain body has
 nowhere to put it - that is the one place the two subpaths are not interchangeable. A product picks
-its spelling once (recorded in its `AGENTS.md`) and writes every route against it.
+its spelling once (recorded in its `CLAUDE.md`) and writes every route against it.
 
 ## Errors
 

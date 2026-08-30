@@ -263,7 +263,7 @@ A second published package, **`@zeroxsolutions/realtime-client`**, not a subpath
 Three reasons it is a package and not `@zeroxsolutions/realtime/client`:
 
 - **The tsconfig boundary is real.** Every `tsconfig.lib.json` here pins `types: ["node"]` and
-  `AGENTS.md` scaffolds with `--testEnvironment=node`. This code drives `RTCPeerConnection`,
+  `CLAUDE.md` scaffolds with `--testEnvironment=node`. This code drives `RTCPeerConnection`,
   `MediaStream` and `WebSocket`, and its specs need a DOM. A package gets its own
   `lib: ["DOM"]` and its own jsdom vitest config; a subpath would put a mixed `types` array on
   a project whose server half must never see one.
@@ -409,7 +409,7 @@ the removed name in every `tsconfig*.json` before calling the step done.
 
 ## House-repo mechanics these packages must respect
 
-From `AGENTS.md`, each one a defect this repo has already shipped:
+From `CLAUDE.md`, each one a defect this repo has already shipped:
 
 - **`tsconfig.spec.json` needs a hand-written `references` entry.** `@nx/vitest:configuration`
   emits none and has no option for one; without `{ "path": "./tsconfig.lib.json" }`,

@@ -1,4 +1,4 @@
-# AGENTS.md
+# CLAUDE.md
 
 House libraries for the zeroxsolutions platform. Seven published packages, no deployables.
 
@@ -42,7 +42,7 @@ up:
 - **A bump fans out to dependents.** A `http-query` release bumps `db`, which depends on it.
 - **A release-triggering commit that also touches a file outside every project is attributed to
   every project.** `fix(db)` commits confined to `packages/db/` bumped db alone; the two that also
-  carried `pnpm-lock.yaml` or `AGENTS.md` made every package resolve a patch. Keep a `fix`/`feat`
+  carried `pnpm-lock.yaml` or this file made every package resolve a patch. Keep a `fix`/`feat`
   commit inside its package, or scope the release:
   `nx release patch --projects=@zeroxsolutions/<pkg>`.
 - **Scoping the release does not scope the *version* bump.** `--projects` limits what publishes, not
