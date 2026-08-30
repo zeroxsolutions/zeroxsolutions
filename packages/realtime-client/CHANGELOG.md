@@ -1,3 +1,14 @@
+## 0.1.2 (2026-08-30)
+
+### 🩹 Fixes
+
+- **realtime-client:** keep the room error when the socket closes ([861aeeb](https://github.com/zeroxsolutions/zeroxsolutions/commit/861aeeb))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.1.1 (2026-08-30)
 
 This was a version bump only for @zeroxsolutions/realtime-client to align it with other projects, there were no code changes.
