@@ -27,6 +27,11 @@
       "types": "./dist/utils/index.d.ts",
       "import": "./dist/utils/index.js",
       "default": "./dist/utils/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js",
+      "default": "./dist/testing/index.js"
     }
   },
   "dependencies": {
@@ -37,8 +42,25 @@
     "uuid": "^14.0.1",
     "zod": "^4.3.6"
   },
+  "peerDependencies": {
+    "@testcontainers/postgresql": "^12.1.0",
+    "drizzle-kit": "^0.31.10",
+    "postgres": "^3.4.9"
+  },
+  "peerDependenciesMeta": {
+    "@testcontainers/postgresql": {
+      "optional": true
+    },
+    "drizzle-kit": {
+      "optional": true
+    },
+    "postgres": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.1.0",
+    "drizzle-kit": "^0.31.10",
     "postgres": "^3.4.9"
   }
 }

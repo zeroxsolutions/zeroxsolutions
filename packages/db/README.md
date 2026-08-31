@@ -42,6 +42,7 @@ declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
 | `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, view repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/utils` | Filter and order builders, relational-include builder, the field-whitelist guard, the filter-value schema + operator enum, omit masks, pagination constants |
+| `@zeroxsolutions/db/testing` | A throwaway Postgres container carrying your schema, the image and timeout constants, and a fake uuid v7 |
 
 ---
 
@@ -416,6 +417,47 @@ import { DEFAULT_PAGE_SIZE, DEFAULT_OFFSET, MAX_PAGE_SIZE } from '@zeroxsolution
 // DEFAULT_OFFSET    = 0
 // MAX_PAGE_SIZE     = 100
 ```
+
+---
+
+## Testing Seam
+
+`@zeroxsolutions/db/testing` starts a throwaway Postgres in Docker with your own schema already
+created in it, so a repository test runs against the engine it deploys to rather than against a mock.
+
+Everything it imports is an **optional** peer dependency, so a service that never imports this
+subpath installs none of it. A package whose tests do want it declares all three:
+
+```sh
+pnpm add -D @testcontainers/postgresql drizzle-kit postgres
+```
+
+```ts
+import {
+  CONTAINER_TIMEOUT_MS,
+  type DisposablePostgres,
+  fakeUuidV7,
+  startDisposablePostgres,
+} from '@zeroxsolutions/db/testing';
+import * as schema from './lib/db/index.js';
+
+let database: DisposablePostgres<typeof schema>;
+
+beforeAll(async () => {
+  database = await startDisposablePostgres(schema);
+}, CONTAINER_TIMEOUT_MS);
+
+afterAll(async () => {
+  await database?.stop();
+});
+```
+
+| Export | What it is |
+| ------ | ---------- |
+| `startDisposablePostgres(schema, image?)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it plus the `stop()` that tears it down |
+| `POSTGRES_IMAGE` | `postgres:16-alpine`, the default `image` - the one place the engine version is written down, so a container started by hand takes it from here too |
+| `CONTAINER_TIMEOUT_MS` | 180s, for the hook that starts a container: an image pull on a cold machine outruns vitest's 5s default |
+| `fakeUuidV7` | Random bits in a v7 layout: it passes a v7 check, and is not time-ordered like a minted id |
 
 ---
 

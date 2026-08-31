@@ -1,0 +1,56 @@
+import { eq } from 'drizzle-orm';
+import { pgTable, text } from 'drizzle-orm/pg-core';
+import {
+  CONTAINER_TIMEOUT_MS,
+  type DisposablePostgres,
+  fakeUuidV7,
+  POSTGRES_IMAGE,
+  startDisposablePostgres,
+} from './index.js';
+
+const notes = pgTable('notes', { id: text('id').primaryKey(), body: text('body') });
+const schema = { notes };
+
+let database: DisposablePostgres<typeof schema>;
+
+// The hook argument is what the README shows a consumer writing, so it is the shape under test here.
+beforeAll(async () => {
+  database = await startDisposablePostgres(schema);
+}, CONTAINER_TIMEOUT_MS);
+
+afterAll(async () => {
+  await database?.stop();
+});
+
+describe('the container the seam hands back', () => {
+  it('has the caller-supplied schema already migrated into it', async () => {
+    const id = fakeUuidV7();
+    await database.db.insert(notes).values({ id, body: 'written through the seam' });
+    await expect(database.db.select().from(notes).where(eq(notes.id, id))).resolves.toEqual([
+      { id, body: 'written through the seam' },
+    ]);
+  });
+
+  it('runs the engine POSTGRES_IMAGE names', async () => {
+    // The constant is the only place the engine is written down, so read the version off the running
+    // server rather than off a second literal - that is what makes it the one home.
+    const [major] = POSTGRES_IMAGE.split(':')[1]?.split('-') ?? [];
+    const [row] = await database.db.execute<{ server_version: string }>('show server_version');
+    expect(row?.server_version).toMatch(new RegExp(`^${major}\\b`));
+  });
+});
+
+describe('the identifier the seam mints for a row', () => {
+  it('lays random bits out as a v7 rather than minting a time-ordered one', () => {
+    const ids = Array.from({ length: 20 }, () => fakeUuidV7());
+
+    for (const id of ids) {
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    }
+    expect(new Set(ids).size).toBe(20);
+    // A minted v7 carries Date.now() in its leading 48 bits; these are random over 2^48 ms, so none
+    // of twenty lands within a day of now unless the layout stopped being fake.
+    const timestamps = ids.map((id) => Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16));
+    expect(timestamps.some((ms) => Math.abs(ms - Date.now()) < 86_400_000)).toBe(false);
+  });
+});

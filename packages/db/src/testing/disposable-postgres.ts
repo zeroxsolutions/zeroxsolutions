@@ -1,0 +1,41 @@
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+
+/** The Postgres engine every test starting a container runs against - the one place the version is written down. */
+export const POSTGRES_IMAGE = 'postgres:16-alpine';
+
+/** Pulling the image on a cold machine costs far more than vitest's 5s default timeout. */
+export const CONTAINER_TIMEOUT_MS = 180_000;
+
+/** A throwaway Postgres carrying one schema, and the handle that tears its container down. */
+export interface DisposablePostgres<TSchema extends Record<string, unknown>> {
+  db: PostgresJsDatabase<TSchema>;
+  stop(): Promise<void>;
+}
+
+/**
+ * Starts a Postgres container, creates `schema` inside it, and returns a client typed against it.
+ * @param schema - the drizzle tables and relations to create; the module namespace of a schema barrel.
+ * @param image - the Postgres image to run, defaulting to {@link POSTGRES_IMAGE}.
+ */
+export async function startDisposablePostgres<TSchema extends Record<string, unknown>>(
+  schema: TSchema,
+  image: string = POSTGRES_IMAGE,
+): Promise<DisposablePostgres<TSchema>> {
+  const container = await new PostgreSqlContainer(image).start();
+  const client = postgres(container.getConnectionUri());
+  // Applied statement by statement rather than through drizzle-kit's pushSchema, which swallows its
+  // failure into a spinner and calls process.exit(1) (drizzle-kit@0.31.10).
+  for (const statement of await generateMigration(generateDrizzleJson({}), generateDrizzleJson(schema))) {
+    await client.unsafe(statement);
+  }
+  return {
+    db: drizzle(client, { schema }),
+    async stop(): Promise<void> {
+      await client.end();
+      await container.stop();
+    },
+  };
+}

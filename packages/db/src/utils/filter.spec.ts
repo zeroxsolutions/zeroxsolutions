@@ -15,6 +15,7 @@ import postgresJs from 'postgres';
 import { z } from 'zod';
 import type { FindAllOptions as D1FindAllOptions } from '../base/d1/repository.js';
 import type { FindAllOptions as PgFindAllOptions } from '../base/postgres/repository.js';
+import { POSTGRES_IMAGE } from '../testing/index.js';
 import {
   buildFilterConditions,
   buildOrderBy,
@@ -66,7 +67,7 @@ let container: StartedPostgreSqlContainer;
 let client: ReturnType<typeof postgresJs>;
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer('postgres:16-alpine').start();
+  container = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   client = postgresJs(container.getConnectionUri());
   await client.unsafe('create table items (id text primary key, name text, price integer, tag text)');
   for (const row of ROWS) {

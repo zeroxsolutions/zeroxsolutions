@@ -3,6 +3,7 @@ import { relations } from 'drizzle-orm';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { POSTGRES_IMAGE } from '../../testing/index.js';
 import { MAX_PAGE_SIZE } from '../../utils/constants.js';
 import { BaseRepository } from './repository.js';
 
@@ -34,7 +35,7 @@ let container: StartedPostgreSqlContainer;
 let client: ReturnType<typeof postgres>;
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer('postgres:16-alpine').start();
+  container = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   client = postgres(container.getConnectionUri());
   await client.unsafe('create table rows (id text primary key, n integer)');
   for (let n = 0; n < 150; n++) {
