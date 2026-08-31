@@ -1,3 +1,21 @@
+## 0.3.0 (2026-08-31)
+
+### 🚀 Features
+
+- ⚠️  **response:** write the unhandled 500 through logtape, under the caller's id ([fdcb75b](https://github.com/zeroxsolutions/zeroxsolutions/commit/fdcb75b))
+
+### ⚠️  Breaking Changes
+
+- **response:** write the unhandled 500 through logtape, under the caller's id  ([fdcb75b](https://github.com/zeroxsolutions/zeroxsolutions/commit/fdcb75b))
+  `@logtape/logtape` is a new peer of `./http/server`, and the
+  unhandled-500 line is silent in an isolate that never calls `configureSync`.
+  It previously always reached stdout.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.2.2 (2026-08-29)
 
 ### 💅 Refactors

@@ -1,3 +1,9 @@
+## 0.7.3 (2026-08-31)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/response to 0.3.0
+
 ## 0.7.2 (2026-08-29)
 
 ### 💅 Refactors
