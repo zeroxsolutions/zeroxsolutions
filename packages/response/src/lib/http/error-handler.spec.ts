@@ -1,5 +1,7 @@
+import { configureSync, resetSync, type LogRecord } from '@logtape/logtape';
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { requestId } from 'hono/request-id';
 import { createErrorHandler } from './error-handler.js';
 import { defineErrorMap } from './error-map.js';
 import { HttpError } from './http-error.js';
@@ -18,16 +20,39 @@ class ForgottenToMap extends Error {
 
 const errors = defineErrorMap([[ClassNotFound, { status: 404, code: 'academics.class.not_found' }]]);
 
-function respondTo(err: Error): Response | Promise<Response> {
+const captured: LogRecord[] = [];
+
+function respondTo(err: Error, headers?: Record<string, string>): Response | Promise<Response> {
   const app = new Hono();
+  app.use('*', requestId());
   app.onError(createErrorHandler(errors));
   app.get('/', () => {
     throw err;
   });
-  return app.request('/');
+  return app.request('/', { headers });
 }
 
 describe('createErrorHandler', () => {
+  beforeEach(() => {
+    captured.length = 0;
+    configureSync({
+      sinks: {
+        capture: (record: LogRecord) => {
+          captured.push(record);
+        },
+      },
+      loggers: [
+        { category: ['response', 'http'], lowestLevel: 'debug', sinks: ['capture'] },
+        // logtape's own meta logger writes an info line on every configure; this spec configures per test.
+        { category: ['logtape', 'meta'], lowestLevel: 'warning', sinks: [] },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    resetSync();
+  });
+
   it('answers a mapped error with its status and code, and the error message', async () => {
     const res = await respondTo(new ClassNotFound());
 
@@ -62,8 +87,6 @@ describe('createErrorHandler', () => {
   });
 
   it('answers an unmapped error as a 500 that leaks nothing of it', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-
     const res = await respondTo(new ForgottenToMap());
 
     expect(res.status).toBe(500);
@@ -71,7 +94,31 @@ describe('createErrorHandler', () => {
       code: 'internal_server_error',
       message: 'Internal Server Error',
     });
-    expect(logged).toHaveBeenCalled();
-    logged.mockRestore();
+  });
+
+  it('writes the unmapped error to its own category, so a caller can find what the 500 hid', async () => {
+    await respondTo(new ForgottenToMap());
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0]?.category).toEqual(['response', 'http']);
+    expect(captured[0]?.properties).toMatchObject({
+      method: 'GET',
+      path: '/',
+      type: 'Error',
+      message: 'an id the client should never see',
+    });
+  });
+
+  it('lands the line under the id the caller was answered with, not a second one', async () => {
+    const res = await respondTo(new ForgottenToMap(), { 'X-Request-Id': 'req-abc' });
+
+    expect(res.headers.get('X-Request-Id')).toBe('req-abc');
+    expect(captured[0]?.properties).toMatchObject({ requestId: 'req-abc' });
+  });
+
+  it('writes no line for a mapped error - the response already carries its code', async () => {
+    await respondTo(new ClassNotFound());
+
+    expect(captured).toHaveLength(0);
   });
 });

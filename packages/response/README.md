@@ -98,7 +98,9 @@ into the `errors[]` document - as a normal change.
 - `.` - `ErrorClass`, `ErrorMap<TMeta>` (types only)
 - `./http` - `okResponse` / `listResponse` / `errorResponse`, `apiErrorSchema` / `fieldErrorSchema` /
   `ApiError` / `FieldError`, `defineErrorMap` / `ErrorMeta`, `HttpError`, `codeForStatus`
-- `./http/server` - `createErrorHandler`, `createValidationHook` (Hono + `@hono/zod-openapi`; peers)
+- `./http/server` - `createErrorHandler`, `createValidationHook` (Hono + `@hono/zod-openapi` +
+  `@logtape/logtape`; peers). The unmapped-500 line is written under the `['response', 'http']`
+  category, so an isolate that never calls `configureSync` sees nothing of it.
 - `./jsonapi` - `okResponse` / `listResponse` / `errorResponse`; the document schemas
   (`resourceDocument`, `resourceCollectionDocument`, `jsonApiResource`, `anyResourceObjectSchema`,
   links, relationships) and the composition steps over a serialized one (`applyFields`,
