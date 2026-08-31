@@ -1,3 +1,22 @@
+## 0.4.0 (2026-08-31)
+
+### 🚀 Features
+
+- ⚠️  **response:** take the isolate's own logging category, not the library's ([3409798](https://github.com/zeroxsolutions/zeroxsolutions/commit/3409798))
+
+### ⚠️  Breaking Changes
+
+- **response:** take the isolate's own logging category, not the library's  ([3409798](https://github.com/zeroxsolutions/zeroxsolutions/commit/3409798))
+  `createErrorHandler` takes one options object and `category` is
+  required - `createErrorHandler(errors)` becomes
+  `createErrorHandler({ category, errors })`. Required rather than defaulted
+  because a default is what made the silence invisible.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.3.0 (2026-08-31)
 
 ### 🚀 Features
