@@ -1,3 +1,14 @@
+## 3.3.0 (2026-08-31)
+
+### 🚀 Features
+
+- **db:** publish a disposable-postgres test seam from ./testing ([95efbe6](https://github.com/zeroxsolutions/zeroxsolutions/commit/95efbe6))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 3.2.11 (2026-08-29)
 
 ### 🧱 Updated Dependencies
