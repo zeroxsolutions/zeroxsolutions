@@ -12,11 +12,22 @@ const UNEXPECTED: ApiError = {
   message: 'Internal Server Error',
 };
 
-/** The category the unhandled-500 line is written under - a consumer's `configureSync` decides its sink. */
-const logger = getLogger(['response', 'http']);
+/** What the one central `onError` needs from the transport installing it. */
+export interface ErrorHandlerOptions {
+  /**
+   * The ISOLATE's own logging category, which the unhandled-500 line is written under. Required
+   * rather than defaulted: a category the isolate did not configure is silent, and silence here
+   * looks the same as a request that never failed.
+   */
+  category: readonly string[];
+  /** The error types this transport answers with a mapped status; an unmapped one answers 500 carrying nothing of itself. */
+  errors?: ErrorMap<ErrorMeta>;
+}
 
 /** The one central `onError` a transport installs; an unmapped error type answers 500 carrying nothing of itself. */
-export function createErrorHandler(errors: ErrorMap<ErrorMeta> = new Map()): ErrorHandler {
+export function createErrorHandler({ category, errors = new Map() }: ErrorHandlerOptions): ErrorHandler {
+  const logger = getLogger(category);
+
   return (err, c) => {
     if (err instanceof HttpError) return c.json(err.body, err.status);
 

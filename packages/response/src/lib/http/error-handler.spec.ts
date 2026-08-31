@@ -25,7 +25,7 @@ const captured: LogRecord[] = [];
 function respondTo(err: Error, headers?: Record<string, string>): Response | Promise<Response> {
   const app = new Hono();
   app.use('*', requestId());
-  app.onError(createErrorHandler(errors));
+  app.onError(createErrorHandler({ category: ['<app>', 'http'], errors }));
   app.get('/', () => {
     throw err;
   });
@@ -42,7 +42,7 @@ describe('createErrorHandler', () => {
         },
       },
       loggers: [
-        { category: ['response', 'http'], lowestLevel: 'debug', sinks: ['capture'] },
+        { category: ['<app>', 'http'], lowestLevel: 'debug', sinks: ['capture'] },
         // logtape's own meta logger writes an info line on every configure; this spec configures per test.
         { category: ['logtape', 'meta'], lowestLevel: 'warning', sinks: [] },
       ],
@@ -100,7 +100,8 @@ describe('createErrorHandler', () => {
     await respondTo(new ForgottenToMap());
 
     expect(captured).toHaveLength(1);
-    expect(captured[0]?.category).toEqual(['response', 'http']);
+    // The ISOLATE's category, never the library's: that is the tree this isolate already configured a sink on.
+    expect(captured[0]?.category).toEqual(['<app>', 'http']);
     expect(captured[0]?.properties).toMatchObject({
       method: 'GET',
       path: '/',

@@ -43,7 +43,7 @@ export const academicsErrors = defineErrorMap([[ClassNotFound, { status: 404, co
 // entrypoints/http/app.ts - one central onError per transport
 import { createErrorHandler } from '@zeroxsolutions/response/http/server';
 
-app.onError(createErrorHandler(academicsErrors));
+app.onError(createErrorHandler({ category: ['academics', 'http'], errors: academicsErrors }));
 ```
 
 Map membership is the discriminator between a known failure and a bug: an error type the map does not
@@ -99,8 +99,8 @@ into the `errors[]` document - as a normal change.
 - `./http` - `okResponse` / `listResponse` / `errorResponse`, `apiErrorSchema` / `fieldErrorSchema` /
   `ApiError` / `FieldError`, `defineErrorMap` / `ErrorMeta`, `HttpError`, `codeForStatus`
 - `./http/server` - `createErrorHandler`, `createValidationHook` (Hono + `@hono/zod-openapi` +
-  `@logtape/logtape`; peers). The unmapped-500 line is written under the `['response', 'http']`
-  category, so an isolate that never calls `configureSync` sees nothing of it.
+  `@logtape/logtape`; peers). `createErrorHandler` takes the ISOLATE's own logging `category`, so
+  the unmapped-500 line lands on a tree that isolate already configured a sink on.
 - `./jsonapi` - `okResponse` / `listResponse` / `errorResponse`; the document schemas
   (`resourceDocument`, `resourceCollectionDocument`, `jsonApiResource`, `anyResourceObjectSchema`,
   links, relationships) and the composition steps over a serialized one (`applyFields`,
