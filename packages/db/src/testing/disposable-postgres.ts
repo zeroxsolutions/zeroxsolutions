@@ -3,8 +3,11 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
-/** The Postgres engine every test starting a container runs against - the one place the version is written down. */
-export const POSTGRES_IMAGE = 'postgres:16-alpine';
+/**
+ * The Postgres engine every test starting a container runs against - the one place the version is written down.
+ * The major tracks the deployed engine, which nothing in this workspace pins: iac carries only a connection string.
+ */
+export const POSTGRES_IMAGE = 'postgres:18-alpine';
 
 /** Pulling the image on a cold machine costs far more than vitest's 5s default timeout. */
 export const CONTAINER_TIMEOUT_MS = 180_000;
