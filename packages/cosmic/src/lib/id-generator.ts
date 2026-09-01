@@ -5,7 +5,7 @@ export interface IIdGenerator {
   next(): string;
 }
 
-/** Default generator: time-ordered uuid v7 (better index locality than v4; matches both `baseTable` defaults). */
+/** Default generator: time-ordered uuid v7 (better index locality than v4; matches both `idColumn` defaults). */
 export const uuidV7IdGenerator: IIdGenerator = {
   next: () => uuidv7(),
 };
