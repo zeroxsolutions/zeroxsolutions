@@ -39,8 +39,7 @@ export function createErrorHandler({ category, errors = new Map() }: ErrorHandle
     }
 
     logger.error('http.error.unhandled {method} {path} {type}', {
-      // hono's requestId() sets this variable, so the line lands under the id the caller was answered with;
-      // a transport that never mounts it leaves the field undefined rather than minting a second id.
+      // Undefined where a transport never mounted `requestId()` - minting one here is a second id for one request.
       requestId: c.get('requestId'),
       method: c.req.method,
       // `path`, not `url`: a query string is where a caller puts a token, and a sink keeps what it is given.
