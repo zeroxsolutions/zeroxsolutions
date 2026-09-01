@@ -23,7 +23,7 @@ const listing = (names: readonly string[]): string => names.join('`, `');
  *
  * @param permits - what this endpoint permits; an omitted permit-list permits nothing
  * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
- *   transform escapes it, against what zod documents (zod@4.3.6, measured 2026-08-28)
+ *   transform escapes it, against what zod documents (zod@4.3.6)
  */
 export function collectionQuerySchema<FilterItem extends ZodType>(
   permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },
