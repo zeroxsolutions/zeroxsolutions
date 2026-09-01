@@ -50,30 +50,31 @@ declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
 
 ### Base Entity
 
-Import `baseTable` and `defaultIndexedBaseColumns` to compose your table schemas:
+Take `idColumn` for the primary key and spread `timestamps` beside it:
 
 ```ts
 import { pgTable } from 'drizzle-orm/pg-core';
-import { baseTable, defaultIndexedBaseColumns } from '@zeroxsolutions/db/postgres';
+import { idColumn, timestamps, timestampIndexes } from '@zeroxsolutions/db/postgres';
 
 export const users = pgTable(
   'users',
   {
-    ...baseTable,
+    id: idColumn.$type<UserId>(),
     name: text('name').notNull(),
     email: text('email').notNull().unique(),
+    ...timestamps,
   },
-  (table) => defaultIndexedBaseColumns(table, 'users'),
+  (table) => timestampIndexes(table, 'users'),
 );
 ```
 
-`baseTable` adds:
-- `id` - `uuid`, primary key, app-assigned **uuid v7** (via `$defaultFn`, time-ordered for index locality)
-- `createdAt` - `timestamp`, defaults to now
-- `updatedAt` - `timestamp`, auto-updated on change
-- `deletedAt` - `timestamp`, nullable (used for soft deletes)
+- `idColumn` - `uuid`, primary key, app-assigned **uuid v7** (via `$defaultFn`, time-ordered for index locality).
+  It is declared per table rather than spread, so `$type` can tag it with the id that table mints; a table
+  keyed by a natural or composite key simply does not take it.
+- `timestamps` adds `createdAt` (defaults to now), `updatedAt` (auto-updated on change) and `deletedAt`
+  (nullable, used for soft deletes).
 
-`defaultIndexedBaseColumns` creates indexes on `createdAt`, `updatedAt`, and `deletedAt`.
+`timestampIndexes` creates indexes on `createdAt`, `updatedAt`, and `deletedAt`.
 
 ### BaseRepository
 
@@ -215,16 +216,17 @@ The D1 adapter mirrors the PostgreSQL API but targets Cloudflare D1.
 
 ```ts
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { baseTable, defaultIndexedBaseColumns } from '@zeroxsolutions/db/d1';
+import { idColumn, timestamps, timestampIndexes } from '@zeroxsolutions/db/d1';
 
 export const users = sqliteTable(
   'users',
   {
-    ...baseTable,
+    id: idColumn.$type<UserId>(),
     name: text('name').notNull(),
     email: text('email').notNull().unique(),
+    ...timestamps,
   },
-  (table) => defaultIndexedBaseColumns(table, 'users'),
+  (table) => timestampIndexes(table, 'users'),
 );
 ```
 

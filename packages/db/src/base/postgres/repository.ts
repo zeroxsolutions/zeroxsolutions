@@ -112,6 +112,11 @@ type InferUpdateModel<TTable extends PgTable<TableConfig>> = Partial<{
   [Key in keyof TTable['$inferInsert']]: TTable['$inferInsert'][Key] | SQL | undefined;
 }>;
 
+/** The table's own id as its column declares it - branded where the table tagged it, `string | number` where the table has no id column. */
+export type IdOf<TTable extends PgTable<TableConfig>> = InferSelectModel<TTable> extends { id: infer TId }
+  ? TId
+  : string | number;
+
 /** The CRUD, pagination, soft-delete, and relation-loading contract every table repository fulfils. */
 export interface IBaseRepository<
   TTable extends PgTable<TableConfig>,
@@ -131,7 +136,7 @@ export interface IBaseRepository<
     options?: FindOneOptions<TSchema, TTableName>,
   ): Promise<R | null>;
   findOneById<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
-    id: string | number,
+    id: IdOf<TTable>,
     options?: FindOneOptions<TSchema, TTableName>,
   ): Promise<R | null>;
   create(data: InferInsertModel<TTable>, options?: CreateOptions<TSchema>): Promise<InferSelectModel<TTable>>;
@@ -145,16 +150,16 @@ export interface IBaseRepository<
     options?: UpdateOptions<TSchema>,
   ): Promise<InferSelectModel<TTable> | null>;
   updateById(
-    id: string | number,
+    id: IdOf<TTable>,
     data: InferUpdateModel<TTable>,
     options?: UpdateOptions<TSchema>,
   ): Promise<InferSelectModel<TTable> | null>;
   delete(where: SQL | undefined, options?: DeleteOptions<TSchema>): Promise<void>;
-  deleteById(id: string | number, options?: DeleteOptions<TSchema>): Promise<void>;
+  deleteById(id: IdOf<TTable>, options?: DeleteOptions<TSchema>): Promise<void>;
   count(where: SQL | undefined, options?: CountOptions<TSchema>): Promise<number>;
   exists(where: SQL | undefined, options?: ExistsOptions<TSchema>): Promise<boolean>;
   softDelete(where: SQL | undefined, options?: SoftDeleteOptions<TSchema>): Promise<void>;
-  softDeleteById(id: string | number, options?: SoftDeleteOptions<TSchema>): Promise<void>;
+  softDeleteById(id: IdOf<TTable>, options?: SoftDeleteOptions<TSchema>): Promise<void>;
   nullifyBy(field: keyof TTable, value: string | number, options?: UpdateOptions<TSchema>): Promise<void>;
 }
 
@@ -285,7 +290,7 @@ export abstract class BaseRepository<
   }
 
   async findOneById<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
-    id: string | number,
+    id: IdOf<TTable>,
     options?: FindOneOptions<TSchema, TTableName>,
   ): Promise<R | null> {
     const columns = getTableColumns(this.table);
@@ -318,7 +323,7 @@ export abstract class BaseRepository<
   }
 
   async updateById(
-    id: string | number,
+    id: IdOf<TTable>,
     data: InferUpdateModel<TTable>,
     options?: UpdateOptions<TSchema>,
   ): Promise<InferSelectModel<TTable> | null> {
@@ -333,7 +338,7 @@ export abstract class BaseRepository<
     await this.getExecutor(options?.tx).delete(this.table).where(where);
   }
 
-  async deleteById(id: string | number, options?: DeleteOptions<TSchema>): Promise<void> {
+  async deleteById(id: IdOf<TTable>, options?: DeleteOptions<TSchema>): Promise<void> {
     const columns = getTableColumns(this.table);
     if (!columns.id) {
       throw new Error('Delete by id is not supported for this table');
@@ -377,7 +382,7 @@ export abstract class BaseRepository<
       .where(where);
   }
 
-  async softDeleteById(id: string | number, options?: SoftDeleteOptions<TSchema>): Promise<void> {
+  async softDeleteById(id: IdOf<TTable>, options?: SoftDeleteOptions<TSchema>): Promise<void> {
     const columns = getTableColumns(this.table);
     if (!columns.id || !columns.deletedAt) {
       throw new Error('Soft delete by id is not supported for this table');
