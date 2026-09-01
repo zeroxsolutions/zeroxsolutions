@@ -1,3 +1,21 @@
+# 4.0.0 (2026-09-01)
+
+### 🚀 Features
+
+- ⚠️  **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+
+### ⚠️  Breaking Changes
+
+- **db:** let each table declare its own id column  ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+  `baseTable` is removed - take `idColumn` and spread
+  `timestamps`. `defaultIndexedBaseColumns` is now `timestampIndexes` and
+  `BaseTableShape` is `TimestampColumns`; both were named for the removed concept.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 3.3.1 (2026-09-01)
 
 ### 🩹 Fixes
