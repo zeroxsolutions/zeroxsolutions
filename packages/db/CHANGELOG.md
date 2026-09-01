@@ -1,3 +1,13 @@
+## 3.3.1 (2026-09-01)
+
+### 🩹 Fixes
+
+- **db:** run the test containers on the engine the system deploys ([55f4f8c](https://github.com/zeroxsolutions/zeroxsolutions/commit/55f4f8c))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 3.3.0 (2026-08-31)
 
 ### 🚀 Features
