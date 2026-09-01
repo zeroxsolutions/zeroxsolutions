@@ -15,19 +15,33 @@ responses: {
 ```
 
 ```ts
-import { errorResponse, listResponse, okResponse } from '@zeroxsolutions/response/jsonapi';
+import { errorResponse, jsonApiResource, listResponse, okResponse, toOne } from '@zeroxsolutions/response/jsonapi';
+
+export const subjects = jsonApiResource('subjects', subjectAttributesSchema, {
+  relationships: { org: toOne(() => orgs, (row) => row.org) },
+});
 
 responses: {
-  200: listResponse('Subjects', 'subjects', subjectAttributesSchema),      // { data: [...], included?, links? }
-  201: okResponse('Subject created', 'subjects', subjectAttributesSchema), // { data: {...}, included?, ... }
-  401: errorResponse('Authentication required'),                          // { errors: [...] }
+  200: listResponse('Subjects', subjects),       // { data: [...], included?, links? }
+  201: okResponse('Subject created', subjects),  // { data: {...}, included?, ... }
+  401: errorResponse('Authentication required'), // { errors: [...] }
 }
+
+return c.json(await subjects.serializeMany(rows, { links }, c.req.valid('query')));
 ```
 
 Both take the **item** schema on a list and wrap it, so no route restates the carrier. The envelope
-spelling additionally takes the resource `type`, because the document carries it and a plain body has
-nowhere to put it - that is the one place the two subpaths are not interchangeable. A product picks
-its spelling once (recorded in its `CLAUDE.md`) and writes every route against it.
+spelling takes a resource DECLARATION rather than a bare schema, because a document carries a `type`
+and its relationships and a plain body has nowhere to put either - that is the one place the two
+subpaths are not interchangeable. A product picks its spelling once (recorded in its `CLAUDE.md`) and
+writes every route against it.
+
+The declaration is one value, and the schema a route advertises and the document its handler emits both
+come off it: the attribute keys ARE the serializer's projection, so a row member the schema does not
+declare cannot reach the wire, and the request's sparse fieldset reaches an `included` resource because
+the descriptor builds the related type's serializer from that same request. Two resources may name each
+other - a relationship holds a thunk - and one side of such a pair carries an explicit
+`JsonApiResource<typeof attributes>`, which is the only thing tsc cannot infer through the cycle.
 
 ## Errors
 
@@ -101,14 +115,13 @@ into the `errors[]` document - as a normal change.
 - `./http/server` - `createErrorHandler`, `createValidationHook` (Hono + `@hono/zod-openapi` +
   `@logtape/logtape`; peers). `createErrorHandler` takes the ISOLATE's own logging `category`, so
   the unmapped-500 line lands on a tree that isolate already configured a sink on.
-- `./jsonapi` - `okResponse` / `listResponse` / `errorResponse`; the document schemas
-  (`resourceDocument`, `resourceCollectionDocument`, `jsonApiResource`, `anyResourceObjectSchema`,
-  links, relationships) and the composition steps over a serialized one (`applyFields`,
-  `mergeIncluded`, `documentResources`); the error document + `JsonApiError` + `BASE_ERROR_CODES` +
-  `buildErrorDocument` / `toErrorObject`; `defineErrorMap` / `ErrorMeta` / `createDomainErrorResolver`;
-  `JSON_API_MEDIA_TYPE`
-- `./jsonapi/server` - `createErrorHandler`, `createSerializer`, `serializeResource`,
-  `serializeCollection`, `JSONAPI_VERSION` / `withJsonApiVersion` (Hono; peer)
+- `./jsonapi` - `okResponse` / `listResponse` / `errorResponse`; the resource declaration
+  (`jsonApiResource`, `toOne` / `toMany`) and the pieces it is built from (the document and
+  resource-object schemas, the link and identifier primitives, `createSerializer` /
+  `serializeResource` / `serializeCollection`); the error document + `JsonApiError` +
+  `BASE_ERROR_CODES` + `buildErrorDocument` / `toErrorObject`; `defineErrorMap` / `ErrorMeta` /
+  `createDomainErrorResolver`; `JSON_API_MEDIA_TYPE`
+- `./jsonapi/server` - `createErrorHandler` (Hono; peer)
 
 Content negotiation for the JSON:API media type and the client-side document deserializer are **not**
 here - they are request- and client-side, and live in `@zeroxsolutions/jsonapi`.

@@ -1,9 +1,13 @@
 import { Relator, Serializer, type SerializerOptions } from 'ts-japi';
+import type { PaginationLinks } from './primitives.js';
 
-/** A ts-japi serializer over rows shaped as string-keyed records. */
-export type ResourceSerializer = Serializer<Record<string, unknown>>;
+/** One row as a serializer hands it over - the shape ts-japi works in. */
+export type Row = Record<string, unknown>;
 
-type SerializerConfig = Partial<SerializerOptions<Record<string, unknown>>>;
+/** A ts-japi serializer over rows. */
+export type ResourceSerializer = Serializer<Row>;
+
+type SerializerConfig = Partial<SerializerOptions<Row>>;
 
 /**
  * The half of a parsed list query that shapes the response document, spelled with
@@ -21,12 +25,12 @@ export interface RequestedDocumentShape {
  * Whether the static projection publishes `name`, read so that a `0` counts as hidden under either mode.
  *
  * ts-japi 1.12.3 honours an all-`1` projection as a whitelist and an all-`0` one as a blacklist, but a
- * MIXED one as neither: `{a:1,b:0}` emits both `a` and `b` (measured 2026-08-28). A `0` is answered
- * `false` here regardless, so the projection built below is only ever a whitelist.
+ * MIXED one as neither: `{a:1,b:0}` emits both `a` and `b`. A `0` is answered `false` here regardless, so
+ * the projection built below is only ever a whitelist.
  *
- * An EMPTY projection emits no attribute at all in that version (measured 2026-08-28), so it is a
- * whitelist of nothing rather than a blacklist of nothing - which is why the blacklist reading below
- * requires the projection to list something.
+ * An EMPTY projection emits no attribute at all in that version, so it is a whitelist of nothing rather
+ * than a blacklist of nothing - which is why the blacklist reading below requires the projection to list
+ * something.
  */
 function publishes(projection: SerializerConfig['projection'], name: string): boolean {
   if (projection == null) return true;
@@ -54,11 +58,7 @@ function narrowRelators(
  *
  * The shape is applied by CONSTRUCTING the serializer, never by handing options to `serialize()`: in
  * ts-japi 1.12.3 a narrower projection passed there leaves the constructed one in force and narrows
- * nothing (measured 2026-08-28).
- *
- * Build the related types' serializers from this same `requested`. A relator carries its own serializer
- * and nothing here can narrow one built without the fieldset, so `fields[TYPE]` reaches an `included`
- * resource only when its serializer was built here too.
+ * nothing.
  */
 export function createSerializer(
   type: string,
@@ -68,7 +68,7 @@ export function createSerializer(
   const fields = requested?.fields?.[type];
   const include = requested?.include;
 
-  return new Serializer<Record<string, unknown>>(type, {
+  return new Serializer<Row>(type, {
     ...options,
     ...(include === undefined ? {} : { include: [...include] }),
     ...(fields === undefined
@@ -80,4 +80,42 @@ export function createSerializer(
           relators: narrowRelators(options?.relators, new Set(fields)),
         }),
   });
+}
+
+/** The spec version every document this package emits is written to; ts-japi's own default is `1.0`. */
+const JSON_API_VERSION = '1.1';
+
+/** Request-derived top-level members merged into a collection document. */
+export interface CollectionExtras {
+  links?: PaginationLinks;
+  /** The document's top-level `meta`. */
+  meta?: Record<string, unknown>;
+}
+
+/** Raises the `jsonapi` member to {@link JSON_API_VERSION}, keeping whatever else ts-japi put there. */
+function stamped(doc: Row): Row {
+  const existing = (doc.jsonapi ?? {}) as Row;
+  return { ...doc, jsonapi: { ...existing, version: JSON_API_VERSION } };
+}
+
+/**
+ * Serializes one row into a single-resource document.
+ *
+ * @param data - the row to serialize; its `id` member becomes the resource id
+ */
+export async function serializeResource(serializer: ResourceSerializer, data: Row): Promise<Row> {
+  return stamped((await serializer.serialize(data)) as Row);
+}
+
+/** Serializes a list of rows into a collection document, merging in the pagination `links` and `meta`. */
+export async function serializeCollection(
+  serializer: ResourceSerializer,
+  items: Row[],
+  extras: CollectionExtras = {},
+): Promise<Row> {
+  return {
+    ...stamped((await serializer.serialize(items)) as Row),
+    ...(extras.links ? { links: extras.links } : {}),
+    ...(extras.meta ? { meta: extras.meta } : {}),
+  };
 }

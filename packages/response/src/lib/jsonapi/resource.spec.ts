@@ -1,0 +1,86 @@
+import { z } from 'zod';
+import { toMany, toOne } from './relationship.js';
+import { jsonApiResource, type JsonApiResource } from './resource.js';
+
+const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
+const students = jsonApiResource('students', z.object({ displayName: z.string(), gradeLevel: z.number() }), {
+  relationships: { org: toOne(() => orgs, (row) => ({ id: row.orgId, name: 'Acme', billingRef: 'secret' })) },
+});
+
+const row = { id: 'stu_1', displayName: 'Tú', gradeLevel: 5, orgId: 'org_1', passwordHash: 'secret' };
+
+/**
+ * The document as a client receives it. ts-japi hands back `Resource` and `Relationship` INSTANCES, so a
+ * structural assertion has to go through the encoding the response body puts them through.
+ */
+const wire = (doc: Record<string, unknown>): Record<string, unknown> =>
+  JSON.parse(JSON.stringify(doc)) as Record<string, unknown>;
+
+describe('the document a resource emits is the document it declares', () => {
+  it('serializes a row into its own single-resource schema', async () => {
+    const doc = await students.serialize(row);
+    expect(students.document.safeParse(doc).success).toBe(true);
+    expect(doc.jsonapi).toEqual({ version: '1.1' });
+  });
+
+  it('serializes rows into its own collection schema, with pagination links and meta', async () => {
+    const doc = await students.serializeMany([row], {
+      links: { self: '/students', next: '/students?page[offset]=20&page[limit]=20', prev: null },
+      meta: { total: 1 },
+    });
+    expect(students.collectionDocument.safeParse(doc).success).toBe(true);
+    expect((doc.data as unknown[]).length).toBe(1);
+    expect(doc.meta).toEqual({ total: 1 });
+  });
+
+  it('emits only the attributes the schema declares, whatever else the row carries', async () => {
+    const doc = await students.serialize(row);
+    expect((doc.data as { attributes: unknown }).attributes).toEqual({ displayName: 'Tú', gradeLevel: 5 });
+  });
+});
+
+describe('one requested shape reaches the whole document', () => {
+  it('narrows an included resource by the fieldset asked for ITS type', async () => {
+    // The relator holds its own serializer, so a fieldset reaches `included` only when the related type's
+    // serializer was built from the same request - which is what the descriptor does rather than the caller.
+    const doc = await students.serialize(row, {
+      fields: { students: ['org'], orgs: ['name'] },
+      include: ['org'],
+    });
+    expect(wire(doc).included).toEqual([
+      { type: 'orgs', id: 'org_1', attributes: { name: 'Acme' }, relationships: {} },
+    ]);
+  });
+
+  it('leaves `included` absent when the request asked for no include', async () => {
+    const doc = await students.serialize(row);
+    expect(doc.included).toBeUndefined();
+  });
+});
+
+describe('two resources naming each other', () => {
+  // One side of the pair carries an explicit type: tsc infers neither from the other (TS7022).
+  const classAttributes = z.object({ name: z.string() });
+  const classes: JsonApiResource<typeof classAttributes> = jsonApiResource('classes', classAttributes, {
+    relationships: { subject: toOne(() => subjects, (r) => r.subject) },
+  });
+  const subjects = jsonApiResource('subjects', z.object({ title: z.string() }), {
+    relationships: { classes: toMany(() => classes, (r) => r.classes) },
+  });
+
+  it('serializes through the cycle without recursing forever', async () => {
+    const doc = await classes.serialize(
+      { id: 'c1', name: 'Algebra', subject: { id: 's1', title: 'Math', classes: [] } },
+      { include: ['subject'] },
+    );
+    expect(wire(doc).included).toEqual([
+      {
+        type: 'subjects',
+        id: 's1',
+        attributes: { title: 'Math' },
+        relationships: { classes: { data: [] } },
+      },
+    ]);
+    expect(classes.document.safeParse(doc).success).toBe(true);
+  });
+});
