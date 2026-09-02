@@ -115,7 +115,8 @@ those three members and none of them means a path segment, so borrowing one woul
 - `./http/server` - `createErrorHandler`, `createValidationHook` (Hono + `@hono/zod-openapi` +
   `@logtape/logtape`; peers). `createErrorHandler` takes the ISOLATE's own logging `category`, so
   the unmapped-500 line lands on a tree that isolate already configured a sink on.
-- `./jsonapi` - `okResponse` / `listResponse` / `errorResponse`; the resource declaration
+- `./jsonapi` - `okResponse` / `listResponse` / `errorResponse` + the `JsonApiResponse` they return
+  (exported so a consumer's declaration emit can name it); the resource declaration
   (`jsonApiResource`, `toOne` / `toMany`) and the pieces it is built from (the document and
   resource-object schemas, the link and identifier primitives, `createSerializer` /
   `serializeResource` / `serializeCollection`); the error document + `JsonApiError` +
