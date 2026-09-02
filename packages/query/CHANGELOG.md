@@ -1,3 +1,13 @@
+## 0.2.2 (2026-09-02)
+
+### 🚀 Features
+
+- **query:** build a collection's pagination links from the query that produced it ([b6898dc](https://github.com/zeroxsolutions/zeroxsolutions/commit/b6898dc))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.2.1 (2026-08-29)
 
 ### 💅 Refactors
