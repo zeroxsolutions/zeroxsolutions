@@ -1,4 +1,4 @@
-import { readCollection, readResource } from './read-document.js';
+import { readCollection, readRelated, readResource } from './read-document.js';
 
 const subject = { type: 'subjects', id: 'subj_1', attributes: { name: 'Maths', gradeLevels: [6] } };
 
@@ -37,5 +37,41 @@ describe('readCollection', () => {
 
   it('reads an empty collection as no rows rather than throwing', () => {
     expect(readCollection({ data: [], meta: { total: 0 } }).data).toEqual([]);
+  });
+});
+
+describe('readRelated', () => {
+  const classDocument = {
+    data: {
+      type: 'classes',
+      id: 'cls_1',
+      attributes: { name: 'Algebra', subjectId: 'subj_1' },
+      relationships: { subject: { data: { type: 'subjects', id: 'subj_1' } } },
+    },
+    included: [subject],
+  };
+
+  it('hands back the model an include resolved, with its attributes', () => {
+    const related = readRelated<{ id: string; type: string; name: string }>(
+      readResource(classDocument),
+      'subject',
+      'subjects',
+    );
+
+    expect(related).toEqual({ type: 'subjects', id: 'subj_1', name: 'Maths', gradeLevels: [6] });
+  });
+
+  it('answers null for a document that declared the relationship but included nothing', () => {
+    const { included, ...linkageOnly } = classDocument;
+
+    expect(readRelated(readResource(linkageOnly), 'subject', 'subjects')).toBeNull();
+  });
+
+  it('answers null where the resolved model carries another type, which is a document contradicting itself', () => {
+    expect(readRelated(readResource(classDocument), 'subject', 'teachers')).toBeNull();
+  });
+
+  it('answers null for a name the resource declares no relationship under', () => {
+    expect(readRelated(readResource(classDocument), 'teacher', 'teachers')).toBeNull();
   });
 });

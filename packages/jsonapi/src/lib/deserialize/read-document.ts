@@ -36,3 +36,27 @@ export function readCollection<A>(document: CollectionDocument<A>): Collection<A
     ...(document.meta ? { meta: document.meta } : {}),
   };
 }
+
+/**
+ * The related model an `include` resolved onto `name`, or null where the document carried none.
+ *
+ * A resource's declared attributes cannot name it: the standard puts a related resource in `included`
+ * and leaves `relationships.<name>` carrying linkage alone, so what an include resolved to is reachable
+ * at runtime and never from the type a route publishes. The caller therefore names the `type` it expects
+ * and gets null for anything else.
+ *
+ * A relationship the document declared but did NOT include deserializes to that linkage - `{ type, id }`
+ * and nothing more - which is answered null rather than handed back as a model missing every attribute.
+ * A related resource that declares no attributes of its own is indistinguishable from it.
+ */
+export function readRelated<M extends { id: string; type: string }>(
+  model: unknown,
+  name: string,
+  type: string,
+): M | null {
+  const related = (model as Record<string, unknown> | null | undefined)?.[name];
+  if (related === null || typeof related !== 'object') return null;
+  const candidate = related as Record<string, unknown>;
+  if (candidate['type'] !== type) return null;
+  return Object.keys(candidate).some((key) => key !== 'type' && key !== 'id') ? (candidate as M) : null;
+}

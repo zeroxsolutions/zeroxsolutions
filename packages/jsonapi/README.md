@@ -25,7 +25,7 @@ Peer dep: `hono` (the negotiation middleware).
 | Import | Use in | What it holds |
 | --- | --- | --- |
 | `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, the framework-neutral `negotiateJsonApi`, and the Hono `jsonApiContentNegotiation()` middleware - 415 on a parameterized request media type, 406 when every `Accept` is parameterized |
-| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - and `ApiError`, the non-2xx a caller throws once a response has come back |
+| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; and `ApiError`, the non-2xx a caller throws once a response has come back |
 
 ```ts
 // one middleware, before the routes - never a per-handler check
