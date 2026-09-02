@@ -15,25 +15,27 @@ describe('readResource', () => {
 });
 
 describe('readCollection', () => {
-  it('hands back the rows plus the count the document carries in `meta`', () => {
-    const doc = { data: [subject], meta: { total: 7 } };
+  it('flattens `data` and keeps the document members under their own names', () => {
+    const doc = { data: [subject], meta: { total: 7 }, links: { self: '/subjects', next: null } };
 
-    const { items, total } = readCollection(doc);
+    const collection = readCollection(doc);
 
-    expect(total).toBe(7);
-    expect(items).toHaveLength(1);
-    const name: string = items[0].name;
+    expect(collection.meta).toEqual({ total: 7 });
+    expect(collection.links).toEqual({ self: '/subjects', next: null });
+    expect(collection.data).toHaveLength(1);
+    // The annotation IS the assertion - an untyped document reads `unknown` here, and `typecheck` fails.
+    const name: string = collection.data[0].name;
     expect(name).toBe('Maths');
   });
 
-  it('falls back to the page length, so a document with no count never reports zero rows for a page that has some', () => {
-    expect(readCollection({ data: [subject] }).total).toBe(1);
+  it('leaves a member the document omitted absent rather than present-and-undefined', () => {
+    const collection = readCollection({ data: [subject] });
+
+    expect(Object.keys(collection)).toEqual(['data']);
+    expect(collection.data).toEqual([{ type: 'subjects', id: 'subj_1', name: 'Maths', gradeLevels: [6] }]);
   });
 
   it('reads an empty collection as no rows rather than throwing', () => {
-    const { items, total } = readCollection({ data: [], meta: { total: 0 } });
-
-    expect(items).toEqual([]);
-    expect(total).toBe(0);
+    expect(readCollection({ data: [], meta: { total: 0 } }).data).toEqual([]);
   });
 });

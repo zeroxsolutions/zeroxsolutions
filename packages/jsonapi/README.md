@@ -25,7 +25,7 @@ Peer dep: `hono` (the negotiation middleware).
 | Import | Use in | What it holds |
 | --- | --- | --- |
 | `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, the framework-neutral `negotiateJsonApi`, and the Hono `jsonApiContentNegotiation()` middleware - 415 on a parameterized request media type, 406 when every `Accept` is parameterized |
-| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), and `readResource` / `readCollection` over it - the same flattening, typed off the route's own document and carrying the collection's `meta.total` |
+| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - and `ApiError`, the non-2xx a caller throws once a response has come back |
 
 ```ts
 // one middleware, before the routes - never a per-handler check
@@ -41,8 +41,12 @@ response type, which is what keeps the model off a hand-written interface:
 ```ts
 // the query layer - the only place the document is spelled
 type SubjectList = CollectionOf<InferResponseType<(typeof api.v1.orgs)[':orgId']['subjects']['$get'], 200>>;
-const { items, total } = readCollection(await res.json());
+if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+const { data, meta } = readCollection(await res.json());
 ```
+
+Only `data` is flattened. `links` and `meta` keep the names the standard gives them, and `meta` stays
+free-form - the standard puts no member in it, so a row count there is one surface's own convention.
 
 Negotiation raises `JsonApiError` from `@zeroxsolutions/response/jsonapi`, so the refusal renders
 through the same central `onError` as every other failure rather than a shape of its own.
