@@ -1,3 +1,13 @@
+## 0.8.1 (2026-09-02)
+
+### 🚀 Features
+
+- **jsonapi:** read the related model an include resolved ([6faf408](https://github.com/zeroxsolutions/zeroxsolutions/commit/6faf408))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.8.0 (2026-09-02)
 
 ### 🚀 Features
