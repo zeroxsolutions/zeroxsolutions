@@ -1,3 +1,13 @@
+## 0.7.9 (2026-09-02)
+
+### 🚀 Features
+
+- **jsonapi:** read a document into a model typed off the route ([02d2205](https://github.com/zeroxsolutions/zeroxsolutions/commit/02d2205))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.7.8 (2026-09-02)
 
 ### 🧱 Updated Dependencies
