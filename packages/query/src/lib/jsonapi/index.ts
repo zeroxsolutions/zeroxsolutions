@@ -5,6 +5,7 @@
  * bracket tokenizer is written by hand - this grammar puts its information in the query-string KEY, which no schema
  * can express; everything after the tree is the shared permit-list.
  */
+export * from './collection-links.js';
 export * from './fields.js';
 export * from './filter.js';
 export * from './include.js';

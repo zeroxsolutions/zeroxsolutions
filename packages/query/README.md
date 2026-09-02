@@ -13,11 +13,11 @@ Peer dep: `zod`. Nothing else - no framework, no envelope, no driver.
 
 ## One declaration, one guard, two spellings
 
-| Import | Wire | Parsed by |
-| --- | --- | --- |
-| `@zeroxsolutions/query` | - | the permit-list, the guard, the parsed shape, the errors |
-| `@zeroxsolutions/query/http` | `?limit=20&filter=[{"field":"name",...}]` | **zod alone** - the structure arrives as JSON |
-| `@zeroxsolutions/query/jsonapi` | `?page[limit]=20&filter[f0][condition][path]=name` | a bracket tokenizer, by hand |
+| Import                          | Wire                                               | Parsed by                                                |
+| ------------------------------- | -------------------------------------------------- | -------------------------------------------------------- |
+| `@zeroxsolutions/query`         | -                                                  | the permit-list, the guard, the parsed shape, the errors |
+| `@zeroxsolutions/query/http`    | `?limit=20&filter=[{"field":"name",...}]`          | **zod alone** - the structure arrives as JSON            |
+| `@zeroxsolutions/query/jsonapi` | `?page[limit]=20&filter[f0][condition][path]=name` | a bracket tokenizer, by hand                             |
 
 **The subpath is the only thing that differs at a call site.** Both spellings export the same names
 and both produce the same `GuardedCollectionQuery`, so swapping `/http` for `/jsonapi` changes how
@@ -25,21 +25,31 @@ clients write a filter and nothing else - not the permit-list, not the handler, 
 consumes it.
 
 ```ts
-import { collectionQuerySchema } from '@zeroxsolutions/query/http';      // or /jsonapi
+import { collectionQuerySchema } from '@zeroxsolutions/query/http'; // or /jsonapi
 import type { CollectionQueryPermits } from '@zeroxsolutions/query';
 
 const classQueryPermits = {
   sortable: ['name', 'createdAt'],
   filterable: { name: { operators: ['equals', 'contains'] } },
-  filterItem: filterValueSchema,   // the executor's vocabulary - this package names no operator
+  filterItem: filterValueSchema, // the executor's vocabulary - this package names no operator
 } satisfies CollectionQueryPermits<typeof filterValueSchema, keyof ClassRow & string, FilterOperator>;
 
 createRoute({ request: { query: collectionQuerySchema(classQueryPermits) } });
-const { offset, limit, sort, filter } = c.req.valid('query');   // already narrowed
+const { offset, limit, sort, filter } = c.req.valid('query'); // already narrowed
 ```
 
 The schema pipes through the guard, so there is no second call to remember and no way to read the
 query while skipping the permit-list.
+
+`collectionLinks` answers the same query back as the five links a page carries, each the caller's own
+query at a different offset - so the filter, sort and fieldset that produced the page ride along, and
+the page a collection has none of is `null` rather than a link to itself.
+
+```ts
+import { collectionLinks } from '@zeroxsolutions/query/http'; // or /jsonapi
+
+const links = collectionLinks(c.req.path, query, total); // { self, first, prev, next, last }
+```
 
 ## Why the split is by parser and not by name
 
