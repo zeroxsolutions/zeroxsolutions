@@ -1,3 +1,20 @@
+## 0.7.0 (2026-09-02)
+
+### 🚀 Features
+
+- ⚠️  **response:** type /jsonapi's documents off the resource's attributes ([1dcf923](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dcf923))
+
+### ⚠️  Breaking Changes
+
+- **response:** type /jsonapi's documents off the resource's attributes  ([1dcf923](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dcf923))
+  `serialize` returns `ResourceDocument<A>` and `serializeMany`
+  `CollectionDocument<A>` instead of `Row`, and `okResponse`/`listResponse` are
+  generic in the resource's attribute schema.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.6.1 (2026-09-02)
 
 ### 🩹 Fixes
