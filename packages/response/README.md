@@ -78,7 +78,7 @@ const errors = defineErrorMap([
   [ClassNotFound, { status: 404, title: 'Not Found', code: 'academics.class.not_found' }],
 ]);
 
-app.onError(createErrorHandler({ resolve: createDomainErrorResolver(errors) }));
+app.onError(createErrorHandler({ category: ['academics', 'http'], resolve: createDomainErrorResolver(errors) }));
 ```
 
 `HttpError` (`/http`) is for a failure whose wire answer is already decided at the throw site - a guard
@@ -102,10 +102,10 @@ its body is re-emitted verbatim, that body included. The target is the validator
 a product's choice, so nothing here is configurable: an option would let two transports answer one
 failure two ways, which is the uniformity this package exists to hold.
 
-It is the one name that does **not** have a `/jsonapi` twin yet, and that is an absence rather than an
-oversight: no product speaks the envelope spelling today, so its hook would be a second renderer with
-nothing rendering through it. A surface that adopts `/jsonapi` adds it - `source.pointer` per issue
-into the `errors[]` document - as a normal change.
+The `/jsonapi` twin renders the same failure as one `errors[]` document, one object per issue, and
+locates each by the slot it was read from: a body member as `source.pointer`, a query member as
+`source.parameter`, a header as `source.header`. A path segment gets `meta` instead - the spec defines
+those three members and none of them means a path segment, so borrowing one would say something false.
 
 ## Exports
 
@@ -121,7 +121,9 @@ into the `errors[]` document - as a normal change.
   `serializeResource` / `serializeCollection`); the error document + `JsonApiError` +
   `BASE_ERROR_CODES` + `buildErrorDocument` / `toErrorObject`; `defineErrorMap` / `ErrorMeta` /
   `createDomainErrorResolver`; `JSON_API_MEDIA_TYPE`
-- `./jsonapi/server` - `createErrorHandler` (Hono; peer)
+- `./jsonapi/server` - `createErrorHandler`, `createValidationHook` (Hono + `@hono/zod-openapi` +
+  `@logtape/logtape`; peers). `createErrorHandler` takes the ISOLATE's own logging `category` for the
+  same reason its `/http` twin does.
 
 Content negotiation for the JSON:API media type and the client-side document deserializer are **not**
 here - they are request- and client-side, and live in `@zeroxsolutions/jsonapi`.

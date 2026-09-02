@@ -1,3 +1,4 @@
+import { getLogger } from '@logtape/logtape';
 import type { Context, ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -36,6 +37,12 @@ export interface ResolvedError {
 
 /** Tunes {@link createErrorHandler} for a specific transport (the edge gateway vs a service). */
 export interface ErrorHandlerOptions {
+  /**
+   * The ISOLATE's own logging category, which the unhandled-500 line is written under. Required
+   * rather than defaulted: a category the isolate did not configure is silent, and silence here
+   * looks the same as a request that never failed.
+   */
+  category: readonly string[];
   /** Resolves a transport's own error type first; `undefined` falls through to the built-in dispatch. */
   resolve?: (err: Error, c: Context) => ResolvedError | undefined;
   /** A request id stamped onto each error object's `id` when it carries none, so a client can correlate. */
@@ -46,21 +53,36 @@ export interface ErrorHandlerOptions {
  * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
  * `errors[]` document: a {@link JsonApiError} verbatim, anything else by its HTTP status.
  *
- * @param options - per-transport hooks; omit for a service that only throws {@link JsonApiError}
+ * A failure no hook and no error type claimed is written to the log before it answers, because the
+ * generic 500 it renders carries nothing of the error itself.
  */
-export function createErrorHandler(options: ErrorHandlerOptions = {}): ErrorHandler {
+export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
+  const logger = getLogger(options.category);
+
   return (err, c) => {
     const requestId = options.requestId?.(c);
     const stamp = (e: ErrorObject): ErrorObject => (requestId && !e.id ? { ...e, id: requestId } : e);
 
-    const resolved: ResolvedError =
+    const claimed: ResolvedError | undefined =
       options.resolve?.(err, c) ??
-      (err instanceof JsonApiError
-        ? { status: err.status, errors: [toErrorObject(err)] }
-        : {
-            status: err instanceof HTTPException ? err.status : 500,
-            errors: [httpExceptionToErrorObject(err)],
-          });
+      (err instanceof JsonApiError ? { status: err.status, errors: [toErrorObject(err)] } : undefined);
+
+    if (!claimed && !(err instanceof HTTPException)) {
+      logger.error('http.error.unhandled {method} {path} {type}', {
+        // Undefined where a transport never mounted `requestId()` - minting one here is a second id for one request.
+        requestId: requestId ?? c.get('requestId'),
+        method: c.req.method,
+        // `path`, not `url`: a query string is where a caller puts a token, and a sink keeps what it is given.
+        path: c.req.path,
+        type: err.name,
+        message: err.message,
+      });
+    }
+
+    const resolved: ResolvedError = claimed ?? {
+      status: err instanceof HTTPException ? err.status : 500,
+      errors: [httpExceptionToErrorObject(err)],
+    };
 
     const doc = buildErrorDocument(resolved.errors.map(stamp));
     return c.body(JSON.stringify(doc), resolved.status as ContentfulStatusCode, {
