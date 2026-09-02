@@ -1,4 +1,5 @@
-import type { ZodObject, ZodType } from 'zod';
+import type { output, ZodObject, ZodType } from 'zod';
+import type { CollectionDocument, ResourceDocument } from './document.js';
 import { errorDocumentSchema } from './errors/index.js';
 import { JSON_API_MEDIA_TYPE } from './media-type.js';
 import type { JsonApiResource } from './resource.js';
@@ -25,11 +26,17 @@ export function errorResponse(description: string): JsonApiResponse<typeof error
 }
 
 /** The response object for a single resource, off the resource's own declaration. */
-export function okResponse(description: string, resource: JsonApiResource<ZodObject>): JsonApiResponse<ZodType> {
+export function okResponse<A extends ZodObject>(
+  description: string,
+  resource: JsonApiResource<A>,
+): JsonApiResponse<ZodType<ResourceDocument<output<A>>>> {
   return answers(description, resource.document);
 }
 
 /** The response object for a collection, off the resource's own declaration. */
-export function listResponse(description: string, resource: JsonApiResource<ZodObject>): JsonApiResponse<ZodType> {
+export function listResponse<A extends ZodObject>(
+  description: string,
+  resource: JsonApiResource<A>,
+): JsonApiResponse<ZodType<CollectionDocument<output<A>>>> {
   return answers(description, resource.collectionDocument);
 }

@@ -13,8 +13,7 @@ const row = { id: 'stu_1', displayName: 'Tú', gradeLevel: 5, orgId: 'org_1', pa
  * The document as a client receives it. ts-japi hands back `Resource` and `Relationship` INSTANCES, so a
  * structural assertion has to go through the encoding the response body puts them through.
  */
-const wire = (doc: Record<string, unknown>): Record<string, unknown> =>
-  JSON.parse(JSON.stringify(doc)) as Record<string, unknown>;
+const wire = (doc: unknown): Record<string, unknown> => JSON.parse(JSON.stringify(doc)) as Record<string, unknown>;
 
 describe('the document a resource emits is the document it declares', () => {
   it('serializes a row into its own single-resource schema', async () => {
@@ -29,13 +28,20 @@ describe('the document a resource emits is the document it declares', () => {
       meta: { total: 1 },
     });
     expect(students.collectionDocument.safeParse(doc).success).toBe(true);
-    expect((doc.data as unknown[]).length).toBe(1);
+    expect(doc.data.length).toBe(1);
     expect(doc.meta).toEqual({ total: 1 });
   });
 
   it('emits only the attributes the schema declares, whatever else the row carries', async () => {
     const doc = await students.serialize(row);
-    expect((doc.data as { attributes: unknown }).attributes).toEqual({ displayName: 'Tú', gradeLevel: 5 });
+    expect(doc.data.attributes).toEqual({ displayName: 'Tú', gradeLevel: 5 });
+  });
+
+  it('carries the declared attribute type into the document, which is what a client infers a row from', async () => {
+    const doc = await students.serializeMany([row]);
+    // The annotation IS the assertion - an untyped document reads `unknown` here, and `typecheck` fails.
+    const displayName: string = doc.data[0].attributes.displayName;
+    expect(displayName).toBe('Tú');
   });
 });
 

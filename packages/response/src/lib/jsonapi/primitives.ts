@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 /** The free-form JSON:API `meta` member - any JSON object. */
 export const metaSchema = z.record(z.string(), z.unknown());
+/** A free-form `meta` member - inferred from {@link metaSchema}. */
+export type Meta = z.infer<typeof metaSchema>;
 
 /** A JSON:API link - either a URL string or a link object carrying `href` and optional metadata. */
 export const linkSchema = z.union([z.string(), z.object({ href: z.string(), meta: metaSchema.optional() })]);
@@ -13,6 +15,8 @@ export const resourceLinksSchema = z.object({
   self: linkSchema.optional(),
   related: linkSchema.optional(),
 });
+/** A resource object's links - inferred from {@link resourceLinksSchema}. */
+export type ResourceLinks = z.infer<typeof resourceLinksSchema>;
 
 /** Collection pagination links: `self` plus the nullable `first`/`prev`/`next`/`last` navigation. */
 export const paginationLinksSchema = z.object({
@@ -35,3 +39,5 @@ export const jsonApiObjectSchema = z.object({
   version: z.string().optional(),
   meta: metaSchema.optional(),
 });
+/** The top-level `jsonapi` member - inferred from {@link jsonApiObjectSchema}. */
+export type JsonApiObject = z.infer<typeof jsonApiObjectSchema>;

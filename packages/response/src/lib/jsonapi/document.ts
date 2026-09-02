@@ -1,7 +1,52 @@
 import { z } from 'zod';
 import type { ZodObject, ZodType } from 'zod';
-import { jsonApiObjectSchema, metaSchema, paginationLinksSchema, resourceLinksSchema } from './primitives.js';
+import {
+  jsonApiObjectSchema,
+  metaSchema,
+  paginationLinksSchema,
+  resourceLinksSchema,
+  type JsonApiObject,
+  type Meta,
+  type PaginationLinks,
+  type ResourceIdentifier,
+  type ResourceLinks,
+} from './primitives.js';
 import { relationshipsSchema, reachableResources, type RelatedResource, type RelationshipDef } from './relationship.js';
+
+/** One relationship as a document carries it - the linkage, plus its own links and meta. */
+export interface Relationship {
+  data?: ResourceIdentifier | ResourceIdentifier[] | null;
+  links?: ResourceLinks;
+  meta?: Meta;
+}
+
+/** A resource object, with `attributes` carrying the declared attribute type. */
+export interface ResourceObject<A> {
+  type: string;
+  id: string;
+  attributes: A;
+  relationships?: Record<string, Relationship>;
+  links?: ResourceLinks;
+  meta?: Meta;
+}
+
+/** A single-resource document. `included` holds other resource types, so its attributes stay unknown. */
+export interface ResourceDocument<A> {
+  data: ResourceObject<A>;
+  included?: ResourceObject<unknown>[];
+  links?: ResourceLinks;
+  meta?: Meta;
+  jsonapi?: JsonApiObject;
+}
+
+/** A collection document - the same members with `data` an array and paginated `links`. */
+export interface CollectionDocument<A> {
+  data: ResourceObject<A>[];
+  included?: ResourceObject<unknown>[];
+  links?: PaginationLinks;
+  meta?: Meta;
+  jsonapi?: JsonApiObject;
+}
 
 /** Wraps `attributes` into a resource object - `{ type, id, attributes, relationships?, links?, meta? }`. */
 export function resourceObjectSchema(
@@ -34,24 +79,30 @@ function includedSchema(root: RelatedResource): ZodType {
     : z.array(z.union(reachable.map((resource) => resource.resourceObject)));
 }
 
-/** The document for a SINGLE resource - `{ data, included?, links?, meta?, jsonapi? }`. */
-export function resourceDocumentSchema(root: RelatedResource): ZodType {
+/**
+ * The document for a SINGLE resource - `{ data, included?, links?, meta?, jsonapi? }`.
+ *
+ * `A` is asserted rather than inferred: the schema is assembled from a relationship graph reached
+ * through thunks, so nothing static carries the attribute type, and a client typing a route off this
+ * schema would otherwise read every member as `unknown`.
+ */
+export function resourceDocumentSchema<A = unknown>(root: RelatedResource): ZodType<ResourceDocument<A>> {
   return z.object({
     data: root.resourceObject,
     included: includedSchema(root).optional(),
     links: resourceLinksSchema.optional(),
     meta: metaSchema.optional(),
     jsonapi: jsonApiObjectSchema.optional(),
-  });
+  }) as unknown as ZodType<ResourceDocument<A>>;
 }
 
 /** The document for a COLLECTION - the same members, with `data` an array and paginated `links`. */
-export function collectionDocumentSchema(root: RelatedResource): ZodType {
+export function collectionDocumentSchema<A = unknown>(root: RelatedResource): ZodType<CollectionDocument<A>> {
   return z.object({
     data: z.array(root.resourceObject),
     included: includedSchema(root).optional(),
     links: paginationLinksSchema.optional(),
     meta: metaSchema.optional(),
     jsonapi: jsonApiObjectSchema.optional(),
-  });
+  }) as unknown as ZodType<CollectionDocument<A>>;
 }
