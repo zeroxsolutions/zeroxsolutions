@@ -1,3 +1,14 @@
+## 0.6.1 (2026-09-02)
+
+### 🩹 Fixes
+
+- **response:** export the response object /jsonapi's three helpers return ([f45fd15](https://github.com/zeroxsolutions/zeroxsolutions/commit/f45fd15))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.6.0 (2026-09-02)
 
 ### 🚀 Features
