@@ -1,3 +1,24 @@
+## 0.8.0 (2026-09-02)
+
+### 🚀 Features
+
+- **jsonapi:** carry a failed response as ApiError on the client half ([71e9554](https://github.com/zeroxsolutions/zeroxsolutions/commit/71e9554))
+
+### 🩹 Fixes
+
+- ⚠️  **jsonapi:** shape the collection model on the document, not the other spelling ([4ae8d26](https://github.com/zeroxsolutions/zeroxsolutions/commit/4ae8d26))
+- **jsonapi:** add the reader source the previous commit left untracked ([7399114](https://github.com/zeroxsolutions/zeroxsolutions/commit/7399114))
+
+### ⚠️  Breaking Changes
+
+- **jsonapi:** shape the collection model on the document, not the other spelling  ([4ae8d26](https://github.com/zeroxsolutions/zeroxsolutions/commit/4ae8d26))
+  `Collection.items` is `Collection.data`, and `Collection.total`
+  is gone - read `meta` for it.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.7.9 (2026-09-02)
 
 ### 🚀 Features
