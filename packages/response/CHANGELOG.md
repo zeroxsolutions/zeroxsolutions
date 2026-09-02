@@ -1,3 +1,19 @@
+## 0.6.0 (2026-09-02)
+
+### 🚀 Features
+
+- ⚠️  **response:** bring /jsonapi's server half up to /http's ([a40fed4](https://github.com/zeroxsolutions/zeroxsolutions/commit/a40fed4))
+
+### ⚠️  Breaking Changes
+
+- **response:** bring /jsonapi's server half up to /http's  ([a40fed4](https://github.com/zeroxsolutions/zeroxsolutions/commit/a40fed4))
+  /jsonapi/server's createErrorHandler now requires `category`.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.5.0 (2026-09-02)
 
 ### 🚀 Features
