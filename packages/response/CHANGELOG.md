@@ -1,3 +1,29 @@
+## 0.5.0 (2026-09-02)
+
+### 🚀 Features
+
+- ⚠️  **response:** declare each JSON:API resource once ([748e006](https://github.com/zeroxsolutions/zeroxsolutions/commit/748e006))
+- ⚠️  **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+
+### ⚠️  Breaking Changes
+
+- **response:** declare each JSON:API resource once  ([748e006](https://github.com/zeroxsolutions/zeroxsolutions/commit/748e006))
+  `/jsonapi`'s `okResponse` / `listResponse` take a resource
+  declaration instead of `(type, attributesSchema)`. `resourceDocument`,
+  `resourceCollectionDocument`, `applyFields`, `mergeIncluded`,
+  `documentResources` and `ResourceObject` are removed - the descriptor covers
+  them. `/jsonapi/server` now exports only `createErrorHandler`; the serializer
+  entry points moved behind the descriptor.
+- **db:** let each table declare its own id column  ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+  `baseTable` is removed - take `idColumn` and spread
+  `timestamps`. `defaultIndexedBaseColumns` is now `timestampIndexes` and
+  `BaseTableShape` is `TimestampColumns`; both were named for the removed concept.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.4.0 (2026-08-31)
 
 ### 🚀 Features
