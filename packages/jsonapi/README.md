@@ -25,13 +25,23 @@ Peer dep: `hono` (the negotiation middleware).
 | Import | Use in | What it holds |
 | --- | --- | --- |
 | `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, the framework-neutral `negotiateJsonApi`, and the Hono `jsonApiContentNegotiation()` middleware - 415 on a parameterized request media type, 406 when every `Accept` is parameterized |
-| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona) |
+| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), and `readResource` / `readCollection` over it - the same flattening, typed off the route's own document and carrying the collection's `meta.total` |
 
 ```ts
 // one middleware, before the routes - never a per-handler check
 import { jsonApiContentNegotiation } from '@zeroxsolutions/jsonapi';
 
 app.use('*', jsonApiContentNegotiation());
+```
+
+A client flattens the envelope ONCE, at the layer that fetches, so nothing downstream reads
+`data[i].attributes`. `ResourceOf` / `CollectionOf` derive that flattened shape from the route's own
+response type, which is what keeps the model off a hand-written interface:
+
+```ts
+// the query layer - the only place the document is spelled
+type SubjectList = CollectionOf<InferResponseType<(typeof api.v1.orgs)[':orgId']['subjects']['$get'], 200>>;
+const { items, total } = readCollection(await res.json());
 ```
 
 Negotiation raises `JsonApiError` from `@zeroxsolutions/response/jsonapi`, so the refusal renders
