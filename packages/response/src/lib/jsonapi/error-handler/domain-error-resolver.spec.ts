@@ -1,4 +1,4 @@
-import { createDomainErrorResolver, defineErrorMap } from './domain-error-resolver.js';
+import { createDomainErrorResolver, defineErrorMap, errorEntry } from './domain-error-resolver.js';
 
 class ThingNotFound extends Error {
   constructor() {
@@ -9,6 +9,13 @@ class ThingNotFound extends Error {
 class ThingConflict extends Error {
   constructor() {
     super('Thing already exists.');
+  }
+}
+
+/** Carries the request slot it refused, the way a query parser's error carries the parameter it read. */
+class ThingRefused extends Error {
+  constructor(readonly parameter: string) {
+    super(`The parameter "${parameter}" was refused.`);
   }
 }
 
@@ -52,5 +59,32 @@ describe('createDomainErrorResolver', () => {
 
   it('discriminates by exact constructor identity, not by message or ancestry', () => {
     expect(resolve(new Error('Thing not found.'))).toBeUndefined();
+  });
+
+  it('renders no `source` for an entry that declares none', () => {
+    expect(resolve(new ThingNotFound())?.errors[0]).not.toHaveProperty('source');
+  });
+});
+
+describe('an entry that names the request slot it blames', () => {
+  const resolve = createDomainErrorResolver(
+    defineErrorMap([
+      errorEntry(ThingRefused, {
+        status: 400,
+        title: 'Bad Request',
+        code: 'thing.refused',
+        source: ({ parameter }) => ({ parameter }),
+      }),
+    ]),
+  );
+
+  it('renders it under `source`, so a client reads the slot rather than parsing `detail`', () => {
+    expect(resolve(new ThingRefused('sort'))?.errors[0]).toEqual({
+      status: '400',
+      code: 'thing.refused',
+      title: 'Bad Request',
+      detail: 'The parameter "sort" was refused.',
+      source: { parameter: 'sort' },
+    });
   });
 });
