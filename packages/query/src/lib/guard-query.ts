@@ -2,8 +2,9 @@ import type { ZodType } from 'zod';
 import type { FilterTree, FilterTreeBounds, FilterTreeGroup, RawFilterCondition } from './filter.js';
 import type { SortField } from './sort.js';
 import { QueryNotPermitted } from './query-error.js';
-import type { CollectionQueryPermits } from './query-permits.js';
+import type { CollectionQueryPermits, ResourceQueryPermits } from './query-permits.js';
 import type { GuardedCollectionQuery } from './collection-query.js';
+import type { ResourceQuery } from './resource-query.js';
 
 /**
  * A query as some wire spelling read it, before the permit-list has seen it - the seam between the two halves of the
@@ -62,6 +63,35 @@ function typeValue(type: ZodType | undefined, value: unknown, field: string): un
 }
 
 /**
+ * Refuses the two families that shape a document - the half a collection read and a read-one share, so a client asking
+ * for a hidden attribute is answered the same way whichever endpoint it asked.
+ *
+ * @throws {@link QueryNotPermitted} on a type or a path outside the permit-list
+ */
+function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits): void {
+  const fields = permits.fields ?? {};
+  const include = permits.include ?? [];
+
+  for (const [type, names] of Object.entries(parsed.fields)) {
+    const permitted = fields[type];
+    if (!permitted) {
+      throw refuse(`fields[${type}]`, `Sparse fieldsets are not supported for "${type}".`);
+    }
+    for (const name of names) {
+      if (!permitted.includes(name)) {
+        throw refuse(`fields[${type}]`, `"${name}" is not a field of "${type}".`);
+      }
+    }
+  }
+
+  for (const path of parsed.include) {
+    if (!include.includes(path)) {
+      throw refuse('include', `Including "${path}" is not supported.`);
+    }
+  }
+}
+
+/**
  * Refuses every part of a parsed query the declaration does not name, and reads each filter value in its field's type.
  *
  * An omitted permit-list permits nothing: a column added to a table later is refused until someone names it, rather
@@ -76,8 +106,6 @@ export function guardCollectionQuery(
 ): GuardedCollectionQuery<unknown> {
   const sortable = permits.sortable ?? [];
   const filterable = permits.filterable ?? {};
-  const fields = permits.fields ?? {};
-  const include = permits.include ?? [];
 
   for (const order of parsed.sort) {
     if (!sortable.includes(order.field)) {
@@ -113,23 +141,19 @@ export function guardCollectionQuery(
   assertBounds(parsed.filter, permits);
   const filter = guardTree(parsed.filter);
 
-  for (const [type, names] of Object.entries(parsed.fields)) {
-    const permitted = fields[type];
-    if (!permitted) {
-      throw refuse(`fields[${type}]`, `Sparse fieldsets are not supported for "${type}".`);
-    }
-    for (const name of names) {
-      if (!permitted.includes(name)) {
-        throw refuse(`fields[${type}]`, `"${name}" is not a field of "${type}".`);
-      }
-    }
-  }
-
-  for (const path of parsed.include) {
-    if (!include.includes(path)) {
-      throw refuse('include', `Including "${path}" is not supported.`);
-    }
-  }
-
+  guardDocumentShape(parsed, permits);
   return { ...parsed, filter };
+}
+
+/**
+ * Refuses everything in a read-one query the declaration does not name.
+ *
+ * There is nothing to narrow - both families are names all the way through - so what comes back is what went in, and a
+ * caller keeps this call only for what it THROWS.
+ *
+ * @throws {@link QueryNotPermitted} on anything outside the permit-list
+ */
+export function guardResourceQuery(parsed: ResourceQuery, permits: ResourceQueryPermits = {}): ResourceQuery {
+  guardDocumentShape(parsed, permits);
+  return parsed;
 }

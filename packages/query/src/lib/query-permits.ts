@@ -14,6 +14,20 @@ export interface FilterableField<Op extends string = string> {
 }
 
 /**
+ * What a client may address on a READ-ONE - the two families that shape one document, never how a client writes them
+ * down, so one declaration guards both spellings.
+ *
+ * A collection permits these on top of its own, which is why they are declared here and extended below rather than
+ * copied: a resource type gaining an attribute must not become selectable on one endpoint and not the other.
+ */
+export interface ResourceQueryPermits {
+  /** Field names a client may request per resource type. */
+  fields?: Readonly<Record<string, readonly string[]>>;
+  /** Relationship paths a client may include. Each included resource is its own authorization decision. */
+  include?: readonly string[];
+}
+
+/**
  * What a client may address on a collection read - what may be filtered, sorted, selected and included, never how a
  * client writes it down, so one declaration guards both spellings and moving between them changes no permit-list.
  *
@@ -26,15 +40,12 @@ export interface CollectionQueryPermits<
   Field extends string = string,
   Op extends string = string,
 > extends PaginationBounds,
-    FilterTreeBounds {
+    FilterTreeBounds,
+    ResourceQueryPermits {
   /** Attribute names a client may sort by. */
   sortable?: readonly Field[];
   /** Attributes a client may filter, each with the operators it permits. */
   filterable?: Readonly<Partial<Record<Field, FilterableField<Op>>>>;
   /** Schema every condition must satisfy - the operator vocabulary is the executor's, so pass the executor's schema. */
   filterItem?: FilterItem;
-  /** Field names a client may request per resource type. */
-  fields?: Readonly<Record<string, readonly string[]>>;
-  /** Relationship paths a client may include. Each included resource is its own authorization decision. */
-  include?: readonly string[];
 }

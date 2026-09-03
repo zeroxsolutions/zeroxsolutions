@@ -1,7 +1,7 @@
 # @zeroxsolutions/query
 
-The list query for a collection read: what a client may page, sort, filter, select and include -
-declared once, enforced once, in **two wire spellings**.
+What a client may ask of a read: page, sort and filter a collection, and select and include on
+either kind - declared once, enforced once, in **two wire spellings**.
 
 ## Install
 
@@ -49,6 +49,18 @@ the page a collection has none of is `null` rather than a link to itself.
 import { collectionLinks } from '@zeroxsolutions/query/http'; // or /jsonapi
 
 const links = collectionLinks(c.req.path, query, total); // { self, first, prev, next, last }
+```
+
+A read-one has no page to walk and no ordering over one row, so `resourceQuerySchema` declares the
+two families that are left - the ones that shape the **document** rather than the page.
+`CollectionQueryPermits` extends `ResourceQueryPermits`, so a type gaining an attribute cannot become
+selectable on one endpoint and not the other.
+
+```ts
+import { resourceQuerySchema } from '@zeroxsolutions/query/http'; // or /jsonapi
+
+createRoute({ request: { query: resourceQuerySchema({ fields: { classes: ['name'] }, include: ['subject'] }) } });
+const { fields, include } = c.req.valid('query'); // already narrowed
 ```
 
 ## Why the split is by parser and not by name

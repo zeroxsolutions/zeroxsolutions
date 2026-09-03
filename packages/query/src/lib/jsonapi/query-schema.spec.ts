@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { CollectionQueryPermits } from '../../index.js';
-import { collectionQuerySchema } from './query-schema.js';
+import { QueryNotPermitted, type CollectionQueryPermits, type ResourceQueryPermits } from '../../index.js';
+import { collectionQuerySchema, resourceQuerySchema } from './query-schema.js';
 import { renderCollectionQuery } from './render-query.js';
 
 const PERMITS: CollectionQueryPermits = {
@@ -67,5 +67,33 @@ describe('collectionQuerySchema', () => {
     expect(() => collectionQuerySchema(PERMITS).parse({ sort: 'secret' })).toThrow(
       /Sorting by "secret" is not supported/,
     );
+  });
+});
+
+describe('resourceQuerySchema', () => {
+  const PERMITS: ResourceQueryPermits = { fields: { links: ['shortUrl'] }, include: ['owner'] };
+  const resource = resourceQuerySchema(PERMITS);
+
+  it('declares a parameter per permitted family and none for the collection ones', () => {
+    const { properties } = z.toJSONSchema(resourceQuerySchema(PERMITS), { io: 'input' }) as {
+      properties: Record<string, unknown>;
+    };
+
+    expect(Object.keys(properties).sort()).toEqual(['fields[links]', 'include']);
+  });
+
+  it('reads the bracket fieldset and the comma-separated include', () => {
+    expect(resource.parse({ 'fields[links]': 'shortUrl', include: 'owner' })).toEqual({
+      fields: { links: ['shortUrl'] },
+      include: ['owner'],
+    });
+  });
+
+  it('refuses a relationship path outside the permit-list', () => {
+    expect(() => resource.parse({ include: 'author' })).toThrow(QueryNotPermitted);
+  });
+
+  it('refuses a collection family, which one resource has nowhere to put', () => {
+    expect(() => resource.parse({ 'page[limit]': '10' })).toThrow(QueryNotPermitted);
   });
 });

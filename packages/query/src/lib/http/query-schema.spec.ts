@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 import { QueryNotPermitted } from '../query-error.js';
-import { collectionQuerySchema } from './query-schema.js';
+import { collectionQuerySchema, resourceQuerySchema } from './query-schema.js';
 import { renderCollectionQuery } from './render-query.js';
 
 const schema = collectionQuerySchema({
@@ -86,5 +86,30 @@ describe('collectionQuerySchema (the JSON spelling)', () => {
       include: ['author'],
     };
     expect(schema.parse(renderCollectionQuery(composed))).toMatchObject(composed);
+  });
+});
+
+describe('resourceQuerySchema', () => {
+  const resource = resourceQuerySchema({ fields: { items: ['name'] }, include: ['author'] });
+
+  it('reads both families off their JSON text', () => {
+    const raw = { fields: JSON.stringify({ items: ['name'] }), include: JSON.stringify(['author']) };
+    expect(resource.parse(raw)).toEqual({ fields: { items: ['name'] }, include: ['author'] });
+  });
+
+  it('answers both families empty where the request carries neither', () => {
+    expect(resource.parse({})).toEqual({ fields: {}, include: [] });
+  });
+
+  it('refuses a relationship path outside the permit-list', () => {
+    expect(() => resource.parse({ include: JSON.stringify(['owner']) })).toThrow(QueryNotPermitted);
+  });
+
+  it('declares no parameter at all for an omitted permit-list', () => {
+    expect(resourceQuerySchema({}).safeParse({ include: JSON.stringify(['author']) }).success).toBe(false);
+  });
+
+  it('refuses a collection family, which one resource has nowhere to put', () => {
+    expect(resource.safeParse({ offset: '0' }).success).toBe(false);
   });
 });

@@ -8,5 +8,6 @@ export * from './lib/pagination.js';
 export * from './lib/query-error.js';
 export * from './lib/query-permits.js';
 export * from './lib/collection-query.js';
+export * from './lib/resource-query.js';
 export * from './lib/collection-links.js';
 export * from './lib/guard-query.js';

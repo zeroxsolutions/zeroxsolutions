@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import type { GuardedCollectionQuery } from '../collection-query.js';
 import type { FilterTree, RawFilterCondition } from '../filter.js';
-import { guardCollectionQuery, type ParsedCollectionQuery } from '../guard-query.js';
+import { guardCollectionQuery, guardResourceQuery, type ParsedCollectionQuery } from '../guard-query.js';
 import { MalformedQueryParam } from '../query-error.js';
-import type { CollectionQueryPermits } from '../query-permits.js';
+import type { CollectionQueryPermits, ResourceQueryPermits } from '../query-permits.js';
+import type { ResourceQuery } from '../resource-query.js';
 
 /** Reads a family off its JSON text - a family that stops being JSON is what would force a grammar into this file. */
 const jsonParam = <T extends z.ZodType>(
@@ -42,6 +43,33 @@ const filterNodeSchema: z.ZodType<FilterTree<RawFilterCondition>> = z.lazy(() =>
 ) as z.ZodType<FilterTree<RawFilterCondition>>;
 
 const describe = (text: string): string => text;
+
+/** The two document-shaping families, declared once so a collection and a read-one advertise the same parameter. */
+function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.ZodType> {
+  const shape: Record<string, z.ZodType> = {};
+
+  const fields = permits.fields ?? {};
+  if (Object.keys(fields).length > 0) {
+    shape['fields'] = jsonParam(z.record(z.string(), z.array(z.string())), 'fields')
+      .optional()
+      .describe(describe('JSON object of `{ [type]: attributeNames }` to return.'));
+  }
+
+  const include = permits.include ?? [];
+  if (include.length > 0) {
+    shape['include'] = jsonParam(z.array(z.string()), 'include')
+      .optional()
+      .describe(describe(`JSON array of relationship paths. Permitted: \`${include.join('`, `')}\`.`));
+  }
+
+  return shape;
+}
+
+/** Reads the two document-shaping families out of a validated map, each absent family as its empty value. */
+const readDocumentShape = (raw: Record<string, unknown>): ResourceQuery => ({
+  fields: (raw['fields'] ?? {}) as Record<string, string[]>,
+  include: (raw['include'] ?? []) as string[],
+});
 
 /**
  * Declares the query parameters a collection endpoint accepts in the JSON spelling, off the same permit-list that
@@ -105,19 +133,7 @@ export function collectionQuerySchema(
       );
   }
 
-  const fields = permits.fields ?? {};
-  if (Object.keys(fields).length > 0) {
-    shape['fields'] = jsonParam(z.record(z.string(), z.array(z.string())), 'fields')
-      .optional()
-      .describe(describe('JSON object of `{ [type]: attributeNames }` to return.'));
-  }
-
-  const include = permits.include ?? [];
-  if (include.length > 0) {
-    shape['include'] = jsonParam(z.array(z.string()), 'include')
-      .optional()
-      .describe(describe(`JSON array of relationship paths. Permitted: \`${include.join('`, `')}\`.`));
-  }
+  Object.assign(shape, documentShapeParams(permits));
 
   // Strict: an undeclared parameter is refused, not dropped - a typo in `filter` would answer with every row, not none.
   return z.strictObject(shape).transform((raw): GuardedCollectionQuery<unknown> => {
@@ -127,9 +143,30 @@ export function collectionQuerySchema(
       limit: raw['limit'] as number,
       sort: (raw['sort'] ?? []) as ParsedCollectionQuery['sort'],
       filter,
-      fields: (raw['fields'] ?? {}) as Record<string, string[]>,
-      include: (raw['include'] ?? []) as string[],
+      ...readDocumentShape(raw),
     };
     return guardCollectionQuery(parsed, permits);
   });
+}
+
+/**
+ * Declares the query parameters a read-one endpoint accepts in the JSON spelling, off the same permit-list that guards
+ * it. A single resource has no page to walk and no ordering over one row, so what is left is the two families that
+ * shape the DOCUMENT - and they are the same two a collection permits, spelled the same way.
+ *
+ * @param permits - what this endpoint permits; an omitted permit-list permits nothing, so the route accepts no
+ *   parameter at all
+ * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
+ *   transform escapes it, against what zod documents (zod@4.3.6)
+ */
+export function resourceQuerySchema(
+  permits: ResourceQueryPermits = {},
+): z.ZodPipe<
+  z.ZodObject<Record<string, z.ZodType>, z.core.$strict>,
+  z.ZodTransform<ResourceQuery, Record<string, unknown>>
+> {
+  // Strict, like the collection above: an undeclared parameter is refused rather than dropped.
+  return z
+    .strictObject(documentShapeParams(permits))
+    .transform((raw): ResourceQuery => guardResourceQuery(readDocumentShape(raw), permits));
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardCollectionQuery, type ParsedCollectionQuery } from './guard-query.js';
+import { guardCollectionQuery, guardResourceQuery, type ParsedCollectionQuery } from './guard-query.js';
 import { QueryNotPermitted } from './query-error.js';
 import type { FilterTree, RawFilterCondition } from './filter.js';
 
@@ -41,5 +41,36 @@ describe('guardCollectionQuery bounds', () => {
     expect(() =>
       guardCollectionQuery(parsed(deep), { filterable: { name: { operators: ['equals'] } } }),
     ).not.toThrow();
+  });
+});
+
+describe('guardResourceQuery', () => {
+  const permits = { fields: { classes: ['name'], subjects: ['title'] }, include: ['subject'] };
+
+  it('answers the two families a read-one document is shaped by', () => {
+    expect(guardResourceQuery({ fields: { classes: ['name'] }, include: ['subject'] }, permits)).toEqual({
+      fields: { classes: ['name'] },
+      include: ['subject'],
+    });
+  });
+
+  it('refuses a relationship path the permit-list does not name', () => {
+    expect(() => guardResourceQuery({ fields: {}, include: ['enrollments'] }, permits)).toThrow(QueryNotPermitted);
+  });
+
+  it('refuses a sparse fieldset naming a field of a permitted type that is not permitted', () => {
+    expect(() => guardResourceQuery({ fields: { classes: ['orgId'] }, include: [] }, permits)).toThrow(
+      QueryNotPermitted,
+    );
+  });
+
+  it('refuses a sparse fieldset for a type the permit-list never names', () => {
+    expect(() => guardResourceQuery({ fields: { teachers: ['name'] }, include: [] }, permits)).toThrow(
+      QueryNotPermitted,
+    );
+  });
+
+  it('permits nothing when the permit-list is omitted', () => {
+    expect(() => guardResourceQuery({ fields: {}, include: ['subject'] })).toThrow(QueryNotPermitted);
   });
 });
