@@ -1,3 +1,14 @@
+## 0.7.1 (2026-09-03)
+
+### 🚀 Features
+
+- **response:** read a resource declaration back as a document permit-list ([2b6763a](https://github.com/zeroxsolutions/zeroxsolutions/commit/2b6763a))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.7.0 (2026-09-02)
 
 ### 🚀 Features

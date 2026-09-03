@@ -1,3 +1,9 @@
+## 0.8.2 (2026-09-03)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/response to 0.7.1
+
 ## 0.8.1 (2026-09-02)
 
 ### 🚀 Features
