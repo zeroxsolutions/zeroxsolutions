@@ -1,3 +1,14 @@
+## 0.7.2 (2026-09-03)
+
+### 🚀 Features
+
+- **response:** bring the link value up to the version its documents claim ([b8e3a25](https://github.com/zeroxsolutions/zeroxsolutions/commit/b8e3a25))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.7.1 (2026-09-03)
 
 ### 🚀 Features
