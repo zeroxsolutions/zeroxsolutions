@@ -89,6 +89,11 @@ describe('resourceQuerySchema', () => {
     });
   });
 
+  it('leaves `include` absent where the parameter was not sent, and empty where it was sent empty', () => {
+    expect(resource.parse({}).include).toBeUndefined();
+    expect(resource.parse({ include: '' }).include).toEqual([]);
+  });
+
   it('refuses a relationship path outside the permit-list', () => {
     expect(() => resource.parse({ include: 'author' })).toThrow(QueryNotPermitted);
   });

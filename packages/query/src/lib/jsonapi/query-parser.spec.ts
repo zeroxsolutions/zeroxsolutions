@@ -145,6 +145,16 @@ describe('collectionQueryParser', () => {
     });
   });
 
+  describe('compound documents', () => {
+    it('reads an empty value as a request for a compound document carrying nothing', () => {
+      expect(parser.parse({ include: '' }).include).toEqual([]);
+    });
+
+    it('keeps an unsent include distinguishable from an empty one', () => {
+      expect(parser.parse({}).include).toBeUndefined();
+    });
+  });
+
   describe('values arrive typed', () => {
     it('reads a numeric field as a number rather than its text', () => {
       expect(

@@ -17,7 +17,7 @@ export interface ParsedCollectionQuery {
   sort: SortField[];
   filter: FilterTree<RawFilterCondition>[];
   fields: Record<string, string[]>;
-  include: string[];
+  include?: string[];
 }
 
 const refuse = (parameter: string, detail: string): QueryNotPermitted => new QueryNotPermitted(parameter, detail);
@@ -84,7 +84,7 @@ function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits
     }
   }
 
-  for (const path of parsed.include) {
+  for (const path of parsed.include ?? []) {
     if (!include.includes(path)) {
       throw refuse('include', `Including "${path}" is not supported.`);
     }

@@ -8,7 +8,7 @@ export interface GuardedCollectionQuery<FilterItem> {
   sort: SortField[];
   filter: FilterTree<FilterItem>[];
   fields: Record<string, string[]>;
-  include: string[];
+  include?: string[];
 }
 
 /** A query as data, ready to be rendered into whatever the callee's spelling expects. */

@@ -65,10 +65,13 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
   return shape;
 }
 
-/** Reads the two document-shaping families out of a validated map, each absent family as its empty value. */
+/**
+ * Reads the two document-shaping families out of a validated map - an absent `include` stays absent, which the
+ * standard reads as a different request from an empty one.
+ */
 const readDocumentShape = (raw: Record<string, unknown>): ResourceQuery => ({
   fields: (raw['fields'] ?? {}) as Record<string, string[]>,
-  include: (raw['include'] ?? []) as string[],
+  include: raw['include'] as string[] | undefined,
 });
 
 /**

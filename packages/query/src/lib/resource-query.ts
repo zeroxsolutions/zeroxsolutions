@@ -9,5 +9,6 @@
  */
 export interface ResourceQuery {
   fields: Record<string, string[]>;
-  include: string[];
+  /** Absent where the client asked for no compound document at all; `[]` where it asked for one carrying nothing. */
+  include?: string[];
 }

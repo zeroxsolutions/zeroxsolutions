@@ -97,8 +97,10 @@ describe('resourceQuerySchema', () => {
     expect(resource.parse(raw)).toEqual({ fields: { items: ['name'] }, include: ['author'] });
   });
 
-  it('answers both families empty where the request carries neither', () => {
-    expect(resource.parse({})).toEqual({ fields: {}, include: [] });
+  it('leaves `include` absent where the request sent none, and empty where it sent an empty one', () => {
+    expect(resource.parse({})).toEqual({ fields: {} });
+    expect(resource.parse({}).include).toBeUndefined();
+    expect(resource.parse({ include: JSON.stringify([]) }).include).toEqual([]);
   });
 
   it('refuses a relationship path outside the permit-list', () => {
