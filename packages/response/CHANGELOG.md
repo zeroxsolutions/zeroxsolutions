@@ -1,3 +1,13 @@
+## 0.7.3 (2026-09-03)
+
+### 🚀 Features
+
+- **response:** let an error map name the request slot it blames ([27cc0c6](https://github.com/zeroxsolutions/zeroxsolutions/commit/27cc0c6))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.7.2 (2026-09-03)
 
 ### 🚀 Features

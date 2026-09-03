@@ -1,3 +1,13 @@
+## 0.2.4 (2026-09-03)
+
+### 🩹 Fixes
+
+- **query:** tell an unsent include apart from an empty one ([85e7c7e](https://github.com/zeroxsolutions/zeroxsolutions/commit/85e7c7e))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.2.3 (2026-09-03)
 
 ### 🚀 Features

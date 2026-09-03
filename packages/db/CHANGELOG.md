@@ -1,3 +1,9 @@
+## 4.0.3 (2026-09-03)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/query to 0.2.4
+
 ## 4.0.2 (2026-09-03)
 
 ### 🧱 Updated Dependencies

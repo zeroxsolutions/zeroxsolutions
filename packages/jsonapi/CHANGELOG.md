@@ -1,3 +1,9 @@
+## 0.8.4 (2026-09-03)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/response to 0.7.3
+
 ## 0.8.3 (2026-09-03)
 
 ### 🧱 Updated Dependencies
