@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ZodType } from 'zod';
+import type { ZodObject, ZodType } from 'zod';
 import { metaSchema, resourceIdentifierSchema, resourceLinksSchema } from './primitives.js';
 import type { RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
 
@@ -7,6 +7,8 @@ import type { RequestedDocumentShape, ResourceSerializer, Row } from './serializ
 export interface RelatedResource {
   readonly type: string;
   readonly relationships: Readonly<Record<string, RelationshipDef>>;
+  /** This type's declared attributes - the keys are the projection, so they are also what a fieldset may name. */
+  readonly attributes: ZodObject;
   /** This type's resource object schema - what a document validates its `data` and `included` against. */
   readonly resourceObject: ZodType;
   /** This type's serializer under one request, which is what carries a sparse fieldset into `included`. */
