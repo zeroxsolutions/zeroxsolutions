@@ -1,3 +1,14 @@
+## 0.2.3 (2026-09-03)
+
+### 🚀 Features
+
+- **query:** declare a read-one query in both spellings ([ece3b6e](https://github.com/zeroxsolutions/zeroxsolutions/commit/ece3b6e))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.2.2 (2026-09-02)
 
 ### 🚀 Features
