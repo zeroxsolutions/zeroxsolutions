@@ -5,8 +5,32 @@ export const metaSchema = z.record(z.string(), z.unknown());
 /** A free-form `meta` member - inferred from {@link metaSchema}. */
 export type Meta = z.infer<typeof metaSchema>;
 
-/** A JSON:API link - either a URL string or a link object carrying `href` and optional metadata. */
-export const linkSchema = z.union([z.string(), z.object({ href: z.string(), meta: metaSchema.optional() })]);
+/** Everything a link object may say about its target except where it points and what describes it. */
+const linkTarget = {
+  /** The link's relation type - a registered or extension relation, per RFC 8288. */
+  rel: z.string().optional(),
+  title: z.string().optional(),
+  /** The media type of the target. */
+  type: z.string().optional(),
+  hreflang: z.union([z.string(), z.array(z.string())]).optional(),
+  meta: metaSchema.optional(),
+};
+
+/**
+ * The description document a link points at - a link itself, minus a `describedby` of its own.
+ *
+ * The standard nests these without limit, which a schema can only express through `z.lazy`. A lazy member renders as a
+ * `$defs` ref that the OpenAPI document has nowhere to resolve, and the gateway serving it answers 500
+ * (@hono/zod-openapi@1.4.0) - so the cycle stops at one level, which is every document anyone writes.
+ */
+const describedbySchema = z.union([z.string(), z.object({ href: z.string(), ...linkTarget }), z.null()]);
+
+/** A JSON:API link - a URI-reference, a link object, or `null` where the link does not exist. */
+export const linkSchema = z.union([
+  z.string(),
+  z.object({ href: z.string(), describedby: describedbySchema.optional(), ...linkTarget }),
+  z.null(),
+]);
 /** A JSON:API link value - inferred from {@link linkSchema}. */
 export type Link = z.infer<typeof linkSchema>;
 
@@ -18,13 +42,13 @@ export const resourceLinksSchema = z.object({
 /** A resource object's links - inferred from {@link resourceLinksSchema}. */
 export type ResourceLinks = z.infer<typeof resourceLinksSchema>;
 
-/** Collection pagination links: `self` plus the nullable `first`/`prev`/`next`/`last` navigation. */
+/** Collection pagination links: `self` plus the `first`/`prev`/`next`/`last` navigation, each null at the page that has none. */
 export const paginationLinksSchema = z.object({
   self: linkSchema.optional(),
-  first: linkSchema.nullable().optional(),
-  prev: linkSchema.nullable().optional(),
-  next: linkSchema.nullable().optional(),
-  last: linkSchema.nullable().optional(),
+  first: linkSchema.optional(),
+  prev: linkSchema.optional(),
+  next: linkSchema.optional(),
+  last: linkSchema.optional(),
 });
 /** Collection pagination links - inferred from {@link paginationLinksSchema}. */
 export type PaginationLinks = z.infer<typeof paginationLinksSchema>;
