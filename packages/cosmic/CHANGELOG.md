@@ -1,3 +1,13 @@
+## 0.3.3 (2026-09-04)
+
+### 🩹 Fixes
+
+- **cosmic:** hand the aggregate callback the repository the lookup returned ([2cc550a](https://github.com/zeroxsolutions/zeroxsolutions/commit/2cc550a))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.3.2 (2026-09-04)
 
 ### 🚀 Features
