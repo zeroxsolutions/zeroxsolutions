@@ -2,7 +2,7 @@ import type { AggregateRoot } from './aggregate-root.js';
 import type { IOutboxWriter } from './outbox-writer.js';
 import type { IUnitOfWork } from './unit-of-work.js';
 
-/** The half of an aggregate repository a write's last step needs; the load half varies per command. */
+/** The save half of an aggregate repository - the minimum {@link withAggregate} constrains its caller's to. */
 export interface IAggregateWriter<TAggregate> {
   save(aggregate: TAggregate): Promise<void>;
 }
@@ -38,12 +38,16 @@ export interface IAggregateWriter<TAggregate> {
  * });
  * ```
  */
-export function withAggregate<TRepositories, TAggregate extends AggregateRoot<unknown>>(
+export function withAggregate<
+  TRepositories,
+  TAggregate extends AggregateRoot<unknown>,
+  TRepository extends IAggregateWriter<TAggregate>,
+>(
   uow: IUnitOfWork<TRepositories>,
   options: {
-    repository: (repositories: TRepositories) => IAggregateWriter<TAggregate>;
+    repository: (repositories: TRepositories) => TRepository;
     outbox: (repositories: TRepositories) => IOutboxWriter;
-    aggregate: (repository: IAggregateWriter<TAggregate>) => TAggregate | Promise<TAggregate>;
+    aggregate: (repository: TRepository) => TAggregate | Promise<TAggregate>;
   },
 ): Promise<TAggregate['id']> {
   return uow.run(async (repositories) => {
