@@ -62,6 +62,7 @@ describe('readRelated', () => {
   });
 
   it('answers null for a document that declared the relationship but included nothing', () => {
+    /* eslint-disable-next-line @typescript-eslint/no-unused-vars -- naming `included` is what drops it */
     const { included, ...linkageOnly } = classDocument;
 
     expect(readRelated(readResource(linkageOnly), 'subject', 'subjects')).toBeNull();
