@@ -1,3 +1,14 @@
+## 0.3.2 (2026-09-04)
+
+### 🚀 Features
+
+- **cosmic:** own the save-then-stage ordering in one composition ([9287b68](https://github.com/zeroxsolutions/zeroxsolutions/commit/9287b68))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.3.1 (2026-08-29)
 
 This was a version bump only for @zeroxsolutions/cosmic to align it with other projects, there were no code changes.
