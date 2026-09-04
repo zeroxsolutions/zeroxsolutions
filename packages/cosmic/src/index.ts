@@ -9,5 +9,6 @@ export type { ICommandHandler } from './lib/command-handler.js';
 export type { IEventHandler } from './lib/event-handler.js';
 export type { IOutboxWriter } from './lib/outbox-writer.js';
 export type { IUnitOfWork } from './lib/unit-of-work.js';
+export { withAggregate, type IAggregateWriter } from './lib/with-aggregate.js';
 export { uuidV7IdGenerator, type IIdGenerator } from './lib/id-generator.js';
 export { systemClock, type IClock } from './lib/clock.js';

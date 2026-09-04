@@ -3,12 +3,14 @@
  * Commits when `work` resolves, rolls back if it throws. The driver-specific implementation lives in
  * `@zeroxsolutions/db`; the domain and its handlers depend only on this port.
  *
+ * A write of ONE aggregate is the common case and has its own composition, {@link withAggregate}, which
+ * owns the save-then-stage ordering; reach for `run` directly only where a transaction does something
+ * else. Spelling that ordering out per command is what leaves it held by nothing.
+ *
  * @example
  * ```ts
  * await uow.run(async (tx) => {
- *   const klass = Class.create(ids.next());
- *   await tx.resolve<IClassAggregateRepository>(TOKENS.CLASS_AGGREGATE_REPOSITORY).save(klass);
- *   await tx.resolve<IOutboxWriter>(TOKENS.OUTBOX).stage(klass.pullEvents()); // both rows commit atomically
+ *   await tx.resolve<IProjectionStore>(TOKENS.PROJECTIONS).rebuild(classId); // no aggregate, no events
  * });
  * ```
  */
