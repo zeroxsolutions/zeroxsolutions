@@ -1,7 +1,6 @@
-import type { ErrorClass, ErrorMap } from '../../shared/error-map.js';
-import type { ErrorSource } from '../errors/error-document.js';
-import type { ResolvedError } from './error-handler.js';
-
+import type { ErrorClass, ErrorMap } from '../lib/shared/error-map.js';
+import type { ErrorSource } from './errors/error-document.js';
+import type { ResolvedError } from './errors/resolved-error.js';
 
 /** The wire metadata a transport maps a domain-error class to. */
 export interface ErrorMeta<E extends Error = Error> {

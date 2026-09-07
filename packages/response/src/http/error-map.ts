@@ -1,5 +1,5 @@
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import type { ErrorClass, ErrorMap } from '../shared/error-map.js';
+import type { ErrorClass, ErrorMap } from '../lib/shared/error-map.js';
 
 /** The wire answer a transport gives one error type; the error's own `message` supplies the rest. */
 export interface ErrorMeta {

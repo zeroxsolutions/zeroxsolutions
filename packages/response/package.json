@@ -14,24 +14,14 @@
   "exports": {
     "./package.json": "./package.json",
     "./http": {
-      "types": "./dist/lib/http/index.d.ts",
-      "import": "./dist/lib/http/index.js",
-      "default": "./dist/lib/http/index.js"
-    },
-    "./http/server": {
-      "types": "./dist/lib/http/server.d.ts",
-      "import": "./dist/lib/http/server.js",
-      "default": "./dist/lib/http/server.js"
+      "types": "./dist/http/index.d.ts",
+      "import": "./dist/http/index.js",
+      "default": "./dist/http/index.js"
     },
     "./jsonapi": {
-      "types": "./dist/lib/jsonapi/index.d.ts",
-      "import": "./dist/lib/jsonapi/index.js",
-      "default": "./dist/lib/jsonapi/index.js"
-    },
-    "./jsonapi/server": {
-      "types": "./dist/lib/jsonapi/server.d.ts",
-      "import": "./dist/lib/jsonapi/server.js",
-      "default": "./dist/lib/jsonapi/server.js"
+      "types": "./dist/jsonapi/index.d.ts",
+      "import": "./dist/jsonapi/index.js",
+      "default": "./dist/jsonapi/index.js"
     }
   },
   "dependencies": {
@@ -39,14 +29,10 @@
     "ts-japi": "^1.12.3"
   },
   "peerDependencies": {
-    "@hono/zod-openapi": "^1.0.0",
-    "@logtape/logtape": "^2.0.0",
     "hono": "^4.0.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@hono/zod-openapi": "^1.4.0",
-    "@logtape/logtape": "^2.3.2",
     "hono": "^4.6.0",
     "zod": "^4.3.6"
   },
