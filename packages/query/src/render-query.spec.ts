@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import type { GuardedCollectionQuery } from '../lib/collection-query.js';
-import { collectionQueryParser } from './query-parser.js';
+import type { GuardedCollectionQuery } from './collection-query.js';
+import { parseCollectionQuery } from './query-parser.js';
 import { renderCollectionQuery } from './render-query.js';
 
-const parser = collectionQueryParser({
+const permits = {
   sortable: ['name', 'createdAt'],
   filterable: {
     name: { operators: ['equals', 'contains'] },
@@ -12,7 +12,7 @@ const parser = collectionQueryParser({
   },
   fields: { links: ['shortUrl', 'createdAt'] },
   include: ['owner'],
-});
+};
 
 describe('renderCollectionQuery', () => {
   it('renders the page window and sort into the standard names', () => {
@@ -42,7 +42,7 @@ describe('renderCollectionQuery', () => {
   describe('round trip', () => {
     const roundTrip = (
       query: Parameters<typeof renderCollectionQuery>[0],
-    ): GuardedCollectionQuery<unknown> => parser.parse(renderCollectionQuery(query));
+    ): GuardedCollectionQuery<unknown> => parseCollectionQuery(renderCollectionQuery(query), permits);
 
     it('carries a page window, sort clauses and a group of alternatives back unchanged', () => {
       const query = {

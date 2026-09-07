@@ -1,6 +1,11 @@
 import type { ZodType } from 'zod';
 import type { FilterTreeBounds } from './filter.js';
-import type { PaginationBounds } from './pagination.js';
+
+/** Defaults and caps applied when resolving a page window. */
+export interface PaginationBounds {
+  defaultLimit?: number;
+  maxLimit?: number;
+}
 
 /** What a client may ask of one attribute. */
 export interface FilterableField<Op extends string = string> {

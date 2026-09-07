@@ -1,17 +1,10 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
-import {
-  guardResourceQuery,
-  QueryNotPermitted,
-  type CollectionQueryPermits,
-  type FilterableField,
-  type GuardedCollectionQuery,
-  type ResourceQuery,
-  type ResourceQueryPermits,
-} from '../index.js';
-import { parseFields } from './fields.js';
-import { parseInclude } from './include.js';
-import { collectionQueryParser } from './query-parser.js';
+import { type GuardedCollectionQuery } from './collection-query.js';
+import { QueryNotPermitted } from './query-error.js';
+import { type CollectionQueryPermits, type FilterableField, type ResourceQueryPermits } from './query-permits.js';
+import { type ResourceQuery } from './collection-query.js';
+import { parseCollectionQuery, parseResourceQuery } from './query-parser.js';
 
 /** A query string carries text, so every declared parameter is an optional string. */
 const param = (description: string): z.ZodOptional<z.ZodString> => z.string().optional().describe(description);
@@ -94,7 +87,7 @@ export function collectionQuerySchema(
 
   Object.assign(shape, documentShapeParams(permits));
 
-  return z.looseObject(shape).transform((raw) => collectionQueryParser(permits).parse(raw));
+  return z.looseObject(shape).transform((raw) => parseCollectionQuery(raw, permits));
 }
 
 /**
@@ -123,7 +116,6 @@ export function resourceQuerySchema(
     if (undeclared !== undefined) {
       throw new QueryNotPermitted(undeclared, `The query parameter "${undeclared}" cannot be processed.`);
     }
-    const read = raw as Record<string, string | undefined>;
-    return guardResourceQuery({ fields: parseFields(read), include: parseInclude(read['include']) }, permits);
+    return parseResourceQuery(raw as Record<string, string | undefined>, permits);
   });
 }

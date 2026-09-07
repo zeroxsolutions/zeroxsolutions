@@ -1,4 +1,4 @@
-import type { UpstreamErrorMap } from './upstream-error-map.js';
+import type { UpstreamErrorMap } from './error-map.js';
 import type { ErrorDocument } from './errors/error-document.js';
 import type { ErrorCodeMeta } from './errors/error-registry.js';
 import { JsonApiError } from './errors/jsonapi-error.js';

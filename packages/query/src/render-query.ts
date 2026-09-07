@@ -1,8 +1,5 @@
-import type {
-  FilterTree,
-  FilterTreeGroup,
-  RenderableCollectionQuery,
-} from '../index.js';
+import type { RenderableCollectionQuery } from './collection-query.js';
+import type { FilterTree, FilterTreeGroup } from './filter.js';
 
 /** A condition as far as rendering cares: a field, an operator, and whatever value it carries. */
 interface RenderableCondition {

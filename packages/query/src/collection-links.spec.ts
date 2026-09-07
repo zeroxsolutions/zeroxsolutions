@@ -1,5 +1,4 @@
-import { collectionLinksWith, pageOffsets } from './collection-links.js';
-import type { RenderableCollectionQuery } from './collection-query.js';
+import { collectionLinks, pageOffsets } from './collection-links.js';
 
 describe('pageOffsets', () => {
   it('names the four pages around a middle page', () => {
@@ -31,46 +30,45 @@ describe('pageOffsets', () => {
   });
 });
 
-describe('collectionLinksWith', () => {
-  const render = (query: { offset?: number; limit?: number }): Record<string, string> => ({
-    ...(query.offset === undefined ? {} : { offset: String(query.offset) }),
-    ...(query.limit === undefined ? {} : { limit: String(query.limit) }),
-  });
-
-  it('renders each link through the spelling it was given, varying only the offset', () => {
-    expect(collectionLinksWith(render, '/v1/classes', { offset: 3, limit: 3 }, 7)).toEqual({
-      self: '/v1/classes?offset=3&limit=3',
-      first: '/v1/classes?offset=0&limit=3',
-      prev: '/v1/classes?offset=0&limit=3',
-      next: '/v1/classes?offset=6&limit=3',
-      last: '/v1/classes?offset=6&limit=3',
+describe('collectionLinks', () => {
+  it('varies only the offset, and renders each link on the `page` family the parser reads back', () => {
+    expect(collectionLinks('/v1/classes', { offset: 3, limit: 3 }, 7)).toEqual({
+      self: '/v1/classes?page%5Boffset%5D=3&page%5Blimit%5D=3',
+      first: '/v1/classes?page%5Boffset%5D=0&page%5Blimit%5D=3',
+      prev: '/v1/classes?page%5Boffset%5D=0&page%5Blimit%5D=3',
+      next: '/v1/classes?page%5Boffset%5D=6&page%5Blimit%5D=3',
+      last: '/v1/classes?page%5Boffset%5D=6&page%5Blimit%5D=3',
     });
   });
 
   it('leaves a page that does not exist null rather than pointing it at the current one', () => {
-    const links = collectionLinksWith(render, '/v1/classes', { offset: 0, limit: 20 }, 5);
+    const links = collectionLinks('/v1/classes', { offset: 0, limit: 20 }, 5);
 
     expect(links.prev).toBeNull();
     expect(links.next).toBeNull();
   });
 
   it('reads an absent offset as the first page and an absent limit as the whole collection', () => {
-    expect(collectionLinksWith(render, '/v1/classes', {}, 7)).toEqual({
-      self: '/v1/classes?offset=0&limit=7',
-      first: '/v1/classes?offset=0&limit=7',
+    expect(collectionLinks('/v1/classes', {}, 7)).toEqual({
+      self: '/v1/classes?page%5Boffset%5D=0&page%5Blimit%5D=7',
+      first: '/v1/classes?page%5Boffset%5D=0&page%5Blimit%5D=7',
       prev: null,
       next: null,
-      last: '/v1/classes?offset=0&limit=7',
+      last: '/v1/classes?page%5Boffset%5D=0&page%5Blimit%5D=7',
     });
   });
 
   it('carries every other member of the query into each link, so a page keeps its sort', () => {
-    const sorted = (query: RenderableCollectionQuery<never>): Record<string, string> => ({
-      offset: String(query.offset ?? 0),
-      ...(query.sort?.length ? { sort: query.sort.map(({ field }) => field).join(',') } : {}),
-    });
     const query = { offset: 0, limit: 2, sort: [{ field: 'name', direction: 'asc' }] } as const;
 
-    expect(collectionLinksWith(sorted, '/v1/classes', query, 4).next).toBe('/v1/classes?offset=2&sort=name');
+    expect(collectionLinks('/v1/classes', query, 4).next).toBe(
+      '/v1/classes?page%5Boffset%5D=2&page%5Blimit%5D=2&sort=name',
+    );
+  });
+
+  it('carries an include as the comma list the parser reads back', () => {
+    const links = collectionLinks('/v1/classes', { offset: 0, limit: 2, include: ['subject'] }, 4);
+
+    expect(links.next).toBe('/v1/classes?page%5Boffset%5D=2&page%5Blimit%5D=2&include=subject');
   });
 });

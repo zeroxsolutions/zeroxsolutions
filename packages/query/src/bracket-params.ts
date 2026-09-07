@@ -1,4 +1,4 @@
-import { MalformedQueryParam } from '../lib/query-error.js';
+import { MalformedQueryParam } from './query-error.js';
 /** Characters a member name may start or end with, per the standard's "globally allowed characters". */
 const GLOBAL = 'a-zA-Z0-9\\u0080-\\u{10FFFF}';
 

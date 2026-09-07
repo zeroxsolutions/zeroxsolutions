@@ -13,4 +13,4 @@ export * from './relationship.js';
 export * from './resource.js';
 export * from './serialize.js';
 export * from './upstream-error.js';
-export * from './upstream-error-map.js';
+export * from './error-map.js';

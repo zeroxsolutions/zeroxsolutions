@@ -1,10 +1,10 @@
 import type { ZodType } from 'zod';
 import type { FilterTree, FilterTreeBounds, FilterTreeGroup, RawFilterCondition } from './filter.js';
-import type { SortField } from './sort.js';
+import type { SortField } from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
 import type { CollectionQueryPermits, ResourceQueryPermits } from './query-permits.js';
 import type { GuardedCollectionQuery } from './collection-query.js';
-import type { ResourceQuery } from './resource-query.js';
+import type { ResourceQuery } from './collection-query.js';
 
 /**
  * A query as some wire spelling read it, before the permit-list has seen it - the seam between the two halves of the

@@ -1,3 +1,4 @@
+import { renderCollectionQuery } from './render-query.js';
 import type { RenderableCollectionQuery } from './collection-query.js';
 
 /** The `links` one page of a collection carries; a page that does not exist is null, never the current page. */
@@ -34,9 +35,6 @@ export function pageOffsets(offset: number, limit: number, total: number): PageO
   };
 }
 
-/** Renders a composed query into the flat param map one spelling sends - either subpath's `renderCollectionQuery`. */
-export type CollectionQueryRenderer = (query: RenderableCollectionQuery<never>) => Record<string, string>;
-
 /**
  * The five pagination links for one page, each the caller's own query at a different offset.
  *
@@ -47,8 +45,7 @@ export type CollectionQueryRenderer = (query: RenderableCollectionQuery<never>) 
  * An absent `offset` reads as the first page and an absent `limit` as the whole collection, which is what a
  * route that paginates nothing answers.
  */
-export function collectionLinksWith<Leaf>(
-  render: CollectionQueryRenderer,
+export function collectionLinks<Leaf>(
   path: string,
   query: RenderableCollectionQuery<Leaf>,
   total: number,
@@ -56,7 +53,7 @@ export function collectionLinksWith<Leaf>(
   const offset = query.offset ?? 0;
   const limit = query.limit ?? total;
   const at = (page: number): string => {
-    const params = new URLSearchParams(render({ ...query, offset: page, limit } as RenderableCollectionQuery<never>));
+    const params = new URLSearchParams(renderCollectionQuery({ ...query, offset: page, limit }));
     const rendered = params.toString();
     return rendered === '' ? path : `${path}?${rendered}`;
   };

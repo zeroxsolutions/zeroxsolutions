@@ -1,5 +1,5 @@
-import { collectionQueryParser } from './query-parser.js';
-import type { CollectionQueryPermits } from '../index.js';
+import { parseCollectionQuery } from './query-parser.js';
+import type { CollectionQueryPermits } from './index.js';
 
 /**
  * The permit-list's two compile-time checks, which no runtime assertion can make. A regression here does not fail an
@@ -40,7 +40,7 @@ describe('CollectionQueryPermits bound to a row and an operator vocabulary', () 
   it('still builds a parser, so the checks cost nothing at runtime', () => {
     void unlistedField;
     void unknownOperator;
-    expect(collectionQueryParser(permitted).parse({ sort: 'name' }).sort).toEqual([
+    expect(parseCollectionQuery({ sort: 'name' }, permitted).sort).toEqual([
       { field: 'name', direction: 'asc' },
     ]);
   });

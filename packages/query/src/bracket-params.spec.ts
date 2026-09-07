@@ -4,7 +4,7 @@ import {
   MalformedQueryParam,
   parseBracketFamily,
   unprocessableQueryParams,
-} from './query-params.js';
+} from './bracket-params.js';
 
 describe('isMemberName', () => {
   it.each(['a', 'A', '0', 'displayName', 'grade-level', 'grade_level', 'two words', 'ten'])('accepts %p', (name) => {

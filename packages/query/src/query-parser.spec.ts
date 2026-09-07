@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { collectionQueryParser } from './query-parser.js';
-import { QueryNotPermitted } from '../index.js';
+import { parseCollectionQuery } from './query-parser.js';
+import { QueryNotPermitted } from './query-error.js';
 
-const parser = collectionQueryParser({
+const permits = {
   sortable: ['name', 'createdAt'],
   filterable: {
     name: { operators: ['equals', 'contains'] },
@@ -13,12 +13,16 @@ const parser = collectionQueryParser({
   maxLimit: 50,
   maxDepth: 2,
   maxNodes: 5,
-});
+};
+
+/** Bound once so each case reads as the raw map it sends, which is what the parser takes. */
+const parse = (raw: Record<string, string | undefined>): ReturnType<typeof parseCollectionQuery> =>
+  parseCollectionQuery(raw, permits);
 
 /** The refusal a call produced. Fails loudly when a call that must refuse did not. */
 function refusal(raw: Record<string, string>): QueryNotPermitted {
   try {
-    parser.parse(raw);
+    parse(raw);
   } catch (error) {
     if (error instanceof QueryNotPermitted) return error;
     throw error;
@@ -26,10 +30,10 @@ function refusal(raw: Record<string, string>): QueryNotPermitted {
   throw new Error('expected a refusal, got a parsed query');
 }
 
-describe('collectionQueryParser', () => {
+describe('parseCollectionQuery', () => {
   it('parses everything the declaration permits', () => {
     expect(
-      parser.parse({
+      parse({
         'page[offset]': '10',
         'page[limit]': '5',
         sort: '-createdAt,name',
@@ -75,7 +79,7 @@ describe('collectionQueryParser', () => {
 
     it('accepts a different operator on the same field, one that was declared', () => {
       expect(
-        parser.parse({
+        parse({
           'filter[a][condition][path]': 'name',
           'filter[a][condition][operator]': 'contains',
           'filter[a][condition][value]': 'x',
@@ -124,22 +128,21 @@ describe('collectionQueryParser', () => {
       // The standard permits a custom family; this package declares none. `@ts-expect-error` is the assertion - it
       // fails the gate if the option comes back, and the message must name `myFlag[x]` or any refusal would pass.
       // @ts-expect-error - a permit-list cannot name a custom family
-      const withCustom = collectionQueryParser({ customFamilies: ['myFlag'] });
-      expect(() => withCustom.parse({ 'myFlag[x]': '1' })).toThrow(/myFlag\[x\]/u);
+            expect(() => parseCollectionQuery({ 'myFlag[x]': '1' }, { customFamilies: ['myFlag'] })).toThrow(/myFlag\[x\]/u);
     });
   });
 
   describe('sparse fieldsets', () => {
     it('reads an empty value as no fields of that type', () => {
-      expect(parser.parse({ 'fields[links]': '' }).fields).toEqual({ links: [] });
+      expect(parse({ 'fields[links]': '' }).fields).toEqual({ links: [] });
     });
 
     it('keeps an empty fieldset distinguishable from an unmentioned type', () => {
-      expect(parser.parse({}).fields).toEqual({});
+      expect(parse({}).fields).toEqual({});
     });
 
     it('reads a listed value as those fields', () => {
-      expect(parser.parse({ 'fields[links]': 'shortUrl,createdAt' }).fields).toEqual({
+      expect(parse({ 'fields[links]': 'shortUrl,createdAt' }).fields).toEqual({
         links: ['shortUrl', 'createdAt'],
       });
     });
@@ -147,18 +150,18 @@ describe('collectionQueryParser', () => {
 
   describe('compound documents', () => {
     it('reads an empty value as a request for a compound document carrying nothing', () => {
-      expect(parser.parse({ include: '' }).include).toEqual([]);
+      expect(parse({ include: '' }).include).toEqual([]);
     });
 
     it('keeps an unsent include distinguishable from an empty one', () => {
-      expect(parser.parse({}).include).toBeUndefined();
+      expect(parse({}).include).toBeUndefined();
     });
   });
 
   describe('values arrive typed', () => {
     it('reads a numeric field as a number rather than its text', () => {
       expect(
-        parser.parse({
+        parse({
           'filter[a][condition][path]': 'price',
           'filter[a][condition][operator]': 'gt',
           'filter[a][condition][value]': '10',
@@ -168,7 +171,7 @@ describe('collectionQueryParser', () => {
 
     it('types every member of a compound value', () => {
       expect(
-        parser.parse({
+        parse({
           'filter[a][condition][path]': 'price',
           'filter[a][condition][operator]': 'between',
           'filter[a][condition][value][from]': '1',
@@ -216,19 +219,17 @@ describe('collectionQueryParser', () => {
   });
 
   describe('an omitted permit-list permits nothing', () => {
-    const bare = collectionQueryParser();
-
     it.each([
       ['sort', { sort: 'name' }],
       ['filter', { 'filter[name]': 'x' }],
       ['fields', { 'fields[links]': 'shortUrl' }],
       ['include', { include: 'owner' }],
     ])('refuses %s', (_name, raw) => {
-      expect(() => bare.parse(raw)).toThrow(QueryNotPermitted);
+      expect(() => parseCollectionQuery(raw)).toThrow(QueryNotPermitted);
     });
 
     it('still resolves a page window, which needs no permit-list', () => {
-      expect(bare.parse({ 'page[offset]': '5', 'page[limit]': '500' })).toMatchObject({
+      expect(parseCollectionQuery({ 'page[offset]': '5', 'page[limit]': '500' })).toMatchObject({
         offset: 5,
         limit: 100,
       });
@@ -236,20 +237,20 @@ describe('collectionQueryParser', () => {
   });
 
   it('clamps the page window to the declared cap', () => {
-    expect(parser.parse({ 'page[limit]': '500' }).limit).toBe(50);
+    expect(parse({ 'page[limit]': '500' }).limit).toBe(50);
   });
 
   it('validates each condition against a caller-supplied vocabulary when one is given', () => {
-    const strict = collectionQueryParser({
+    const strictPermits = {
       filterable: { name: { operators: ['equals'] } },
       filterItem: z.object({
         field: z.string(),
         operator: z.literal('equals'),
         value: z.string().max(3),
       }),
-    });
-    expect(() => strict.parse({ 'filter[name]': 'abcd' })).toThrow(QueryNotPermitted);
-    expect(strict.parse({ 'filter[name]': 'abc' }).filter).toEqual([
+    };
+    expect(() => parseCollectionQuery({ 'filter[name]': 'abcd' }, strictPermits)).toThrow(QueryNotPermitted);
+    expect(parseCollectionQuery({ 'filter[name]': 'abc' }, strictPermits).filter).toEqual([
       { field: 'name', operator: 'equals', value: 'abc' },
     ]);
   });

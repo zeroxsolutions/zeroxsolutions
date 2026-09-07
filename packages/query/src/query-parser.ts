@@ -1,0 +1,133 @@
+import type { ZodType } from 'zod';
+import { type GuardedCollectionQuery, type Pagination, type ResourceQuery, type SortField } from './collection-query.js';
+import { guardCollectionQuery, guardResourceQuery } from './guard-query.js';
+import { MalformedQueryParam, QueryNotPermitted } from './query-error.js';
+import { type CollectionQueryPermits, type PaginationBounds, type ResourceQueryPermits } from './query-permits.js';
+import { parseFilterTree } from './filter-params.js';
+import { z } from 'zod';
+import { unprocessableQueryParams } from './bracket-params.js';
+
+const intOrNaN = z.coerce.number().int().catch(Number.NaN);
+
+/**
+ * Parses `page[offset]` / `page[limit]`, falling back to the defaults when a value is missing or not a number.
+ * A `limit` past `maxLimit` is clamped down to it rather than refused - the one place this spelling's posture
+ * differs from `/http`, which refuses instead.
+ */
+function parsePagination(raw: Record<string, string | undefined>, bounds: PaginationBounds = {}): Pagination {
+  const { defaultLimit = 20, maxLimit = 100 } = bounds;
+  const offsetRaw = intOrNaN.parse(raw['page[offset]']);
+  const limitRaw = intOrNaN.parse(raw['page[limit]']);
+  const offset = Number.isNaN(offsetRaw) ? 0 : Math.max(0, offsetRaw);
+  const limit = Number.isNaN(limitRaw) ? defaultLimit : Math.min(Math.max(1, limitRaw), maxLimit);
+  return { offset, limit };
+}
+/** Parses a JSON:API `sort` param (`"-createdAt,name"`; leading `-` = descending) into ordered entries. */
+function parseSort(sort: string | undefined): SortField[] {
+  if (!sort) return [];
+  return sort
+  .split(',')
+  .map((token) => token.trim())
+  .filter(Boolean)
+  .map((token) =>
+    token.startsWith('-')
+        ? { field: token.slice(1), direction: 'desc' as const }
+        : { field: token, direction: 'asc' as const },
+  );
+}
+const FIELDS_KEY = /^fields\[(?<type>[^\]]+)\]$/;
+
+/**
+ * Parses sparse-fieldset params (`fields[students]=displayName,gradeLevel`) into `{ [type]: string[] }`.
+ * An EMPTY value means no fields of that type, not the type going unmentioned - conflating them returns every field
+ * to a client that asked for none.
+ */
+function parseFields(raw: Record<string, string | undefined>): Record<string, string[]> {
+  const fields: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(raw)) {
+  const type = key.match(FIELDS_KEY)?.groups?.['type'];
+  if (type === undefined || value === undefined) continue;
+  fields[type] = value
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+  }
+  return fields;
+}
+/**
+ * Parses a JSON:API `include` param (`"class,enrollments"`) into relationship paths - `undefined` where the parameter
+ * was not sent, which is not the same request as one sent empty.
+ *
+ * The standard makes the difference load-bearing: supplying `include` means the response "MUST be a compound document
+ * with an `included` key - even if that `included` key holds an empty array", while omitting it leaves the document
+ * with no such key.
+ */
+function parseInclude(include: string | undefined): string[] | undefined {
+  if (include === undefined) return undefined;
+  return include
+  .split(',')
+  .map((path) => path.trim())
+  .filter(Boolean);
+}
+
+/**
+ * Builds a parser for this standard's query spelling - `page[limit]`, a comma-separated `sort`, and the labelled
+ * `filter` grammar - bound to a permit-list.
+ *
+ * The permit-list is not this spelling's: it is the root's `guardCollectionQuery`, over the same
+ * `CollectionQueryPermits` the `/http` spelling declares. What lives here is only the reading, and it stops the moment
+ * it has produced a tree.
+ *
+ * @param permits - what this endpoint permits; an omitted permit-list permits nothing
+ * @throws {@link QueryNotPermitted} from the returned `parse`, on anything outside the permit-list
+ */
+export function parseCollectionQuery<FilterItem extends ZodType>(
+  raw: Record<string, string | undefined>,
+  permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },
+): GuardedCollectionQuery<ReturnType<FilterItem['parse']>>;
+export function parseCollectionQuery(
+  raw: Record<string, string | undefined>,
+  permits?: CollectionQueryPermits,
+): GuardedCollectionQuery<unknown>;
+export function parseCollectionQuery(
+  raw: Record<string, string | undefined>,
+  permits: CollectionQueryPermits = {},
+): GuardedCollectionQuery<unknown> {
+    const unprocessable = unprocessableQueryParams(Object.keys(raw));
+    if (unprocessable.length > 0) {
+        const [first] = unprocessable as [string];
+        throw new QueryNotPermitted(first, `The query parameter "${first}" cannot be processed.`);
+    }
+
+    let filter;
+    try {
+        filter = parseFilterTree(raw);
+    } catch (error) {
+        if (error instanceof MalformedQueryParam) throw new QueryNotPermitted(error.parameter, error.message);
+        throw new QueryNotPermitted('filter', 'The `filter` parameter could not be read.');
+    }
+
+    return guardCollectionQuery(
+        {
+          ...parsePagination(raw, permits),
+          sort: parseSort(raw['sort']),
+          filter,
+          fields: parseFields(raw),
+          include: parseInclude(raw['include']),
+        },
+  permits,
+  );
+}
+
+/**
+ * Reads the two document-shaping families off a read-one's query, refusing what the permit-list omits.
+ *
+ * @param permits - what this endpoint permits; an omitted permit-list permits nothing
+ * @throws {@link QueryNotPermitted} on anything outside the permit-list
+ */
+export function parseResourceQuery(
+  raw: Record<string, string | undefined>,
+  permits: ResourceQueryPermits = {},
+): ResourceQuery {
+  return guardResourceQuery({ fields: parseFields(raw), include: parseInclude(raw['include']) }, permits);
+}
