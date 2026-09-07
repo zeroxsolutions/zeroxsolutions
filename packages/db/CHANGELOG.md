@@ -1,3 +1,20 @@
+## 4.0.5 (2026-09-07)
+
+### 💅 Refactors
+
+- ⚠️  **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+
+### ⚠️  Breaking Changes
+
+- **query,response,server:** one wire spelling, flat exports  ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+  `@zeroxsolutions/response/http`, `@zeroxsolutions/query/http`
+  and `@zeroxsolutions/server/hono/http` are gone, and the surviving `/jsonapi`
+  and `/hono` subpaths move to the package root. Every import drops its subpath.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 4.0.4 (2026-09-07)
 
 This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
