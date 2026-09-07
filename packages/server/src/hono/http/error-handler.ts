@@ -1,0 +1,55 @@
+import { getLogger } from '@logtape/logtape';
+import type { ErrorHandler } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import {
+  codeForStatus,
+  HttpError,
+  type ApiError,
+  type ErrorClass,
+  type ErrorMap,
+  type ErrorMeta,
+} from '@zeroxsolutions/response/http';
+
+const UNEXPECTED: ApiError = {
+  code: 'internal_server_error',
+  message: 'Internal Server Error',
+};
+
+/** What the one central `onError` needs from the transport installing it. */
+export interface ErrorHandlerOptions {
+  /**
+   * The ISOLATE's own logging category, which the unhandled-500 line is written under. Required
+   * rather than defaulted: a category the isolate did not configure is silent, and silence here
+   * looks the same as a request that never failed.
+   */
+  category: readonly string[];
+  /** The error types this transport answers with a mapped status; an unmapped one answers 500 carrying nothing of itself. */
+  errors?: ErrorMap<ErrorMeta>;
+}
+
+/** The one central `onError` a transport installs; an unmapped error type answers 500 carrying nothing of itself. */
+export function createErrorHandler({ category, errors = new Map() }: ErrorHandlerOptions): ErrorHandler {
+  const logger = getLogger(category);
+
+  return (err, c) => {
+    if (err instanceof HttpError) return c.json(err.body, err.status);
+
+    const meta = errors.get(err.constructor as ErrorClass);
+    if (meta) return c.json({ code: meta.code, message: err.message }, meta.status);
+
+    if (err instanceof HTTPException) {
+      return c.json({ code: codeForStatus(err.status), message: err.message }, err.status);
+    }
+
+    logger.error('http.error.unhandled {method} {path} {type}', {
+      // Undefined where a transport never mounted `requestId()` - minting one here is a second id for one request.
+      requestId: c.get('requestId'),
+      method: c.req.method,
+      // `path`, not `url`: a query string is where a caller puts a token, and a sink keeps what it is given.
+      path: c.req.path,
+      type: err.name,
+      message: err.message,
+    });
+    return c.json(UNEXPECTED, 500);
+  };
+}

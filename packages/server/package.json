@@ -1,0 +1,52 @@
+{
+  "name": "@zeroxsolutions/server",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The Hono middlewares no ZeroXSolutions concern package owns: the environment gate bound to a worker's own bindings schema, and the JSON:API content-negotiation adapter over @zeroxsolutions/jsonapi.",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    "./hono": {
+      "types": "./dist/hono/index.d.ts",
+      "import": "./dist/hono/index.js",
+      "default": "./dist/hono/index.js"
+    },
+    "./hono/http": {
+      "types": "./dist/hono/http/index.d.ts",
+      "import": "./dist/hono/http/index.js",
+      "default": "./dist/hono/http/index.js"
+    },
+    "./hono/jsonapi": {
+      "types": "./dist/hono/jsonapi/index.d.ts",
+      "import": "./dist/hono/jsonapi/index.js",
+      "default": "./dist/hono/jsonapi/index.js"
+    }
+  },
+  "dependencies": {
+    "@zeroxsolutions/jsonapi": "workspace:*",
+    "@zeroxsolutions/response": "workspace:*",
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "@hono/zod-openapi": "^1.0.0",
+    "@logtape/logtape": "^2.0.0",
+    "hono": "^4.0.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@hono/zod-openapi": "^1.4.0",
+    "@logtape/logtape": "^2.3.2",
+    "hono": "^4.12.27",
+    "zod": "^4.4.3"
+  },
+  "nx": {
+    "name": "@zeroxsolutions/server"
+  }
+}
