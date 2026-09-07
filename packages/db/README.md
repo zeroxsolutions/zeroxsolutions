@@ -381,7 +381,7 @@ assertQueryableFields(query, USERS_QUERYABLE); // throws InvalidQueryFilter / In
 ### Reading the query off a request
 
 This package ships **no** query schema. Parse the request with
-[`@zeroxsolutions/query`](../query)'s `./http` entry and hand its result straight to a finder - the
+[`@zeroxsolutions/query`](../query) and hand its result straight to a finder - the
 member names line up (`offset` / `limit` / `sort` / `filter` / `include`), so nothing renames anything:
 
 ```ts

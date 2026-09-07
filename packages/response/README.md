@@ -1,8 +1,8 @@
 # @zeroxsolutions/response
 
 The response half of the HTTP contract a service and its edge gateway both answer with - the sibling
-of `@zeroxsolutions/query`, which owns the query-string half, and shaped the same way: a wire-agnostic
-core at `.` and one wire spelling over it.
+of `@zeroxsolutions/query`, which owns the query-string half, and shaped the same way: one entry, one
+wire spelling.
 
 ```ts
 import { errorResponse, listResponse, okResponse } from '@zeroxsolutions/response';
@@ -71,16 +71,13 @@ app.onError(createErrorHandler({ category: ['academics', 'http'], errors: academ
 Map membership is the discriminator between a known failure and a bug: an error type the map does not
 name answers `500` carrying nothing of itself, so a forgotten entry is loud rather than a lenient 4xx.
 
-The keying is what the two spellings share, so `defineErrorMap` exists under both subpaths with the same
-name. The metadata differs - `{ status, code }` for a plain body, `{ status, title, code? }` for an error
-object, which needs a `title` - and so does the wiring the handler takes: `/http`'s takes the map itself,
-while `/jsonapi`'s takes `{ resolve, requestId }` and the map reaches it through
-`createDomainErrorResolver(map)`.
+An entry's metadata is `{ status, title, code }` - an error object needs a `title`, and the `code` is
+this transport's own word for the failure, never the domain's.
 
 The `onError` handler itself is not in this package. It is a `hono` `ErrorHandler`, and keeping it out is
-what leaves this one with no framework peer but a type: `createErrorHandler` and `createValidationHook`
-ship from `@zeroxsolutions/server/{http,jsonapi}`, one subpath per spelling, taking the map this
-package defines.
+what leaves this one with no framework peer: `createErrorHandler` and `createValidationHook` ship from
+`@zeroxsolutions/server`, taking `{ resolve, requestId }` where the map reaches the handler through
+`createDomainErrorResolver(map)`.
 
 ```ts
 import { createDomainErrorResolver, defineErrorMap } from '@zeroxsolutions/response';
@@ -93,8 +90,14 @@ const errors = defineErrorMap([
 app.onError(createErrorHandler({ category: ['academics', 'http'], resolve: createDomainErrorResolver(errors) }));
 ```
 
-`HttpError` (`/http`) is for a failure whose wire answer is already decided at the throw site - a guard
-refusing a caller, or a gateway translating what a fronted service returned.
+`JsonApiError` is for a failure whose wire answer is already decided at the throw site - a guard refusing
+a caller, or a gateway translating what a fronted service returned. It takes a `BASE_ERROR_CODES` entry
+for its `{ status, title }` and this transport's own `code` beside it.
+
+```ts
+throw new JsonApiError({ ...BASE_ERROR_CODES.FORBIDDEN, code: '<context>.forbidden' });
+// the spread FIRST: the entry carries no `code` today, and the explicit one has to win the day it does
+```
 
 ## A fronted service's failure
 
@@ -152,38 +155,30 @@ const app = new OpenAPIHono<AppEnvironment>({ defaultHook: createValidationHook<
 
 It reads the status off the validation target - a `json` or `form` target is `422`, a
 param/query/header/cookie one is `400` - and names **every** offending member in `fields`, not just the
-first. It is the only thing that *derives* that member; a `HttpError` thrown with `fields` already in
-its body is re-emitted verbatim, that body included. The target is the validator's own fact rather than
-a product's choice, so nothing here is configurable: an option would let two transports answer one
-failure two ways, which is the uniformity this package exists to hold.
+first. The target is the validator's own fact rather than a product's choice, so nothing here is
+configurable: an option would let two transports answer one failure two ways, which is the uniformity
+this package exists to hold.
 
-The `/jsonapi` twin renders the same failure as one `errors[]` document, one object per issue, and
-locates each by the slot it was read from: a body member as `source.pointer`, a query member as
-`source.parameter`, a header as `source.header`. A path segment gets `meta` instead - the spec defines
-those three members and none of them means a path segment, so borrowing one would say something false.
+It renders the failure as one `errors[]` document, one object per issue, and locates each by the slot it
+was read from: a body member as `source.pointer`, a query member as `source.parameter`, a header as
+`source.header`. A path segment gets `meta` instead - the spec defines those three members and none of
+them means a path segment, so borrowing one would say something false.
 
 ## Exports
 
-Two subpaths, no root: `ErrorClass`, `ErrorMap<TMeta>` and `UpstreamErrorMap<TMeta>` are wire-agnostic but
-are re-exported from BOTH, so each subpath's emitted declarations are self-contained and a consumer never
-imports two paths to name one return type.
-- `./http` - `okResponse` / `listResponse` / `errorResponse`, `apiErrorSchema` / `fieldErrorSchema` /
-  `ApiError` / `FieldError`, `defineErrorMap` / `ErrorMeta`, `HttpError`, `codeForStatus`;
-  `UpstreamErrorMeta` / `toUpstreamError`
-- `./jsonapi` - `okResponse` / `listResponse` / `errorResponse` + the `JsonApiResponse` they return
-  (exported so a consumer's declaration emit can name it); the resource declaration
-  (`jsonApiResource`, `toOne` / `toMany`) and the pieces it is built from (the document and
-  resource-object schemas, the link and identifier primitives, `createSerializer` /
-  `serializeResource` / `serializeCollection`); the error document + `JsonApiError` +
-  `BASE_ERROR_CODES` + `buildErrorDocument` / `toErrorObject`; `defineErrorMap` / `ErrorMeta` /
-  `createDomainErrorResolver` and the `ResolvedError` it returns; `UpstreamErrorMeta` /
-  `toUpstreamError`; `JSON_API_MEDIA_TYPE`
+One root, no subpath: `okResponse` / `listResponse` / `errorResponse` + the `JsonApiResponse` they
+return (exported so a consumer's declaration emit can name it); the resource declaration
+(`jsonApiResource`, `toOne` / `toMany`) and the pieces it is built from (the document and
+resource-object schemas, the link and identifier primitives, `createSerializer` / `serializeResource` /
+`serializeCollection`); the error document + `JsonApiError` + `BASE_ERROR_CODES` + `buildErrorDocument`
+/ `toErrorObject`; `defineErrorMap` / `ErrorMeta` / `ErrorClass` / `ErrorMap` /
+`createDomainErrorResolver` and the `ResolvedError` it returns; `UpstreamErrorMap` /
+`UpstreamErrorMeta` / `toUpstreamError`; `JSON_API_MEDIA_TYPE`
 
-`zod` and `hono` are the only peers, and `hono` only as a type: `ContentfulStatusCode` is what
-`c.json(body, status)` accepts, so `HttpError` and both error maps derive their status from it rather than
-respelling the union and drifting from it.
+`zod` is the only peer. `hono` left with the plain spelling: nothing here needs its
+`ContentfulStatusCode`, because a JSON:API status is carried by the error object.
 
 The content-negotiation DECISION for the JSON:API media type and the client-side document deserializer
 are **not** here - they are request- and client-side, and live in `@zeroxsolutions/jsonapi`. Everything
-that is a Hono handler - the two `onError`s, the two `defaultHook`s, the negotiation middleware - is
-`@zeroxsolutions/server/*`.
+that is a Hono handler - the `onError`, the `defaultHook`, the negotiation middleware - is
+`@zeroxsolutions/server`.

@@ -61,15 +61,15 @@ createRoute({ request: { query: resourceQuerySchema({ fields: { classes: ['name'
 const { fields, include } = c.req.valid('query'); // already narrowed
 ```
 
-## Why the split is by parser and not by name
+## Why the reading is hand-written
 
-`/http` needs no grammar: the structure arrives as JSON, which zod reads directly, so a family is one
-`JSON.parse` and a shape. `/jsonapi` puts its information in the query-string **key** -
-`filter[f0][condition][path]=name` - which no schema can express, so that half carries a hand-written
-tokenizer. It stops the moment it has produced a tree; everything after the tree is shared.
+The grammar puts its information in the query-string **key** - `filter[f0][condition][path]=name` -
+which no schema can express, so `bracket-params` and `filter-params` tokenize it by hand. That reading
+stops the moment it has produced a tree.
 
-That shared half is `guardCollectionQuery`, and holding it once is the point. A bound like `maxDepth`
-kept inside each parser would drift between the two, and neither spelling's own suite would notice.
+Everything after the tree is `guardCollectionQuery`, and it is where every bound lives: a `maxDepth`
+enforced inside the reader would be enforced against the shape the reader happened to build, rather
+than against the permit-list the endpoint declared.
 
 ## An omitted permit-list permits nothing
 
@@ -88,9 +88,8 @@ travels past `safeParse` so the transport maps it **by type** to its own status 
 error carries a status or a wire code of its own, so both work under any error shape - pair them
 with `@zeroxsolutions/response`'s `defineErrorMap` where that is what you answer with.
 
-The page window is answered differently by the two spellings. In `./http` a `limit` past
-`maxLimit` is **refused**, the same posture as every other family there; `./jsonapi` **clamps**
-it to `maxLimit` instead, so a client asking for more is served fewer without being told.
+The page window is the one family that does not refuse: a `limit` past `maxLimit` is **clamped** to
+it, so a client asking for more is served fewer without being told.
 
 ## API reference
 

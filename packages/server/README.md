@@ -1,22 +1,20 @@
 # @zeroxsolutions/server
 
-Every Hono handler the house ships: the middlewares, the two `onError`s and the two `defaultHook`s a
-worker wires before its routes. A concern package holds the DECISION as a plain function over values;
+Every Hono handler the house ships: the middlewares, the `onError` and the `defaultHook` a worker wires
+before its routes. A concern package holds the DECISION as a plain function over values;
 this one holds the handler that calls it. That split is what leaves the concern packages framework-free.
 
-| Subpath | Holds | Wires the decisions in |
-| --- | --- | --- |
-| `/hono` | `createEnvironment` | the worker's own `bindingsSchema` - no package owns a worker's bindings |
-| `/hono/jsonapi` | `createErrorHandler`, `createValidationHook`, `jsonApiContentNegotiation` | `@zeroxsolutions/response`, `@zeroxsolutions/jsonapi` |
-
-`/hono` carries what the wire spelling does not own - a worker's own bindings gate.
+| Holds | Wires the decisions in |
+| --- | --- |
+| `createEnvironment` | the worker's own `bindingsSchema` - no package owns a worker's bindings |
+| `createErrorHandler`, `createValidationHook`, `jsonApiContentNegotiation` | `@zeroxsolutions/response`, `@zeroxsolutions/jsonapi` |
 
 ## What the split bought
 
 | Package | Peers before | Peers now |
 | --- | --- | --- |
 | `@zeroxsolutions/jsonapi` | `hono` | none - plain functions over strings and documents, which is what an SPA loads |
-| `@zeroxsolutions/response` | `@hono/zod-openapi`, `@logtape/logtape`, `hono`, `zod` | `hono`, `zod` - and `hono` only as a type, `ContentfulStatusCode` |
+| `@zeroxsolutions/response` | `@hono/zod-openapi`, `@logtape/logtape`, `hono`, `zod` | `zod` - `hono` left with the plain spelling |
 
 That is the test for anything else moving here: it moves when the move DROPS a framework peer from the
 package it left. `auth()` and `permission()` do not - the provider's own surface decides them, and
