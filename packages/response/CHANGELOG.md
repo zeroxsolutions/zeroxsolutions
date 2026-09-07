@@ -1,3 +1,21 @@
+## 0.9.0 (2026-09-07)
+
+### 💅 Refactors
+
+- ⚠️  **response:** key the upstream map by string, drop its builder ([d5c5e6b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d5c5e6b))
+
+### ⚠️  Breaking Changes
+
+- **response:** key the upstream map by string, drop its builder  ([d5c5e6b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d5c5e6b))
+  defineUpstreamErrorMap is gone from both spellings. Declare the
+  map as an object literal with `satisfies UpstreamErrorMap<UpstreamErrorMeta>`;
+  toUpstreamError takes it unchanged.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.8.0 (2026-09-07)
 
 ### 💅 Refactors
