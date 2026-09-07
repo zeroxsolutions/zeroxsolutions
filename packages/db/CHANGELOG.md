@@ -1,3 +1,7 @@
+## 4.0.6 (2026-09-07)
+
+This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
+
 ## 4.0.5 (2026-09-07)
 
 ### 💅 Refactors

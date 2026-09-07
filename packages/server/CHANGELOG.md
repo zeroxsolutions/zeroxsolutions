@@ -1,3 +1,20 @@
+## 0.2.0 (2026-09-07)
+
+### 🚀 Features
+
+- ⚠️  **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+
+### ⚠️  Breaking Changes
+
+- **server,jsonapi:** one surface, one error-code vocabulary  ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+  createErrorHandler, createValidationHook and
+  jsonApiContentNegotiation take a required `namespace`; negotiateJsonApi takes it
+  as a third argument. Codes these mint are now `<namespace>.<name>`.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.1.0 (2026-09-07)
 
 ### 💅 Refactors

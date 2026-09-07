@@ -1,3 +1,31 @@
+## 0.11.0 (2026-09-07)
+
+### 🚀 Features
+
+- ⚠️  **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+
+### 💅 Refactors
+
+- ⚠️  **query,response:** drop the seams the second spelling paid for ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
+
+### ⚠️  Breaking Changes
+
+- **server,jsonapi:** one surface, one error-code vocabulary  ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+  createErrorHandler, createValidationHook and
+  jsonApiContentNegotiation take a required `namespace`; negotiateJsonApi takes it
+  as a third argument. Codes these mint are now `<namespace>.<name>`.
+- **query,response:** drop the seams the second spelling paid for  ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
+  @zeroxsolutions/query no longer exports CollectionQueryParser,
+  CollectionQueryRenderer, collectionLinksWith, collectionQueryParser, parseSort,
+  parseFields, parseInclude or parsePagination. collectionLinks and
+  parseCollectionQuery / parseResourceQuery replace them. No in-house repo
+  imported any of the eight, but the caret range would otherwise carry the
+  removal into one as a patch.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.10.0 (2026-09-07)
 
 ### 💅 Refactors

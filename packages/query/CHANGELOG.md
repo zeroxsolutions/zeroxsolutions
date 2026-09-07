@@ -1,3 +1,23 @@
+## 0.4.0 (2026-09-07)
+
+### 💅 Refactors
+
+- ⚠️  **query,response:** drop the seams the second spelling paid for ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
+
+### ⚠️  Breaking Changes
+
+- **query,response:** drop the seams the second spelling paid for  ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
+  @zeroxsolutions/query no longer exports CollectionQueryParser,
+  CollectionQueryRenderer, collectionLinksWith, collectionQueryParser, parseSort,
+  parseFields, parseInclude or parsePagination. collectionLinks and
+  parseCollectionQuery / parseResourceQuery replace them. No in-house repo
+  imported any of the eight, but the caret range would otherwise carry the
+  removal into one as a patch.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.3.0 (2026-09-07)
 
 ### 💅 Refactors
