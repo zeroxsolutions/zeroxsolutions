@@ -1,3 +1,7 @@
+## 0.1.4 (2026-09-07)
+
+This was a version bump only for @zeroxsolutions/realtime-client to align it with other projects, there were no code changes.
+
 ## 0.1.3 (2026-08-30)
 
 ### 🧱 Updated Dependencies

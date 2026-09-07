@@ -1,3 +1,14 @@
+## 0.2.5 (2026-09-07)
+
+### 💅 Refactors
+
+- **query:** lift the published entry points out of lib/ ([cc815ae](https://github.com/zeroxsolutions/zeroxsolutions/commit/cc815ae))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.2.4 (2026-09-03)
 
 ### 🩹 Fixes

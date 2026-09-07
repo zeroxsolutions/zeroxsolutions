@@ -1,3 +1,23 @@
+## 0.9.0 (2026-09-07)
+
+### 💅 Refactors
+
+- ⚠️  **jsonapi:** widen negotiation, move its middleware out ([d28eb2b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d28eb2b))
+
+### ⚠️  Breaking Changes
+
+- **jsonapi:** widen negotiation, move its middleware out  ([d28eb2b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d28eb2b))
+  jsonApiContentNegotiation is no longer exported here; it is
+  @zeroxsolutions/server/hono/jsonapi. negotiateJsonApi answers 415 for any
+  Content-Type that is not the JSON:API media type, and 406 for an Accept naming
+  no range this surface answers, an empty one included - headers that previously
+  passed. Its errors now carry `detail` and `source`.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.8.4 (2026-09-03)
 
 ### 🧱 Updated Dependencies

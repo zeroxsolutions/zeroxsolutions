@@ -1,3 +1,23 @@
+## 0.8.0 (2026-09-07)
+
+### 💅 Refactors
+
+- ⚠️  **response:** move the Hono handlers out, translate upstream errors ([ce60636](https://github.com/zeroxsolutions/zeroxsolutions/commit/ce60636))
+
+### ⚠️  Breaking Changes
+
+- **response:** move the Hono handlers out, translate upstream errors  ([ce60636](https://github.com/zeroxsolutions/zeroxsolutions/commit/ce60636))
+  the ./http/server and ./jsonapi/server subpaths are gone -
+  createErrorHandler and createValidationHook are @zeroxsolutions/server/hono/http
+  and @zeroxsolutions/server/hono/jsonapi. Both remaining subpaths resolve to
+  dist/<entry> rather than dist/lib/<entry>, so a consumer reaching past the
+  exports map into dist/ breaks.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.7.3 (2026-09-03)
 
 ### 🚀 Features

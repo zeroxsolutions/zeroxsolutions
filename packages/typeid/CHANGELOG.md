@@ -1,3 +1,7 @@
+## 0.4.2 (2026-09-07)
+
+This was a version bump only for @zeroxsolutions/typeid to align it with other projects, there were no code changes.
+
 ## 0.4.1 (2026-08-29)
 
 This was a version bump only for @zeroxsolutions/typeid to align it with other projects, there were no code changes.

@@ -1,3 +1,7 @@
+## 4.0.4 (2026-09-07)
+
+This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
+
 ## 4.0.3 (2026-09-03)
 
 ### 🧱 Updated Dependencies
