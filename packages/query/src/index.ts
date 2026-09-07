@@ -1,6 +1,6 @@
 /**
- * What both spellings share - the permit-list, the guard enforcing it, the parsed shape, and the errors either raises.
- * `./http` and `./jsonapi` both produce this shape, so nothing below the wire knows which spelling a client used.
+ * What the wire spelling is built on - the permit-list, the guard enforcing it, the parsed shape, and the errors it
+ * raises. `./jsonapi` produces this shape, so nothing below the wire parses a query parameter.
  */
 export * from './lib/filter.js';
 export * from './lib/sort.js';
@@ -11,3 +11,4 @@ export * from './lib/collection-query.js';
 export * from './lib/resource-query.js';
 export * from './lib/collection-links.js';
 export * from './lib/guard-query.js';
+export * from './wire/index.js';

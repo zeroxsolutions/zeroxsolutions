@@ -385,7 +385,7 @@ This package ships **no** query schema. Parse the request with
 member names line up (`offset` / `limit` / `sort` / `filter` / `include`), so nothing renames anything:
 
 ```ts
-import { collectionQuerySchema } from '@zeroxsolutions/query/http';
+import { collectionQuerySchema } from '@zeroxsolutions/query';
 
 createRoute({ request: { query: collectionQuerySchema(usersQuerySpec) } });
 const [rows, total] = await usersRepository.findAllAndCount(c.req.valid('query'));

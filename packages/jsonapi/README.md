@@ -4,7 +4,7 @@ The [JSON:API v1.1](https://jsonapi.org/) halves that are **not** a response bod
 on the request, and document deserialization on the client.
 
 Everything a server puts *in* a response - the document schemas, the serializers, the `errors[]`
-document, the central `onError` - is `@zeroxsolutions/response/jsonapi`, beside the plain-projection
+document, the central `onError` - is `@zeroxsolutions/response`, beside the plain-projection
 spelling of the same three descriptors. The **query families** are `@zeroxsolutions/query`, whose
 `/jsonapi` subpath speaks this standard's spelling (`page[limit]`, a comma-separated `sort`, the
 labelled `filter` grammar) over a permit-list it shares with the plain-JSON spelling.
@@ -19,7 +19,7 @@ pnpm add @zeroxsolutions/jsonapi @zeroxsolutions/response
 ```
 
 No peer dep, and no framework: every export here is a plain function over strings and documents. The
-Hono middleware that mounts the negotiation decision is `@zeroxsolutions/server/hono/jsonapi`, which is
+Hono middleware that mounts the negotiation decision is `@zeroxsolutions/server`, which is
 what keeps `hono` out of the package an SPA also loads.
 
 ## Entry points
@@ -34,7 +34,7 @@ Hono adapter over it, and it lives with the other framework wiring.
 
 ```ts
 // one middleware, before the routes - never a per-handler check
-import { jsonApiContentNegotiation } from '@zeroxsolutions/server/hono/jsonapi';
+import { jsonApiContentNegotiation } from '@zeroxsolutions/server';
 
 app.use('*', jsonApiContentNegotiation());
 ```
@@ -53,7 +53,7 @@ const { data, meta } = readCollection(await res.json());
 Only `data` is flattened. `links` and `meta` keep the names the standard gives them, and `meta` stays
 free-form - the standard puts no member in it, so a row count there is one surface's own convention.
 
-Negotiation raises `JsonApiError` from `@zeroxsolutions/response/jsonapi`, so the refusal renders
+Negotiation raises `JsonApiError` from `@zeroxsolutions/response`, so the refusal renders
 through the same central `onError` as every other failure rather than a shape of its own. It names the
 offending header in `source` and, in `detail`, what the surface reads or answers in - never the value the
 caller sent, which teaches the caller nothing it did not already have.

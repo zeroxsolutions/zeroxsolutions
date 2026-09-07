@@ -1,6 +1,6 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { type SortField } from '@zeroxsolutions/query';
-import { collectionQuerySchema } from '@zeroxsolutions/query/http';
+import { collectionQuerySchema, renderCollectionQuery } from '@zeroxsolutions/query';
 import type { SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
@@ -300,9 +300,8 @@ describe('a parsed wire query is the finder options', () => {
   });
 
   it('reaches the filter builder with no renaming at the call site', async () => {
-    const parsed = parser.parse({
-      filter: JSON.stringify([{ field: 'name', operator: 'equals', value: 'Turbo' }]),
-    });
+    // Rendered rather than hand-spelled: render and parse are inverses, so a change to either is caught here.
+    const parsed = parser.parse(renderCollectionQuery({ filter: [{ field: 'name', operator: 'equals', value: 'Turbo' }] }));
     // Spread, never destructure: the parse result IS the options object. A call site that renames
     // members by hand type-checks whether it got them right or wrong, which is the whole defect.
     const ids = await postgres
@@ -322,10 +321,9 @@ describe('a parsed wire query is the finder options', () => {
   it('names its sort and its include what both dialects name theirs', () => {
     // Both dialects, because wiring one and forgetting the other is a change that passes every
     // test written against the one that was wired.
-    const parsed = parser.parse({
-      sort: JSON.stringify([{ field: 'price', direction: 'desc' }]),
-      include: JSON.stringify(['author']),
-    });
+    const parsed = parser.parse(
+      renderCollectionQuery({ sort: [{ field: 'price', direction: 'desc' }], include: ['author'] }),
+    );
     const forPostgres: PgFindAllOptions = parsed;
     const forD1: D1FindAllOptions = parsed;
     expect([forPostgres.sort, forD1.sort]).toEqual([parsed.sort, parsed.sort]);
@@ -334,7 +332,7 @@ describe('a parsed wire query is the finder options', () => {
 });
 
 
-describe('the JSON spelling carries every operator shape this vocabulary defines', () => {
+describe('the wire spelling carries every operator shape this vocabulary defines', () => {
   // A spelling that only ever moved scalars passes every test above and drops `in` and `between` on
   // the first real query, so all four value shapes are asserted here.
   const parser = collectionQuerySchema({
@@ -348,7 +346,7 @@ describe('the JSON spelling carries every operator shape this vocabulary defines
   });
 
   const only = (condition: unknown): ReturnType<typeof parser.parse>['filter'][number] =>
-    parser.parse({ filter: JSON.stringify([condition]) }).filter[0];
+    parser.parse(renderCollectionQuery({ filter: [condition] })).filter[0];
 
   it.each([
     ['a scalar', { field: 'name', operator: 'contains', value: 'Tur' }, { field: 'name', operator: 'contains', value: 'Tur' }],
@@ -360,11 +358,11 @@ describe('the JSON spelling carries every operator shape this vocabulary defines
   });
 
   it('carries `include` through to the finder options', () => {
-    expect(parser.parse({ include: JSON.stringify(['author']) }).include).toEqual(['author']);
+    expect(parser.parse(renderCollectionQuery({ include: ['author'] })).include).toEqual(['author']);
   });
 
-  it('builds SQL from a list filter the JSON spelling delivered', async () => {
-    const parsed = parser.parse({ filter: JSON.stringify([{ field: 'name', operator: 'equals', value: 'Turbo' }]) });
+  it('builds SQL from a list filter the wire spelling delivered', async () => {
+    const parsed = parser.parse(renderCollectionQuery({ filter: [{ field: 'name', operator: 'equals', value: 'Turbo' }] }));
     const ids = await postgres
       .select()
       .from(pgItems)

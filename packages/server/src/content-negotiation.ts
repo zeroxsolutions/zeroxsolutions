@@ -1,5 +1,5 @@
 import { negotiateJsonApi } from '@zeroxsolutions/jsonapi';
-import { JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
+import { JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
 import type { MiddlewareHandler } from 'hono';
 
 /**

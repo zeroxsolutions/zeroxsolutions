@@ -1,4 +1,4 @@
-import { BASE_ERROR_CODES, JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
+import { BASE_ERROR_CODES, JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
 import { isJsonApiWithDisallowedParams, parseMediaType, type ParsedMediaType } from './media-type.js';
 
 /** The ranges an `Accept` member may name and still be satisfied by the one type a JSON:API surface answers in. */

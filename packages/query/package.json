@@ -20,16 +20,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
-    },
-    "./http": {
-      "types": "./dist/http/index.d.ts",
-      "import": "./dist/http/index.js",
-      "default": "./dist/http/index.js"
-    },
-    "./jsonapi": {
-      "types": "./dist/jsonapi/index.d.ts",
-      "import": "./dist/jsonapi/index.js",
-      "default": "./dist/jsonapi/index.js"
     }
   },
   "dependencies": {

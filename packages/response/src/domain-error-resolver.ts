@@ -1,4 +1,4 @@
-import type { ErrorClass, ErrorMap } from '../lib/shared/error-map.js';
+import type { ErrorClass, ErrorMap } from './error-map.js';
 import type { ErrorSource } from './errors/error-document.js';
 import type { ResolvedError } from './errors/resolved-error.js';
 

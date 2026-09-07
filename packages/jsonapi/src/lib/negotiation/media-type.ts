@@ -1,4 +1,4 @@
-import { JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response/jsonapi';
+import { JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
 
 /** Media-type parameters JSON:API v1.1 permits on its media type. */
 const ALLOWED_PARAMS = new Set(['ext', 'profile']);

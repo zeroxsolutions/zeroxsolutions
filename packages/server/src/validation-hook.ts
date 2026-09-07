@@ -6,7 +6,7 @@ import {
   JSON_API_MEDIA_TYPE,
   type ErrorObject,
   type ErrorSource,
-} from '@zeroxsolutions/response/jsonapi';
+} from '@zeroxsolutions/response';
 
 /** The validator target a rejected parse came from, as `@hono/zod-validator` names it. */
 type ValidationTarget = 'json' | 'form' | 'query' | 'header' | 'param' | 'cookie';

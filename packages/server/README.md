@@ -7,11 +7,9 @@ this one holds the handler that calls it. That split is what leaves the concern 
 | Subpath | Holds | Wires the decisions in |
 | --- | --- | --- |
 | `/hono` | `createEnvironment` | the worker's own `bindingsSchema` - no package owns a worker's bindings |
-| `/hono/http` | `createErrorHandler`, `createValidationHook` | `@zeroxsolutions/response/http` |
-| `/hono/jsonapi` | `createErrorHandler`, `createValidationHook`, `jsonApiContentNegotiation` | `@zeroxsolutions/response/jsonapi`, `@zeroxsolutions/jsonapi` |
+| `/hono/jsonapi` | `createErrorHandler`, `createValidationHook`, `jsonApiContentNegotiation` | `@zeroxsolutions/response`, `@zeroxsolutions/jsonapi` |
 
-One subpath per wire spelling, because both spellings publish the same two names and a worker answers in
-exactly one; `/hono` carries only what neither spelling owns.
+`/hono` carries what the wire spelling does not own - a worker's own bindings gate.
 
 ## What the split bought
 
@@ -33,8 +31,7 @@ pnpm add @zeroxsolutions/server
 
 `hono`, `zod` and `@logtape/logtape` are peers - the worker already declares them.
 `@zeroxsolutions/jsonapi` and `@zeroxsolutions/response` come with it, as dependencies: this package
-CALLS them rather than reading a host's instance. A worker answering plain projections imports
-`/hono/http` and never loads the JSON:API subpath at all.
+CALLS them rather than reading a host's instance.
 
 ## Quickstart
 
@@ -43,7 +40,7 @@ transport declares its `Bindings` from:
 
 ```ts
 // packages/<context>/src/entrypoints/http/middlewares/environment.ts
-import { createEnvironment } from '@zeroxsolutions/server/hono';
+import { createEnvironment } from '@zeroxsolutions/server';
 import { LOG_CATEGORY } from '../../../lib/constants/index.js';
 import { bindingsSchema, type AppEnvironment } from '../env.js';
 
@@ -67,7 +64,7 @@ parameter rule are the standard's, identical on every surface answering it.
 
 ```ts
 // entrypoints/http/app.ts - one middleware, before the routes, never a per-handler check
-import { jsonApiContentNegotiation } from '@zeroxsolutions/server/hono/jsonapi';
+import { jsonApiContentNegotiation } from '@zeroxsolutions/server';
 
 app.use('*', jsonApiContentNegotiation());
 ```

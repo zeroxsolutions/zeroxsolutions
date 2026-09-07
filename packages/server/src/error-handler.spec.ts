@@ -1,7 +1,7 @@
 import { configureSync, resetSync, type LogRecord } from '@logtape/logtape';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { JsonApiError } from '@zeroxsolutions/response/jsonapi';
+import { JsonApiError } from '@zeroxsolutions/response';
 import { createErrorHandler } from './error-handler.js';
 
 const CATEGORY = ['<app>', 'http'];

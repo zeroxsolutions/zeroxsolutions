@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { UpstreamErrorMap } from '../lib/shared/upstream-error-map.js';
+import type { UpstreamErrorMap } from './upstream-error-map.js';
 import { toUpstreamError, type UpstreamErrorMeta } from './upstream-error.js';
 
 const errors = {

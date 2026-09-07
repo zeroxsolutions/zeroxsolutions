@@ -2,10 +2,10 @@
 
 The response half of the HTTP contract a service and its edge gateway both answer with - the sibling
 of `@zeroxsolutions/query`, which owns the query-string half, and shaped the same way: a wire-agnostic
-core at `.`, one subpath per wire spelling, and the **same three names** in each.
+core at `.` and one wire spelling over it.
 
 ```ts
-import { errorResponse, listResponse, okResponse } from '@zeroxsolutions/response/http';
+import { errorResponse, listResponse, okResponse } from '@zeroxsolutions/response';
 
 responses: {
   200: listResponse('Subjects', subjectResponseSchema),      // { items, total } - the one list carrier
@@ -15,7 +15,7 @@ responses: {
 ```
 
 ```ts
-import { errorResponse, jsonApiResource, listResponse, okResponse, toOne } from '@zeroxsolutions/response/jsonapi';
+import { errorResponse, jsonApiResource, listResponse, okResponse, toOne } from '@zeroxsolutions/response';
 
 export const subjects = jsonApiResource('subjects', subjectAttributesSchema, {
   relationships: { org: toOne(() => orgs, (row) => row.org) },
@@ -58,12 +58,12 @@ means on the wire, from a table keyed on the error's **constructor identity**.
 
 ```ts
 // entrypoints/http/error-map.ts - the transport's type -> wire table
-import { defineErrorMap } from '@zeroxsolutions/response/http';
+import { defineErrorMap } from '@zeroxsolutions/response';
 
 export const academicsErrors = defineErrorMap([[ClassNotFound, { status: 404, code: 'academics.class.not_found' }]]);
 
 // entrypoints/http/app.ts - one central onError per transport
-import { createErrorHandler } from '@zeroxsolutions/server/hono/http';
+import { createErrorHandler } from '@zeroxsolutions/server';
 
 app.onError(createErrorHandler({ category: ['academics', 'http'], errors: academicsErrors }));
 ```
@@ -79,12 +79,12 @@ while `/jsonapi`'s takes `{ resolve, requestId }` and the map reaches it through
 
 The `onError` handler itself is not in this package. It is a `hono` `ErrorHandler`, and keeping it out is
 what leaves this one with no framework peer but a type: `createErrorHandler` and `createValidationHook`
-ship from `@zeroxsolutions/server/hono/{http,jsonapi}`, one subpath per spelling, taking the map this
+ship from `@zeroxsolutions/server/{http,jsonapi}`, one subpath per spelling, taking the map this
 package defines.
 
 ```ts
-import { createDomainErrorResolver, defineErrorMap } from '@zeroxsolutions/response/jsonapi';
-import { createErrorHandler } from '@zeroxsolutions/server/hono/jsonapi';
+import { createDomainErrorResolver, defineErrorMap } from '@zeroxsolutions/response';
+import { createErrorHandler } from '@zeroxsolutions/server';
 
 const errors = defineErrorMap([
   [ClassNotFound, { status: 404, title: 'Not Found', code: 'academics.class.not_found' }],
@@ -111,7 +111,7 @@ entry produces - two keys reaching one `{ status, code }` is the fallback's job.
 // entrypoints/http/upstream-error-map.ts - the gateway answers in ITS OWN vocabulary, and the status moves
 // with it: a lifecycle the public contract never published is no conflict to the caller, it is an absence.
 // The same word on both sides means you renamed a namespace and relayed.
-import type { UpstreamErrorMap, UpstreamErrorMeta } from '@zeroxsolutions/response/http';
+import type { UpstreamErrorMap, UpstreamErrorMeta } from '@zeroxsolutions/response';
 
 export const placeUpstreamErrors = {
   'place.place.not_published': { status: 404, code: 'api.place.unavailable', message: 'This place is not available.' },
@@ -123,21 +123,21 @@ export const placeUpstreamErrors = {
 // `ok` has nothing to narrow to. `ok` is typed `U extends SuccessStatusCode ? true : false` per declared
 // status (hono@4.13.3 dist/types/client/types.d.ts:108), so `!ok` IS the error arm - a `status !== 200` test
 // calls a declared 201 or 204 a failure.
-import { toUpstreamError, type ApiError } from '@zeroxsolutions/response/http';
+import { toUpstreamError, type ErrorDocument } from '@zeroxsolutions/response';
 
 const upstream = await c.var.place.v1.places[':placeId'].$get({ param });
 if (!upstream.ok) {
-  const body: ApiError = await upstream.json();
+  const body: ErrorDocument = await upstream.json();
   // 502, not 500: reaching the fallback means the gateway did not RECOGNISE what its dependency said, which
   // is what 502 states - 500 would claim the gateway itself broke, and a client retries the two differently.
   throw toUpstreamError(placeUpstreamErrors, body, { status: 502, code: 'api.upstream_failed', message: '...' });
 }
 ```
 
-`toUpstreamError` drops the upstream `fields` with the rest: those paths name the SERVICE's request shape,
-not the one this caller sent, so echoing them would point a client at members it has no way to correct. The
-`/jsonapi` twin carries the same three names and reads the code off the document's FIRST error object,
-because `createErrorHandler` renders exactly one error per failure.
+`toUpstreamError` drops the upstream `source` with the rest: those pointers name the SERVICE's request
+shape, not the one this caller sent, so echoing them would point a client at members it has no way to
+correct. It reads the code off the document's FIRST error object, because `createErrorHandler` renders
+exactly one error per failure.
 
 One failure never reaches that `onError`, and it is the commonest 4xx a public surface emits: on a
 rejected parse `@hono/zod-validator` (0.9.0) **returns** `c.json(result, 400)` rather than throwing, so
@@ -145,7 +145,7 @@ the raw Zod result is already the response. `createValidationHook` is the seam t
 
 ```ts
 // entrypoints/http/app.ts - the same shape for a request the route's own schema rejects
-import { createValidationHook } from '@zeroxsolutions/server/hono/http';
+import { createValidationHook } from '@zeroxsolutions/server';
 
 const app = new OpenAPIHono<AppEnvironment>({ defaultHook: createValidationHook<AppEnvironment>() });
 ```
@@ -186,4 +186,4 @@ respelling the union and drifting from it.
 The content-negotiation DECISION for the JSON:API media type and the client-side document deserializer
 are **not** here - they are request- and client-side, and live in `@zeroxsolutions/jsonapi`. Everything
 that is a Hono handler - the two `onError`s, the two `defaultHook`s, the negotiation middleware - is
-`@zeroxsolutions/server/hono/*`.
+`@zeroxsolutions/server/*`.

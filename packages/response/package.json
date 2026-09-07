@@ -13,15 +13,10 @@
   ],
   "exports": {
     "./package.json": "./package.json",
-    "./http": {
-      "types": "./dist/http/index.d.ts",
-      "import": "./dist/http/index.js",
-      "default": "./dist/http/index.js"
-    },
-    "./jsonapi": {
-      "types": "./dist/jsonapi/index.d.ts",
-      "import": "./dist/jsonapi/index.js",
-      "default": "./dist/jsonapi/index.js"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "dependencies": {
@@ -29,14 +24,15 @@
     "ts-japi": "^1.12.3"
   },
   "peerDependencies": {
-    "hono": "^4.0.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "hono": "^4.6.0",
     "zod": "^4.3.6"
   },
   "nx": {
     "name": "@zeroxsolutions/response"
-  }
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts"
 }

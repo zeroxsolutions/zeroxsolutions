@@ -1,4 +1,4 @@
-import type { CollectionDocument, Meta, PaginationLinks, ResourceDocument } from '@zeroxsolutions/response/jsonapi';
+import type { CollectionDocument, Meta, PaginationLinks, ResourceDocument } from '@zeroxsolutions/response';
 import { deserializeDocument } from './deserialize.js';
 
 /** One resource as a client holds it - the attributes, with the resource's own `id` and `type` beside them. */

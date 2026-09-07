@@ -1,4 +1,4 @@
-import type { ErrorDocument } from '@zeroxsolutions/response/jsonapi';
+import type { ErrorDocument } from '@zeroxsolutions/response';
 
 /**
  * A non-2xx response, as the client that made the request holds it.

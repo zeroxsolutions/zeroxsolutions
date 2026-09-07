@@ -11,21 +11,19 @@ pnpm add @zeroxsolutions/query
 
 Peer dep: `zod`. Nothing else - no framework, no envelope, no driver.
 
-## One declaration, one guard, two spellings
+## One declaration, one guard, one spelling
 
 | Import                          | Wire                                               | Parsed by                                                |
 | ------------------------------- | -------------------------------------------------- | -------------------------------------------------------- |
 | `@zeroxsolutions/query`         | -                                                  | the permit-list, the guard, the parsed shape, the errors |
-| `@zeroxsolutions/query/http`    | `?limit=20&filter=[{"field":"name",...}]`          | **zod alone** - the structure arrives as JSON            |
-| `@zeroxsolutions/query/jsonapi` | `?page[limit]=20&filter[f0][condition][path]=name` | a bracket tokenizer, by hand                             |
+| `@zeroxsolutions/query` | `?page[limit]=20&filter[f0][condition][path]=name` | a bracket tokenizer, by hand                             |
 
-**The subpath is the only thing that differs at a call site.** Both spellings export the same names
-and both produce the same `GuardedCollectionQuery`, so swapping `/http` for `/jsonapi` changes how
-clients write a filter and nothing else - not the permit-list, not the handler, not the finder that
-consumes it.
+**One wire spelling, so a call site has nothing to choose.** A second encoding of the same
+`GuardedCollectionQuery` bought no capability and made every schema file a decision nobody had a rule
+for; `renderCollectionQuery` puts the same families on a service-to-service hop.
 
 ```ts
-import { collectionQuerySchema } from '@zeroxsolutions/query/http'; // or /jsonapi
+import { collectionQuerySchema } from '@zeroxsolutions/query';
 import type { CollectionQueryPermits } from '@zeroxsolutions/query';
 
 const classQueryPermits = {
@@ -46,7 +44,7 @@ query at a different offset - so the filter, sort and fieldset that produced the
 the page a collection has none of is `null` rather than a link to itself.
 
 ```ts
-import { collectionLinks } from '@zeroxsolutions/query/http'; // or /jsonapi
+import { collectionLinks } from '@zeroxsolutions/query';
 
 const links = collectionLinks(c.req.path, query, total); // { self, first, prev, next, last }
 ```
@@ -57,7 +55,7 @@ two families that are left - the ones that shape the **document** rather than th
 selectable on one endpoint and not the other.
 
 ```ts
-import { resourceQuerySchema } from '@zeroxsolutions/query/http'; // or /jsonapi
+import { resourceQuerySchema } from '@zeroxsolutions/query';
 
 createRoute({ request: { query: resourceQuerySchema({ fields: { classes: ['name'] }, include: ['subject'] }) } });
 const { fields, include } = c.req.valid('query'); // already narrowed

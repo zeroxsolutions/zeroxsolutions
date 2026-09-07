@@ -10,7 +10,7 @@ import {
   toErrorObject,
   type ErrorObject,
   type ResolvedError,
-} from '@zeroxsolutions/response/jsonapi';
+} from '@zeroxsolutions/response';
 
 // The `code` and `title` each HTTP status is answered with, from the first entry the base registry gives it.
 const META_BY_STATUS = new Map<number, { code: string; title: string }>();

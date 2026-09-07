@@ -13,20 +13,10 @@
   ],
   "exports": {
     "./package.json": "./package.json",
-    "./hono": {
-      "types": "./dist/hono/index.d.ts",
-      "import": "./dist/hono/index.js",
-      "default": "./dist/hono/index.js"
-    },
-    "./hono/http": {
-      "types": "./dist/hono/http/index.d.ts",
-      "import": "./dist/hono/http/index.js",
-      "default": "./dist/hono/http/index.js"
-    },
-    "./hono/jsonapi": {
-      "types": "./dist/hono/jsonapi/index.d.ts",
-      "import": "./dist/hono/jsonapi/index.js",
-      "default": "./dist/hono/jsonapi/index.js"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
     }
   },
   "dependencies": {
@@ -48,5 +38,8 @@
   },
   "nx": {
     "name": "@zeroxsolutions/server"
-  }
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts"
 }
