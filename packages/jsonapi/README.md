@@ -18,18 +18,23 @@ asks for, what the server answers, and what the caller may address.
 pnpm add @zeroxsolutions/jsonapi @zeroxsolutions/response
 ```
 
-Peer dep: `hono` (the negotiation middleware).
+No peer dep, and no framework: every export here is a plain function over strings and documents. The
+Hono middleware that mounts the negotiation decision is `@zeroxsolutions/server/hono/jsonapi`, which is
+what keeps `hono` out of the package an SPA also loads.
 
 ## Entry points
 
 | Import | Use in | What it holds |
 | --- | --- | --- |
-| `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, the framework-neutral `negotiateJsonApi`, and the Hono `jsonApiContentNegotiation()` middleware - 415 on a parameterized request media type, 406 when every `Accept` is parameterized |
+| `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, and `negotiateJsonApi` - the whole decision, from two header strings to the `JsonApiError` to reject with or `null`: 415 unless a write's media type is JSON:API carrying at most `ext`/`profile`, 406 unless some `Accept` member names that same type or a wildcard range |
 | `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; and `ApiError`, the non-2xx a caller throws once a response has come back |
+
+A transport mounts the decision rather than calling it: `jsonApiContentNegotiation()` is the six-line
+Hono adapter over it, and it lives with the other framework wiring.
 
 ```ts
 // one middleware, before the routes - never a per-handler check
-import { jsonApiContentNegotiation } from '@zeroxsolutions/jsonapi';
+import { jsonApiContentNegotiation } from '@zeroxsolutions/server/hono/jsonapi';
 
 app.use('*', jsonApiContentNegotiation());
 ```
@@ -49,4 +54,16 @@ Only `data` is flattened. `links` and `meta` keep the names the standard gives t
 free-form - the standard puts no member in it, so a row count there is one surface's own convention.
 
 Negotiation raises `JsonApiError` from `@zeroxsolutions/response/jsonapi`, so the refusal renders
-through the same central `onError` as every other failure rather than a shape of its own.
+through the same central `onError` as every other failure rather than a shape of its own. It names the
+offending header in `source` and, in `detail`, what the surface reads or answers in - never the value the
+caller sent, which teaches the caller nothing it did not already have.
+
+Two decisions the headers alone do not settle:
+
+- **`Content-Type` is read only where the request carries a body.** RFC 9110 gives a GET payload no defined
+  semantics, so a read route has no representation to describe; reading the header there would turn a
+  client-wide default of `application/json` into a 415 on every collection.
+- **An empty `Accept` is refused.** RFC 9110 12.5.1 gives an *absent* header any media type, but an empty
+  field-value is a zero-member list, and no member of it names a range this surface can answer. A weight
+  goes unread, so a wildcard weighted to zero - a client stating that nothing at all is acceptable - is let
+  through; every other unsatisfiable header is caught by the range alone.
