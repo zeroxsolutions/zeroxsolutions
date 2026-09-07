@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { collectionQueryParser } from './query-parser.js';
-import { QueryNotPermitted } from '../../index.js';
+import { QueryNotPermitted } from '../index.js';
 
 const parser = collectionQueryParser({
   sortable: ['name', 'createdAt'],

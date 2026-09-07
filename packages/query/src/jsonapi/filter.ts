@@ -1,4 +1,4 @@
-import type { FilterTree, FilterTreeGroup, RawFilterCondition } from '../../index.js';
+import type { FilterTree, FilterTreeGroup, RawFilterCondition } from '../index.js';
 import { MalformedQueryParam, parseBracketFamily, type BracketBranch, type BracketNode } from './query-params.js';
 
 const CONJUNCTIONS = new Set(['and', 'or']);

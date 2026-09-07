@@ -2,7 +2,7 @@ import type {
   FilterTree,
   FilterTreeGroup,
   RenderableCollectionQuery,
-} from '../../index.js';
+} from '../index.js';
 
 /** A condition as far as rendering cares: a field, an operator, and whatever value it carries. */
 interface RenderableCondition {

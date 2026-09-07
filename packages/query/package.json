@@ -22,14 +22,14 @@
       "default": "./dist/index.js"
     },
     "./http": {
-      "types": "./dist/lib/http/index.d.ts",
-      "import": "./dist/lib/http/index.js",
-      "default": "./dist/lib/http/index.js"
+      "types": "./dist/http/index.d.ts",
+      "import": "./dist/http/index.js",
+      "default": "./dist/http/index.js"
     },
     "./jsonapi": {
-      "types": "./dist/lib/jsonapi/index.d.ts",
-      "import": "./dist/lib/jsonapi/index.js",
-      "default": "./dist/lib/jsonapi/index.js"
+      "types": "./dist/jsonapi/index.d.ts",
+      "import": "./dist/jsonapi/index.js",
+      "default": "./dist/jsonapi/index.js"
     }
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-import { MalformedQueryParam, type FilterTree, type RawFilterCondition } from '../../index.js';
+import { MalformedQueryParam, type FilterTree, type RawFilterCondition } from '../index.js';
 import { parseFilterTree } from './filter.js';
 
 const condition = (field: string, operator: string, value: unknown): RawFilterCondition => ({

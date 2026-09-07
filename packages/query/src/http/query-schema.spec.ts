@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
-import { QueryNotPermitted } from '../query-error.js';
+import { QueryNotPermitted } from '../lib/query-error.js';
 import { collectionQuerySchema, resourceQuerySchema } from './query-schema.js';
 import { renderCollectionQuery } from './render-query.js';
 

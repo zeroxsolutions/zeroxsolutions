@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { QueryNotPermitted, type CollectionQueryPermits, type ResourceQueryPermits } from '../../index.js';
+import { QueryNotPermitted, type CollectionQueryPermits, type ResourceQueryPermits } from '../index.js';
 import { collectionQuerySchema, resourceQuerySchema } from './query-schema.js';
 import { renderCollectionQuery } from './render-query.js';
 

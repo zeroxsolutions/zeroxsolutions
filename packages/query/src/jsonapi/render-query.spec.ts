@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { GuardedCollectionQuery } from '../collection-query.js';
+import type { GuardedCollectionQuery } from '../lib/collection-query.js';
 import { collectionQueryParser } from './query-parser.js';
 import { renderCollectionQuery } from './render-query.js';
 

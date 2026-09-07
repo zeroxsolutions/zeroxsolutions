@@ -8,7 +8,7 @@ import {
   type GuardedCollectionQuery,
   type ResourceQuery,
   type ResourceQueryPermits,
-} from '../../index.js';
+} from '../index.js';
 import { parseFields } from './fields.js';
 import { parseInclude } from './include.js';
 import { collectionQueryParser } from './query-parser.js';

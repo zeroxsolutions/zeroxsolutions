@@ -1,5 +1,5 @@
 import { collectionQueryParser } from './query-parser.js';
-import type { CollectionQueryPermits } from '../../index.js';
+import type { CollectionQueryPermits } from '../index.js';
 
 /**
  * The permit-list's two compile-time checks, which no runtime assertion can make. A regression here does not fail an

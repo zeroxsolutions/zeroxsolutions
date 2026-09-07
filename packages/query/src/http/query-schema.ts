@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import type { GuardedCollectionQuery } from '../collection-query.js';
-import type { FilterTree, RawFilterCondition } from '../filter.js';
-import { guardCollectionQuery, guardResourceQuery, type ParsedCollectionQuery } from '../guard-query.js';
-import { MalformedQueryParam } from '../query-error.js';
-import type { CollectionQueryPermits, ResourceQueryPermits } from '../query-permits.js';
-import type { ResourceQuery } from '../resource-query.js';
+import type { GuardedCollectionQuery } from '../lib/collection-query.js';
+import type { FilterTree, RawFilterCondition } from '../lib/filter.js';
+import { guardCollectionQuery, guardResourceQuery, type ParsedCollectionQuery } from '../lib/guard-query.js';
+import { MalformedQueryParam } from '../lib/query-error.js';
+import type { CollectionQueryPermits, ResourceQueryPermits } from '../lib/query-permits.js';
+import type { ResourceQuery } from '../lib/resource-query.js';
 
 /** Reads a family off its JSON text - a family that stops being JSON is what would force a grammar into this file. */
 const jsonParam = <T extends z.ZodType>(

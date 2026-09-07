@@ -1,4 +1,4 @@
-import type { RenderableCollectionQuery } from '../collection-query.js';
+import type { RenderableCollectionQuery } from '../lib/collection-query.js';
 
 /**
  * Renders a composed query into the flat map a caller sends - the mirror of `collectionQuerySchema`, so what this

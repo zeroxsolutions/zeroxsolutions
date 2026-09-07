@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Pagination, PaginationBounds } from '../../index.js';
+import type { Pagination, PaginationBounds } from '../index.js';
 
 const intOrNaN = z.coerce.number().int().catch(Number.NaN);
 

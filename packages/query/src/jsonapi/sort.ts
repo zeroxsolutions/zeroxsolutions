@@ -1,4 +1,4 @@
-import type { SortField } from '../../index.js';
+import type { SortField } from '../index.js';
 
 /** Parses a JSON:API `sort` param (`"-createdAt,name"`; leading `-` = descending) into ordered entries. */
 export function parseSort(sort: string | undefined): SortField[] {

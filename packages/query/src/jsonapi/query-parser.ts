@@ -5,7 +5,7 @@ import {
   QueryNotPermitted,
   type CollectionQueryPermits,
   type GuardedCollectionQuery,
-} from '../../index.js';
+} from '../index.js';
 import { parseFields } from './fields.js';
 import { parseFilterTree } from './filter.js';
 import { parseInclude } from './include.js';
