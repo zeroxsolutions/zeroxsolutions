@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "The Hono middlewares no ZeroXSolutions concern package owns: the environment gate bound to a worker's own bindings schema, and the JSON:API content-negotiation adapter over @zeroxsolutions/jsonapi.",
+  "description": "Every Hono handler the ZeroXSolutions house ships: the environment gate bound to a worker's own bindings schema, and per wire spelling the central onError and the OpenAPIHono defaultHook, plus the JSON:API content-negotiation middleware - kept out of the packages that decide what they do, so those carry no framework peer.",
   "files": [
     "dist",
     "README.md",
