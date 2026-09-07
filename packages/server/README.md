@@ -57,14 +57,16 @@ A rejected parse logs `app.env.invalid` with the failing PATHS and the request i
 carrying no field name - which input an operator failed to set is not the caller's business, and the
 transport's `onError` renders it as a bare 500.
 
-`jsonApiContentNegotiation` takes no binder, because it binds to nothing: the media type and the
-parameter rule are the standard's, identical on every surface answering it.
+`jsonApiContentNegotiation` binds to nothing of the product's - the media type and the parameter rule
+are the standard's, identical on every surface answering it. It takes the surface's `namespace` for the
+same reason the other two do: a refusal it mints is an error object like any other, and a client reading
+`not_acceptable` beside `api.place.not_found` cannot tell which surface spoke.
 
 ```ts
 // entrypoints/http/app.ts - one middleware, before the routes, never a per-handler check
 import { jsonApiContentNegotiation } from '@zeroxsolutions/server';
 
-app.use('*', jsonApiContentNegotiation());
+app.use('*', jsonApiContentNegotiation({ namespace: 'api' }));
 ```
 
 It refuses with `JsonApiError`, so the refusal renders through the same central `onError` as every other

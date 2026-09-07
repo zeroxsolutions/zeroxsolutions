@@ -5,7 +5,7 @@ import { jsonApiContentNegotiation } from './content-negotiation.js';
 
 function appWithNegotiation(): Hono {
   const app = new Hono();
-  app.use('*', jsonApiContentNegotiation());
+  app.use('*', jsonApiContentNegotiation({ namespace: 'test' }));
   app.get('/', (c) => c.json({ ok: true }));
   app.post('/', (c) => c.json({ ok: true }));
   app.onError((err, c) => {

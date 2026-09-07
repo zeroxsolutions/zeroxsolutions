@@ -50,7 +50,7 @@ describe('createErrorHandler', () => {
   });
 
   it('renders a JsonApiError verbatim at its status', () => {
-    const handler = createErrorHandler({ category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
     const { c, calls } = fakeContext();
 
     void handler(new JsonApiError({ code: 'student_not_found', status: 404, title: 'Not Found', detail: 'no' }), c);
@@ -67,7 +67,7 @@ describe('createErrorHandler', () => {
   });
 
   it('maps a bare HTTPException by status via the base registry', () => {
-    const handler = createErrorHandler({ category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
     const { c, calls } = fakeContext();
 
     void handler(new HTTPException(403, { message: 'nope' }), c);
@@ -75,14 +75,14 @@ describe('createErrorHandler', () => {
     expect(calls[0].status).toBe(403);
     expect(JSON.parse(calls[0].data).errors[0]).toMatchObject({
       status: '403',
-      code: 'forbidden',
+      code: 'test.forbidden',
       title: 'Forbidden',
       detail: 'nope',
     });
   });
 
   it('maps an unhandled error to a 500 document', () => {
-    const handler = createErrorHandler({ category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
     const { c, calls } = fakeContext();
 
     void handler(new Error('boom'), c);
@@ -90,13 +90,14 @@ describe('createErrorHandler', () => {
     expect(calls[0].status).toBe(500);
     expect(JSON.parse(calls[0].data).errors[0]).toMatchObject({
       status: '500',
-      code: 'internal_server_error',
+      code: 'test.internal_server_error',
       title: 'Internal Server Error',
     });
   });
 
   it('lets a transport resolve its own error type before the default dispatch', () => {
     const handler = createErrorHandler({
+      namespace: 'test',
       category: CATEGORY,
       resolve: (err) =>
         err.message === 'upstream'
@@ -112,7 +113,7 @@ describe('createErrorHandler', () => {
   });
 
   it('stamps a request id onto errors that carry none', () => {
-    const handler = createErrorHandler({ category: CATEGORY, requestId: (c) => c.req.header('cf-ray') });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, requestId: (c) => c.req.header('cf-ray') });
     const { c, calls } = fakeContext({ 'cf-ray': 'ray-123' });
 
     void handler(new JsonApiError({ code: 'x', status: 400, title: 'Bad Request' }), c);
@@ -121,7 +122,7 @@ describe('createErrorHandler', () => {
   });
 
   it('logs the failure nothing claimed, because the 500 it renders carries none of it', () => {
-    const handler = createErrorHandler({ category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
     const { c } = fakeContext();
 
     void handler(new Error('boom'), c);
@@ -137,6 +138,7 @@ describe('createErrorHandler', () => {
 
   it('logs nothing for a failure a hook or an error type already answered', () => {
     const handler = createErrorHandler({
+      namespace: 'test',
       category: CATEGORY,
       resolve: (err) =>
         err.message === 'upstream'

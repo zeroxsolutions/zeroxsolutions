@@ -22,13 +22,19 @@ function isAcceptable(parsed: ParsedMediaType): boolean {
  *
  * @param contentType - `undefined` where the request carries no content: RFC 9110 gives a GET payload no
  * defined semantics, so reading it there would make every 415 on a read route a false one
+ * @param namespace - the vocabulary this surface's own codes carry, so a refusal reads as one of them
  * @returns the {@link JsonApiError} to reject with, or `null` when negotiation passes
  */
-export function negotiateJsonApi(contentType: string | undefined, accept: string | undefined): JsonApiError | null {
+export function negotiateJsonApi(
+  contentType: string | undefined,
+  accept: string | undefined,
+  namespace: string,
+): JsonApiError | null {
   if (contentType !== undefined && !isAcceptable(parseMediaType(contentType))) {
     return new JsonApiError({
-      code: 'unsupported_media_type',
+      // The entry FIRST: it carries no `code` today, and the explicit one has to win the day it does.
       ...BASE_ERROR_CODES.UNSUPPORTED_MEDIA_TYPE,
+      code: `${namespace}.unsupported_media_type`,
       // Names what the surface reads rather than what arrived: a failure body is a client-facing projection
       // too, and echoing the caller's own value teaches it nothing it did not send.
       detail: `This surface reads ${JSON_API_MEDIA_TYPE}.`,
@@ -38,8 +44,8 @@ export function negotiateJsonApi(contentType: string | undefined, accept: string
 
   if (accept !== undefined && !accept.split(',').map(parseMediaType).some(isAcceptable)) {
     return new JsonApiError({
-      code: 'not_acceptable',
       ...BASE_ERROR_CODES.NOT_ACCEPTABLE,
+      code: `${namespace}.not_acceptable`,
       detail: `This surface answers ${JSON_API_MEDIA_TYPE}.`,
       source: { header: 'Accept' },
     });

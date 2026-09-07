@@ -11,6 +11,7 @@ import {
   type ErrorObject,
   type ResolvedError,
 } from '@zeroxsolutions/response';
+import type { SurfaceVocabulary } from './surface-vocabulary.js';
 
 // The `code` and `title` each HTTP status is answered with, from the first entry the base registry gives it.
 const META_BY_STATUS = new Map<number, { code: string; title: string }>();
@@ -20,21 +21,21 @@ for (const [name, meta] of Object.entries(BASE_ERROR_CODES)) {
   }
 }
 
-// Projects a bare `HTTPException` (or an unhandled error) onto a JSON:API error object by HTTP status.
-function httpExceptionToErrorObject(err: Error): ErrorObject {
+// Projects a failure hono raised - or one nothing claimed - onto a JSON:API error object by HTTP status.
+function errorObjectByStatus(err: Error, namespace: string): ErrorObject {
   const status = err instanceof HTTPException ? err.status : 500;
   const meta = META_BY_STATUS.get(status) ?? { code: 'error', title: 'Error' };
   const detail = err instanceof HTTPException ? err.message : 'Internal server error';
   return {
     status: String(status),
-    code: meta.code,
+    code: `${namespace}.${meta.code}`,
     title: meta.title,
     ...(detail && detail !== meta.title ? { detail } : {}),
   };
 }
 
 /** Tunes {@link createErrorHandler} for a specific transport (the edge gateway vs a service). */
-export interface ErrorHandlerOptions {
+export interface ErrorHandlerOptions extends SurfaceVocabulary {
   /**
    * The ISOLATE's own logging category, which the unhandled-500 line is written under. Required
    * rather than defaulted: a category the isolate did not configure is silent, and silence here
@@ -79,7 +80,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
 
     const resolved: ResolvedError = claimed ?? {
       status: err instanceof HTTPException ? err.status : 500,
-      errors: [httpExceptionToErrorObject(err)],
+      errors: [errorObjectByStatus(err, options.namespace)],
     };
 
     const doc = buildErrorDocument(resolved.errors.map(stamp));

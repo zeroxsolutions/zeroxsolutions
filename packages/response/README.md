@@ -65,7 +65,13 @@ export const academicsErrors = defineErrorMap([[ClassNotFound, { status: 404, co
 // entrypoints/http/app.ts - one central onError per transport
 import { createErrorHandler } from '@zeroxsolutions/server';
 
-app.onError(createErrorHandler({ category: ['academics', 'http'], errors: academicsErrors }));
+app.onError(
+  createErrorHandler({
+    namespace: 'academics',   // every code THESE handlers mint carries it, so one surface has one vocabulary
+    category: ['academics', 'http'],
+    resolve: createDomainErrorResolver(academicsErrors),
+  }),
+);
 ```
 
 Map membership is the discriminator between a known failure and a bug: an error type the map does not
@@ -87,7 +93,11 @@ const errors = defineErrorMap([
   [ClassNotFound, { status: 404, title: 'Not Found', code: 'academics.class.not_found' }],
 ]);
 
-app.onError(createErrorHandler({ category: ['academics', 'http'], resolve: createDomainErrorResolver(errors) }));
+app.onError(
+  createErrorHandler({ namespace: 'academics', category: ['academics', 'http'], resolve: createDomainErrorResolver(errors) }),
+);
+// `namespace` is what every code these handlers MINT carries - a failure hono raised, a rejected parse, a
+// refused media type - so one surface never publishes two vocabularies
 ```
 
 `JsonApiError` is for a failure whose wire answer is already decided at the throw site - a guard refusing
@@ -150,7 +160,9 @@ the raw Zod result is already the response. `createValidationHook` is the seam t
 // entrypoints/http/app.ts - the same shape for a request the route's own schema rejects
 import { createValidationHook } from '@zeroxsolutions/server';
 
-const app = new OpenAPIHono<AppEnvironment>({ defaultHook: createValidationHook<AppEnvironment>() });
+const app = new OpenAPIHono<AppEnvironment>({
+  defaultHook: createValidationHook<AppEnvironment>({ namespace: 'academics' }),
+});
 ```
 
 It reads the status off the validation target - a `json` or `form` target is `422`, a

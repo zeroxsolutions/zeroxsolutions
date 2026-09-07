@@ -29,14 +29,15 @@ what keeps `hono` out of the package an SPA also loads.
 | `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, and `negotiateJsonApi` - the whole decision, from two header strings to the `JsonApiError` to reject with or `null`: 415 unless a write's media type is JSON:API carrying at most `ext`/`profile`, 406 unless some `Accept` member names that same type or a wildcard range |
 | `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; and `ApiError`, the non-2xx a caller throws once a response has come back |
 
-A transport mounts the decision rather than calling it: `jsonApiContentNegotiation()` is the six-line
-Hono adapter over it, and it lives with the other framework wiring.
+A transport mounts the decision rather than calling it: `jsonApiContentNegotiation` is the Hono adapter
+over it, and it lives with the other framework wiring. `negotiateJsonApi` itself takes the surface's
+namespace, because the refusal it returns is an error object the surface publishes.
 
 ```ts
 // one middleware, before the routes - never a per-handler check
 import { jsonApiContentNegotiation } from '@zeroxsolutions/server';
 
-app.use('*', jsonApiContentNegotiation());
+app.use('*', jsonApiContentNegotiation({ namespace: 'api' }));
 ```
 
 A client flattens the envelope ONCE, at the layer that fetches, so nothing downstream reads

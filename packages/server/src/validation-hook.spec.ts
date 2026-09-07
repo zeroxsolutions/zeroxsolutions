@@ -43,7 +43,7 @@ const bookWindowRoute = createRoute({
   },
 });
 
-const app = new OpenAPIHono({ defaultHook: createValidationHook() })
+const app = new OpenAPIHono({ defaultHook: createValidationHook({ namespace: 'test' }) })
   .openapi(createClassRoute, (c) => c.json({}, 201))
   .openapi(bookWindowRoute, (c) => c.json({}, 201));
 
@@ -65,7 +65,7 @@ describe('createValidationHook', () => {
     expect(doc.errors).toHaveLength(2);
     expect(doc.errors[0]).toMatchObject({
       status: '422',
-      code: 'unprocessable_entity',
+      code: 'test.unprocessable_entity',
       title: 'Unprocessable Entity',
       source: { pointer: '/name' },
     });
@@ -77,7 +77,7 @@ describe('createValidationHook', () => {
 
     expect(res.status).toBe(400);
     const doc = (await res.json()) as { errors: { source?: { parameter?: string } }[] };
-    expect(doc.errors[0]).toMatchObject({ status: '400', code: 'bad_request', source: { parameter: 'page' } });
+    expect(doc.errors[0]).toMatchObject({ status: '400', code: 'test.bad_request', source: { parameter: 'page' } });
   });
 
   it('puts a rejected path param in `meta`, no spec member meaning a path segment', async () => {

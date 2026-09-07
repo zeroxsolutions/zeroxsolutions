@@ -1,5 +1,6 @@
 import type { Hook } from '@hono/zod-openapi';
 import type { Env } from 'hono';
+import type { SurfaceVocabulary } from './surface-vocabulary.js';
 import {
   BASE_ERROR_CODES,
   buildErrorDocument,
@@ -33,14 +34,16 @@ function sourceFor(target: ValidationTarget, path: string): { source?: ErrorSour
  * @hono/zod-validator 0.9.0 answers a rejected parse with `return c.json(result, 400)` rather than a
  * throw, so the raw Zod result is already the response and `onError` never sees it.
  */
-export function createValidationHook<E extends Env = Env>(): Hook<unknown, E, string, Response | undefined> {
+export function createValidationHook<E extends Env = Env>(
+  options: SurfaceVocabulary,
+): Hook<unknown, E, string, Response | undefined> {
   return (result, c) => {
     if (result.success) return;
 
     const target = result.target as ValidationTarget;
     const body = target === 'json' || target === 'form';
     const { status, title } = body ? BASE_ERROR_CODES.UNPROCESSABLE_ENTITY : BASE_ERROR_CODES.BAD_REQUEST;
-    const code = body ? 'unprocessable_entity' : 'bad_request';
+    const code = `${options.namespace}.${body ? 'unprocessable_entity' : 'bad_request'}`;
 
     const errors: ErrorObject[] = result.error.issues.map((issue) => ({
       status: String(status),
