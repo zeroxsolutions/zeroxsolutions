@@ -10,13 +10,6 @@ export interface UpstreamErrorMeta {
   message: string;
 }
 
-/** Builds a transport's code-keyed upstream map - the one place deciding how a fronted service's failure answers here. */
-export function defineUpstreamErrorMap(
-  entries: Iterable<readonly [string, UpstreamErrorMeta]>,
-): UpstreamErrorMap<UpstreamErrorMeta> {
-  return new Map(entries);
-}
-
 /**
  * Translates a fronted service's rendered error into this transport's own, to be thrown so `onError` renders it.
  *
@@ -29,6 +22,6 @@ export function toUpstreamError(
   upstream: ApiError,
   fallback: UpstreamErrorMeta,
 ): HttpError {
-  const mapped = errors.get(upstream.code) ?? fallback;
+  const mapped = errors[upstream.code] ?? fallback;
   return new HttpError(mapped.status, { code: mapped.code, message: mapped.message });
 }

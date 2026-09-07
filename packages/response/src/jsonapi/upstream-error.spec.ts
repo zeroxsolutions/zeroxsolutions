@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { defineUpstreamErrorMap, toUpstreamError, type UpstreamErrorMeta } from './upstream-error.js';
+import type { UpstreamErrorMap } from '../lib/shared/upstream-error-map.js';
+import { toUpstreamError, type UpstreamErrorMeta } from './upstream-error.js';
 
-const errors = defineUpstreamErrorMap([
-  ['place.blocked', { status: 409, title: 'Conflict', code: 'api.place.blocked', detail: 'This place cannot be booked.' }],
-]);
-const fallback: UpstreamErrorMeta = { status: 500, title: 'Internal Server Error', code: 'api.upstream_failed' };
+const errors = {
+  'place.blocked': { status: 409, title: 'Conflict', code: 'api.place.blocked', detail: 'This place cannot be booked.' },
+} satisfies UpstreamErrorMap<UpstreamErrorMeta>;
+const fallback: UpstreamErrorMeta = { status: 502, title: 'Bad Gateway', code: 'api.upstream_failed' };
 
 describe('toUpstreamError', () => {
   it('answers with THIS transport code and detail for a mapped upstream code', () => {

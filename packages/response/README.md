@@ -103,25 +103,34 @@ contract never declared, and that message was written for the gateway, which is 
 So the gateway owns a **second** map - keyed by the upstream `code`, because a rendered document carries no
 class and `defineErrorMap` resolves by constructor identity, which cannot reach one.
 
-```ts
-// entrypoints/http/upstream-error-map.ts - the gateway's own answer to each code the service publishes
-import { defineUpstreamErrorMap } from '@zeroxsolutions/response/http';
+It is a plain object, not a `Map`: the key is a string the source spells literally, so an object literal
+already carries the lookup and the literal keys. An entry earns its place by producing an answer no other
+entry produces - two keys reaching one `{ status, code }` is the fallback's job.
 
-export const placeUpstreamErrors = defineUpstreamErrorMap([
-  ['place.place.not_found', { status: 404, code: 'api.place.not_found', message: 'This place does not exist.' }],
-]);
+```ts
+// entrypoints/http/upstream-error-map.ts - the gateway answers in ITS OWN vocabulary, and the status moves
+// with it: a lifecycle the public contract never published is no conflict to the caller, it is an absence.
+// The same word on both sides means you renamed a namespace and relayed.
+import type { UpstreamErrorMap, UpstreamErrorMeta } from '@zeroxsolutions/response/http';
+
+export const placeUpstreamErrors = {
+  'place.place.not_published': { status: 404, code: 'api.place.unavailable', message: 'This place is not available.' },
+} satisfies UpstreamErrorMap<UpstreamErrorMeta>;
 ```
 
 ```ts
 // entrypoints/http/routes/places.ts - the route declares EVERY status it can emit, including its own 500, or
-// this branch has nothing to narrow to; a status comparison alone leaves it holding the SUCCESS type, and a
-// second success status walks in here
+// `ok` has nothing to narrow to. `ok` is typed `U extends SuccessStatusCode ? true : false` per declared
+// status (hono@4.13.3 dist/types/client/types.d.ts:108), so `!ok` IS the error arm - a `status !== 200` test
+// calls a declared 201 or 204 a failure.
 import { toUpstreamError, type ApiError } from '@zeroxsolutions/response/http';
 
 const upstream = await c.var.place.v1.places[':placeId'].$get({ param });
-if (upstream.status !== 200) {
-  const body: ApiError = await upstream.json();   // the annotation is the check, not the status test
-  throw toUpstreamError(placeUpstreamErrors, body, { status: 500, code: 'api.upstream_failed', message: '...' });
+if (!upstream.ok) {
+  const body: ApiError = await upstream.json();
+  // 502, not 500: reaching the fallback means the gateway did not RECOGNISE what its dependency said, which
+  // is what 502 states - 500 would claim the gateway itself broke, and a client retries the two differently.
+  throw toUpstreamError(placeUpstreamErrors, body, { status: 502, code: 'api.upstream_failed', message: '...' });
 }
 ```
 
@@ -160,15 +169,15 @@ are re-exported from BOTH, so each subpath's emitted declarations are self-conta
 imports two paths to name one return type.
 - `./http` - `okResponse` / `listResponse` / `errorResponse`, `apiErrorSchema` / `fieldErrorSchema` /
   `ApiError` / `FieldError`, `defineErrorMap` / `ErrorMeta`, `HttpError`, `codeForStatus`;
-  `defineUpstreamErrorMap` / `UpstreamErrorMeta` / `toUpstreamError`
+  `UpstreamErrorMeta` / `toUpstreamError`
 - `./jsonapi` - `okResponse` / `listResponse` / `errorResponse` + the `JsonApiResponse` they return
   (exported so a consumer's declaration emit can name it); the resource declaration
   (`jsonApiResource`, `toOne` / `toMany`) and the pieces it is built from (the document and
   resource-object schemas, the link and identifier primitives, `createSerializer` /
   `serializeResource` / `serializeCollection`); the error document + `JsonApiError` +
   `BASE_ERROR_CODES` + `buildErrorDocument` / `toErrorObject`; `defineErrorMap` / `ErrorMeta` /
-  `createDomainErrorResolver` and the `ResolvedError` it returns; `defineUpstreamErrorMap` /
-  `UpstreamErrorMeta` / `toUpstreamError`; `JSON_API_MEDIA_TYPE`
+  `createDomainErrorResolver` and the `ResolvedError` it returns; `UpstreamErrorMeta` /
+  `toUpstreamError`; `JSON_API_MEDIA_TYPE`
 
 `zod` and `hono` are the only peers, and `hono` only as a type: `ContentfulStatusCode` is what
 `c.json(body, status)` accepts, so `HttpError` and both error maps derive their status from it rather than

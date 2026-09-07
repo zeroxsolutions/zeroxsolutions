@@ -18,4 +18,5 @@ export const BASE_ERROR_CODES = {
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: 'Unsupported Media Type' },
   UNPROCESSABLE_ENTITY: { status: 422, title: 'Unprocessable Entity' },
   INTERNAL_SERVER_ERROR: { status: 500, title: 'Internal Server Error' },
+  BAD_GATEWAY: { status: 502, title: 'Bad Gateway' },
 } as const satisfies ErrorRegistry;
