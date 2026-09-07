@@ -387,7 +387,7 @@ member names line up (`offset` / `limit` / `sort` / `filter` / `include`), so no
 ```ts
 import { collectionQuerySchema } from '@zeroxsolutions/query';
 
-createRoute({ request: { query: collectionQuerySchema(usersQuerySpec) } });
+createRoute({ request: { query: collectionQuerySchema(usersQueryPermits) } });
 const [rows, total] = await usersRepository.findAllAndCount(c.req.valid('query'));
 ```
 

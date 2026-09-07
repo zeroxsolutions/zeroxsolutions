@@ -20,7 +20,7 @@ export interface FilterableField<Op extends string = string> {
 
 /**
  * What a client may address on a READ-ONE - the two families that shape one document, never how a client writes them
- * down, so one declaration guards both spellings.
+ * down, so this declaration outlives any change to the spelling.
  *
  * A collection permits these on top of its own, which is why they are declared here and extended below rather than
  * copied: a resource type gaining an attribute must not become selectable on one endpoint and not the other.
@@ -34,7 +34,7 @@ export interface ResourceQueryPermits {
 
 /**
  * What a client may address on a collection read - what may be filtered, sorted, selected and included, never how a
- * client writes it down, so one declaration guards both spellings and moving between them changes no permit-list.
+ * client writes it down: a product can change how its clients spell a filter without touching what they may filter on.
  *
  * `Field` and `Op` default to `string`, which checks nothing. Bind them - the row's key union turns every collection
  * read naming a dropped column red, and the executor's operator union makes a typo a compile error rather than a `400`

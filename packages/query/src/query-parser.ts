@@ -11,8 +11,8 @@ const intOrNaN = z.coerce.number().int().catch(Number.NaN);
 
 /**
  * Parses `page[offset]` / `page[limit]`, falling back to the defaults when a value is missing or not a number.
- * A `limit` past `maxLimit` is clamped down to it rather than refused - the one place this spelling's posture
- * differs from `/http`, which refuses instead.
+ * A `limit` past `maxLimit` is CLAMPED rather than refused - the one family that does not refuse, so a client asking
+ * for more is served fewer without being told.
  */
 function parsePagination(raw: Record<string, string | undefined>, bounds: PaginationBounds = {}): Pagination {
   const { defaultLimit = 20, maxLimit = 100 } = bounds;
@@ -71,15 +71,14 @@ function parseInclude(include: string | undefined): string[] | undefined {
 }
 
 /**
- * Builds a parser for this standard's query spelling - `page[limit]`, a comma-separated `sort`, and the labelled
- * `filter` grammar - bound to a permit-list.
+ * Reads a query string - `page[limit]`, a comma-separated `sort`, and the labelled `filter` grammar - into the shape
+ * the permit-list guards.
  *
- * The permit-list is not this spelling's: it is the root's `guardCollectionQuery`, over the same
- * `CollectionQueryPermits` the `/http` spelling declares. What lives here is only the reading, and it stops the moment
- * it has produced a tree.
+ * The reading stops the moment it has a tree; every bound is enforced after it, by `guardCollectionQuery`, against the
+ * permit-list the endpoint declared rather than against the shape the reader happened to build.
  *
  * @param permits - what this endpoint permits; an omitted permit-list permits nothing
- * @throws {@link QueryNotPermitted} from the returned `parse`, on anything outside the permit-list
+ * @throws {@link QueryNotPermitted} on anything outside the permit-list
  */
 export function parseCollectionQuery<FilterItem extends ZodType>(
   raw: Record<string, string | undefined>,

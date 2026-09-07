@@ -7,9 +7,8 @@ import type { GuardedCollectionQuery } from './collection-query.js';
 import type { ResourceQuery } from './collection-query.js';
 
 /**
- * A query as some wire spelling read it, before the permit-list has seen it - the seam between the two halves of the
- * package. Which spelling produced it is settled by here, so the guard below is written once and both spellings share
- * it, and a product can change how its clients spell a filter without touching what they may filter on.
+ * A query as the reader produced it, before the permit-list has seen it - the seam between reading and guarding.
+ * Nothing below here knows a query string existed, which is what lets the guard answer for the permit-list alone.
  */
 export interface ParsedCollectionQuery {
   offset: number;
