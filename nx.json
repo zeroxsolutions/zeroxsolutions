@@ -2,10 +2,7 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "defaultBase": "master",
   "namedInputs": {
-    "default": [
-      "{projectRoot}/**/*",
-      "sharedGlobals"
-    ],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "production": [
       "default",
       "!{projectRoot}/.eslintrc.json",
@@ -53,19 +50,12 @@
   "neverConnectToCloud": true,
   "targetDefaults": {
     "test": {
-      "dependsOn": [
-        "^build"
-      ]
+      "dependsOn": ["^build"]
     },
     "@nx/js:tsc": {
       "cache": true,
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "production",
-        "^production"
-      ]
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production"]
     }
   },
   "release": {
@@ -73,7 +63,7 @@
     "version": {
       "fallbackCurrentVersionResolver": "disk",
       "conventionalCommits": true,
-      "preVersionCommand": "rm -rf packages/*/dist && pnpm nx run-many -t build --skip-nx-cache",
+      "preVersionCommand": "pnpm nx run-many -t build --skip-nx-cache",
       "git": {
         "commit": true,
         "tag": true
@@ -87,9 +77,7 @@
         "tag": true
       }
     },
-    "projects": [
-      "packages/*"
-    ],
+    "projects": ["packages/*"],
     "conventionalCommits": {
       "types": {
         "refactor": {
