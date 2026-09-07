@@ -1,3 +1,7 @@
+## 0.10.1 (2026-09-07)
+
+Version bump only, to take the repackaged `@zeroxsolutions/response`.
+
 ## 0.10.0 (2026-09-07)
 
 ### 🚀 Features

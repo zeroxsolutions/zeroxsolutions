@@ -1,3 +1,7 @@
+## 4.0.7 (2026-09-07)
+
+Version bump only, to take the repackaged `@zeroxsolutions/response` and `@zeroxsolutions/query`.
+
 ## 4.0.6 (2026-09-07)
 
 This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.

@@ -1,3 +1,7 @@
+## 0.4.1 (2026-09-07)
+
+Repackaged only, no source change: the previous tarball still carried the pre-flatten `dist/lib/`, `dist/wire/` and `dist/http/` tree, which `tsc --build` leaves behind when a source file is renamed away. 165 entries down to 39.
+
 ## 0.4.0 (2026-09-07)
 
 ### 💅 Refactors
