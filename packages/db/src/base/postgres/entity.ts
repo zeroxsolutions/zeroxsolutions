@@ -2,14 +2,18 @@ import type { ExtraConfigColumn, IndexBuilder} from 'drizzle-orm/pg-core';
 import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 
-/** The created, updated and soft-delete timestamps every table carries, whatever identifies its rows. */
+/**
+ * The created, updated and soft-delete timestamps every table carries, whatever identifies its rows.
+ * Each is `timestamptz`: a naked `timestamp` stores a wall-clock reading and is lossless only while
+ * every writer happens to be UTC, which the column type is what carries forward.
+ */
 export const timestamps = {
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at')
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow()
     .$onUpdate(() => new Date()),
-  deletedAt: timestamp('deleted_at'),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
 };
 
 /** The surrogate uuid v7 primary key - `$type` it with the id the table mints. */

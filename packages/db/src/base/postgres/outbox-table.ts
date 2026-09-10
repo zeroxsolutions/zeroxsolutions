@@ -13,8 +13,8 @@ export const outboxTable = pgTable(
       .$defaultFn(() => uuidv7()),
     type: text('type').notNull(),
     payload: jsonb('payload').notNull(),
-    occurredAt: timestamp('occurred_at').notNull().defaultNow(),
-    publishedAt: timestamp('published_at'),
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
   },
   (table) => [index('idx_outbox_published_at').on(table.publishedAt)],
 );

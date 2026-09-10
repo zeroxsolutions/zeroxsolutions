@@ -72,7 +72,9 @@ export const users = pgTable(
   It is declared per table rather than spread, so `$type` can tag it with the id that table mints; a table
   keyed by a natural or composite key simply does not take it.
 - `timestamps` adds `createdAt` (defaults to now), `updatedAt` (auto-updated on change) and `deletedAt`
-  (nullable, used for soft deletes).
+  (nullable, used for soft deletes). All three are `timestamptz`, so what is stored is an instant
+  rather than a wall-clock reading; the TypeScript type is `Date` either way, which is why the
+  column type is the only thing carrying that guarantee.
 
 `timestampIndexes` creates indexes on `createdAt`, `updatedAt`, and `deletedAt`.
 
