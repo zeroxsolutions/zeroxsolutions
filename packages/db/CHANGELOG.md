@@ -1,3 +1,30 @@
+# 5.0.0 (2026-09-10)
+
+### 🚀 Features
+
+- **db:** the disposable Postgres publishes the address it dialled ([890a690](https://github.com/zeroxsolutions/zeroxsolutions/commit/890a690))
+
+### 🩹 Fixes
+
+- ⚠️  **db:** the audit columns store an instant, not a wall clock ([8760d45](https://github.com/zeroxsolutions/zeroxsolutions/commit/8760d45))
+
+### ⚠️  Breaking Changes
+
+- **db:** the audit columns store an instant, not a wall clock  ([8760d45](https://github.com/zeroxsolutions/zeroxsolutions/commit/8760d45))
+  every Postgres consumer must run `drizzle:generate` and apply the
+  migration it emits. Read that SQL before committing it: a bare `ALTER COLUMN ... SET DATA
+  TYPE timestamptz` reinterprets existing values in the session's time zone, so a store
+  holding rows needs `USING <column> AT TIME ZONE 'UTC'` written explicitly rather than the
+  server default. A consumer that bumps without migrating keeps its old columns and gets the
+  new type only on tables it creates afterwards, which is the state this is worth a major to
+  avoid.
+  Refs: #3
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 4.0.7 (2026-09-07)
 
 Version bump only, to take the repackaged `@zeroxsolutions/response` and `@zeroxsolutions/query`.
