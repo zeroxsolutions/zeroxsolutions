@@ -454,10 +454,13 @@ afterAll(async () => {
 });
 ```
 
+A suite that cannot use the client - a worker e2e reaching its database through a Hyperdrive
+binding - takes `database.connectionString` and hands that to its test pool instead.
+
 | Export | What it is |
 | ------ | ---------- |
-| `startDisposablePostgres(schema, image?)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it plus the `stop()` that tears it down |
-| `POSTGRES_IMAGE` | `postgres:16-alpine`, the default `image` - the one place the engine version is written down, so a container started by hand takes it from here too |
+| `startDisposablePostgres(schema, image?)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it, the `connectionString` it dialled, and the `stop()` that tears it down |
+| `POSTGRES_IMAGE` | `postgres:18-alpine`, the default `image` - the one place the engine version is written down, so a container started by hand takes it from here too |
 | `CONTAINER_TIMEOUT_MS` | 180s, for the hook that starts a container: an image pull on a cold machine outruns vitest's 5s default |
 | `fakeUuidV7` | Random bits in a v7 layout: it passes a v7 check, and is not time-ordered like a minted id |
 

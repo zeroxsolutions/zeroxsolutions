@@ -15,11 +15,17 @@ export const CONTAINER_TIMEOUT_MS = 180_000;
 /** A throwaway Postgres carrying one schema, and the handle that tears its container down. */
 export interface DisposablePostgres<TSchema extends Record<string, unknown>> {
   db: PostgresJsDatabase<TSchema>;
+  /**
+   * The address this container answers on, for a caller the client cannot serve: a worker suite
+   * reaches its database through a Hyperdrive binding, and what a test pool overrides is the URL.
+   */
+  connectionString: string;
   stop(): Promise<void>;
 }
 
 /**
- * Starts a Postgres container, creates `schema` inside it, and returns a client typed against it.
+ * Starts a Postgres container, creates `schema` inside it, and returns a client typed against it
+ * plus the address it dialled.
  * @param schema - the drizzle tables and relations to create; the module namespace of a schema barrel.
  * @param image - the Postgres image to run, defaulting to {@link POSTGRES_IMAGE}.
  */
@@ -28,7 +34,8 @@ export async function startDisposablePostgres<TSchema extends Record<string, unk
   image: string = POSTGRES_IMAGE,
 ): Promise<DisposablePostgres<TSchema>> {
   const container = await new PostgreSqlContainer(image).start();
-  const client = postgres(container.getConnectionUri());
+  const connectionString = container.getConnectionUri();
+  const client = postgres(connectionString);
   // Applied statement by statement rather than through drizzle-kit's pushSchema, which swallows its
   // failure into a spinner and calls process.exit(1) (drizzle-kit@0.31.10).
   for (const statement of await generateMigration(generateDrizzleJson({}), generateDrizzleJson(schema))) {
@@ -36,6 +43,7 @@ export async function startDisposablePostgres<TSchema extends Record<string, unk
   }
   return {
     db: drizzle(client, { schema }),
+    connectionString,
     async stop(): Promise<void> {
       await client.end();
       await container.stop();

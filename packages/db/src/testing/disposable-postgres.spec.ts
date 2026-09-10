@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
+import postgres from 'postgres';
 import {
   CONTAINER_TIMEOUT_MS,
   type DisposablePostgres,
@@ -29,6 +30,24 @@ describe('the container the seam hands back', () => {
     await expect(database.db.select().from(notes).where(eq(notes.id, id))).resolves.toEqual([
       { id, body: 'written through the seam' },
     ]);
+  });
+
+  it('publishes the address it dialled, so a caller that cannot use the client can still reach it', async () => {
+    // A worker e2e reaches its database through a Hyperdrive binding, never a client object, so the
+    // URL is the only form of this container it can be handed. Dialled with a second, independent
+    // client here: that a fresh connection sees the migrated schema is what proves the string names
+    // THIS container rather than something the caller happened to have running.
+    const id = fakeUuidV7();
+    await database.db.insert(notes).values({ id, body: 'written through the seam' });
+
+    const client = postgres(database.connectionString);
+    try {
+      await expect(client`select body from notes where id = ${id}`).resolves.toEqual([
+        { body: 'written through the seam' },
+      ]);
+    } finally {
+      await client.end();
+    }
   });
 
   it('runs the engine POSTGRES_IMAGE names', async () => {
