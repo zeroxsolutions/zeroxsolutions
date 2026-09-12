@@ -35,6 +35,9 @@
     },
     {
       "path": "./packages/mail"
+    },
+    {
+      "path": "./packages/queue"
     }
   ],
   "compilerOptions": {
