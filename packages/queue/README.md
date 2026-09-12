@@ -1,0 +1,95 @@
+# @zeroxsolutions/queue
+
+The queue seam: the port a producer sends one message through and its typed failure, the consumer
+that decodes and settles every message of a batch exactly once, and the Cloudflare Queues adapter
+behind the send port.
+
+What a message means - its shape, what handling it does, which level a refusal is logged at - stays
+in the product. This package decides only how a message is settled.
+
+## Install
+
+```sh
+pnpm add @zeroxsolutions/queue
+```
+
+## Sending
+
+```ts
+import type { IQueueSender } from '@zeroxsolutions/queue';
+import { CloudflareQueueSender } from '@zeroxsolutions/queue/cloudflare';
+
+const signUps: IQueueSender<{ userId: string }> = new CloudflareQueueSender(env.SIGN_UPS);
+await signUps.send({ userId: 'u_1' });
+```
+
+The binding is passed in and only its `send` is used, so a fake implements one method.
+`@cloudflare/workers-types` is an optional peer - a consumer that never imports `./cloudflare` does not
+need it installed.
+
+There is no batch send and no delay. A producer that marks what it sent, like an outbox relay, sends
+one message at a time so a refusal partway through leaves an exact record of what went.
+
+### Failure
+
+Every refusal raises `QueueSendFailed`, with the queue's own error as `cause`. Cloudflare reports a
+refusal as text alone ("Too Many Requests", "Storage Limit Exceeded"), so there is no code to split
+it into classes by. Log the class, never `cause` or `String(cause)` - the refusal can quote the body.
+
+## Consuming
+
+A product writes two classes for a queue and hands the batch to `QueueConsumer`:
+
+```ts
+import { QueueConsumer, SchemaQueueDecoder, type IQueueHandler, type QueueMessage, type QueueRejection } from '@zeroxsolutions/queue';
+
+const signUpSchema = z.object({ userId: z.string() });
+type SignUp = z.infer<typeof signUpSchema>;
+
+class WelcomeQueueHandler implements IQueueHandler<SignUp> {
+  constructor(private readonly welcomes: IWelcomeMailer) {}
+
+  async handle(signUp: SignUp): Promise<void> {
+    await this.welcomes.send(signUp.userId);
+  }
+
+  rejected(message: QueueMessage, rejection: QueueRejection): void {
+    logger.error('welcome.message.rejected {queueMessageId} {rejection}', { queueMessageId: message.id, rejection });
+  }
+
+  failed(message: QueueMessage, error: unknown): void {
+    logger.error('welcome.message.failed {queueMessageId} {error}', {
+      queueMessageId: message.id,
+      error: error instanceof Error ? error.name : typeof error,
+    });
+  }
+}
+
+export const welcome: ExportedHandlerQueueHandler<Env, unknown> = async (batch, env) => {
+  const handler = new WelcomeQueueHandler(new WelcomeMailer(env.EMAIL));
+  await new QueueConsumer(new SchemaQueueDecoder(signUpSchema), handler).consume(batch.messages);
+};
+```
+
+`batch.messages` goes in unchanged: a Cloudflare `Message<unknown>` already satisfies `QueueMessage`.
+
+| The message | Settled | Reported through |
+| --- | --- | --- |
+| decoded, and `handle` resolved | `ack` | nothing - `handle` logs its own outcome |
+| `ignored` - the decoder does not claim it | `ack` | `rejected` |
+| `malformed` - it will never become readable | `ack` | `rejected` |
+| `decode` or `handle` threw | `retry` | `failed` |
+
+A failing message is retried on its own, so the messages behind it in the batch are still handled.
+Messages run one at a time, in batch order.
+
+The hooks run after the message is settled. A hook that throws rejects `consume`, and the platform
+redelivers the messages it had not reached yet.
+
+`SchemaQueueDecoder` reads a queue carrying one shape. A queue shared by several producers - an outbox
+relay's, for one - needs its own `IQueueDecoder` that reads the type first and answers `ignored` for
+the types it does not handle. That outcome is routine traffic there; log it below the level of
+`malformed`, or it drowns the real refusals.
+
+An issue carries `path` and `code` only. zod's `message` renders the refused value into its text, so it
+is never copied across.

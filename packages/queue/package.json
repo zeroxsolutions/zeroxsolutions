@@ -1,0 +1,46 @@
+{
+  "name": "@zeroxsolutions/queue",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The queue seam: the port a producer sends one message through and its typed failure, the consumer that decodes and settles every message of a batch exactly once, and the Cloudflare Queues adapter behind the send port. Knows nothing of what a message means - that stays in the product.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/lib/cloudflare/index.d.ts",
+      "import": "./dist/lib/cloudflare/index.js",
+      "default": "./dist/lib/cloudflare/index.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260829.1",
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "@cloudflare/workers-types": "^5.0.0",
+    "zod": "^4.3.6"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    }
+  }
+}
