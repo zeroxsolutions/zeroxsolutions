@@ -28,8 +28,8 @@ function sourceFor(target: ValidationTarget, path: string): { source?: ErrorSour
  *
  * It throws rather than answering, so the rejection renders through the app's `createErrorHandler` like every other
  * failure, carrying the request id that handler stamps; an app without that handler answers the throw with hono's
- * text 500. @hono/zod-validator 0.9.0 lets a hook's throw through, and answers `c.json(result, 400)` itself only where
- * no hook is given - which is why the hook is still passed to the constructor.
+ * text 500. @hono/zod-validator 0.9.0 lets a hook's throw through, and answers `c.json(result, 400)` itself unless a
+ * hook answers or throws first - which is why the hook is still passed to the constructor.
  */
 export function createValidationHook<E extends Env = Env>(
   options: SurfaceVocabulary,

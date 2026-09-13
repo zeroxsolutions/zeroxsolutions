@@ -85,8 +85,8 @@ why `Content-Type` is read on a write only, and why an empty `Accept` is refused
 4. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500, written to
    the log first because that 500 carries nothing of the error.
 
-The `requestId` option's value becomes each error object's `id`, so a client quotes the id the
-request's log lines carry.
+The `requestId` option's value becomes the `id` of each error object that carries none, so a client
+quotes the id the request's log lines carry.
 
 `createValidationHook` throws its rejection rather than answering, which is what puts a 400 or 422 on
 that same path. It is still passed to the `OpenAPIHono` constructor, because without a hook
