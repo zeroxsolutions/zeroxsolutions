@@ -149,34 +149,21 @@ export interface DomainErrorEntry {
 
 export function errorEntry<E extends Error>(type: ErrorClass<E>, answer: DomainErrorAnswer<E>): DomainErrorEntry;
 export function defineErrorMap(entries: Iterable<DomainErrorEntry>): DomainErrorMap;
-
-export class DomainErrorResolver implements IErrorResolver {
-  constructor(map: DomainErrorMap);
-  resolve(error: Error): ResolvedError | undefined;
-}
+export function createDomainErrorResolver(map: DomainErrorMap): (error: Error) => ResolvedError | undefined;
 ```
 
-```ts
-// packages/response/src/errors/resolved-error.ts
-export interface ResolvedError {
-  status: number;
-  errors: ErrorObject[];
-}
-
-export interface IErrorResolver {
-  resolve(error: Error): ResolvedError | undefined;
-}
-```
+The resolver stays a function, not a class. Nothing resolves it from the container: an app passes it to
+`createErrorHandler` once, and a handler spec fakes it with a function literal. An interface and a class
+would add `new` and a method whose `this` is lost the moment the method is passed on, and would buy no
+seam the parameter does not already give.
 
 - **`code` is required.** An answer with no code publishes a failure a client cannot switch on, beside
   every other error of the surface that has one.
 - **An entry is an object, not a tuple.** A tuple typed its callbacks against `Error`, so `errorEntry`
   was the only spelling that could read the class's own members. With the object form, a leftover tuple
   fails to compile.
-- **`resolve` looks the class up by identity**, as today. A hit renders `status`, `code`, `title`,
+- **The resolver looks the class up by identity**, as today. A hit renders `status`, `code`, `title`,
   `detail: error.message`, and `links`, `source(error)` and `meta(error)` where the answer sets them.
-- **The resolver takes no `Context`.** No consumer's resolve hook reads one (travel's six take the error
-  alone).
 
 ## The upstream map
 
@@ -189,13 +176,16 @@ export interface UpstreamErrorAnswer extends ErrorStatus {
   meta?: (upstream: Meta | undefined) => Meta | undefined;
 }
 
-export class UpstreamErrorTranslator {
-  constructor(answers: UpstreamErrorMap, fallback: Omit<UpstreamErrorAnswer, 'meta'>);
-  translate(document: ErrorDocument): JsonApiError;
-}
+export function createUpstreamErrorTranslator(
+  answers: UpstreamErrorMap,
+  fallback: Omit<UpstreamErrorAnswer, 'meta'>,
+): (document: ErrorDocument) => JsonApiError;
 ```
 
-`translate` reads the document's first error:
+A function for the same reason as the resolver. The map and the fallback are fixed per fronted service,
+so the factory binds them once and every route calls the result.
+
+The translator reads the document's first error:
 
 1. No answer for its `code` (or no `code` at all): the fallback.
 2. An answer with no `meta` callback: the answer. The upstream's `meta`, `source`, `detail` and `links`
@@ -213,18 +203,11 @@ name the service's request shape, which this surface drops like `source`.
 
 ## The server
 
-```ts
-// packages/server/src/error-handler.ts
-export interface ErrorHandlerOptions extends SurfaceVocabulary {
-  category: readonly string[];
-  resolver?: IErrorResolver;
-  requestId?: (c: Context) => string | undefined | null;
-}
-```
+`ErrorHandlerOptions` does not change.
 
 `createErrorHandler` dispatches in this order:
 
-1. `resolver.resolve(err)`
+1. `resolve(err, c)`
 2. the validation hook's rejection
 3. a `JsonApiError`, through `toErrorObject`
 4. otherwise, by status, logged as today
@@ -294,25 +277,24 @@ Why each group leaves, or stays:
 | `UpstreamErrorMap<TMeta>` | `UpstreamErrorMap` |
 | `ErrorMeta<E>` | `DomainErrorAnswer<E>` |
 | `errorEntry(type, meta)` returning a tuple | `errorEntry(type, answer)` returning `DomainErrorEntry` |
-| `createDomainErrorResolver(map)` | `new DomainErrorResolver(map)` |
 | `UpstreamErrorMeta` | `UpstreamErrorAnswer` |
-| `toUpstreamError(map, document, fallback)` | `new UpstreamErrorTranslator(map, fallback).translate(document)` |
-| `ErrorHandlerOptions.resolve` | `ErrorHandlerOptions.resolver` |
+| `toUpstreamError(map, document, fallback)` | `createUpstreamErrorTranslator(map, fallback)(document)` |
 | the names in "What each package root publishes" | not listed by the package root |
-| - | `ErrorLinks`, `IErrorResolver` |
+| - | `ErrorLinks` |
 
 The rules behind the table:
 
 - A `to<X>` function returns an X.
 - A declaration helper is a noun or `define<X>`.
-- A seam that runs per request is an interface and a class.
+- A `create<X>` factory returns the function it builds. A class with an `I` interface is kept for what
+  the container resolves by token.
 - An "answer" is what this surface renders for one key.
 - An "entry" is a key paired with its answer, as a `Map` entry is.
 
 Unchanged:
 
 - `JsonApiError`, `toErrorObject`, `ErrorObject`, `ErrorDocument`, `ErrorSource`, `ResolvedError`,
-  `ErrorClass`, `errorResponse`.
+  `ErrorClass`, `errorResponse`, `createDomainErrorResolver`, and `ErrorHandlerOptions` with its `resolve`.
 - `BASE_ERROR_CODES`: its keys are the suffixes `createErrorHandler` mints codes from.
 
 ## Effect on a surface's wire
@@ -327,7 +309,8 @@ Nothing is removed or renamed, so no route mints a major:
 
 - **Branch.** One branch in zeroxsolutions.
 - **Commits.** `refactor(response)!`, `refactor(server)!` and `refactor(jsonapi)!`, each with a
-  `BREAKING CHANGE:` footer listing the names above, so the changelog carries the migration.
+  `BREAKING CHANGE:` footer naming what a consumer changes, so the changelog carries the migration. For
+  `server` that is the validation hook now needing `createErrorHandler` on the same app.
 - **Release run.**
   - `nx release` bumps `response`, `server` and `jsonapi` for their breaking changes.
   - All three publish from that one run. `server` and `jsonapi` pin `response` exactly, and a second
@@ -348,52 +331,102 @@ Nothing is removed or renamed, so no route mints a major:
 
 ## Skills (agent-plugins)
 
-Each change names the line that produced the defect.
+A skill edit fixes why a reader went wrong, not only the line they copied. Each entry names:
 
-### `plugins/gundam/skills/calling-another-service/SKILL.md`, lines 73-141
+- **Reading it produced.** What the old text led a reader to write.
+- **Failure kind.** This decides the form of the fix:
+  - a shape that came out wrong gets a recipe;
+  - an element the recipe left out gets a slot in it;
+  - a choice that depends on a fact gets a condition keyed to that fact;
+  - one question answered by two skills keeps one answer, and the other names it.
+- **Rests on.** A released version for a behaviour, or the chain of files for a claim about house code.
 
-- **Defect.** The only translation path shown is `toUpstreamError`, and the section gives a caller no way
-  to keep an upstream member it acts on. The trip gateway wrote `JsonApiErrorWithMeta`,
-  `toTripUpstreamError` and `resolveApiError` by hand to keep `days`.
+### `plugins/gundam/skills/writing-typescript/SKILL.md`, lines 336-364
+
+- **Reading it produced.** The table maps "Strategy, Command, Factory Method, Abstract Factory" to "a
+  function or closure", and gives the class form to Adapter alone, "and the container is why". So
+  "class or function" for the error resolver and translator had two answers:
+  - this table said function;
+  - a rule carried over from the mail and queue adapters said a house package API is an interface and
+    a class.
+
+  Neither answer was keyed to the fact that decides it. The table also contradicts the house's own
+  commands, which are classes.
+- **Failure kind.** A choice that depends on a fact.
 - **Change.**
+  - The section opens on the condition, before the table. A value is a class when something finds it
+    by its class: the container resolving it by token, or a dispatcher routing by its constructor.
+  - It also gets an `I` interface where the container resolves it and a fake takes its place in a test.
+  - Everything else, meaning whatever a caller calls or passes as an argument, takes the form the table
+    gives.
+  - The Adapter paragraph becomes one case of that condition.
+  - The Command row names what it means: a deferred call a caller holds is a closure, and a command a
+    bus routes is a class.
+- **Rests on.**
+  - `@injectable` attaches to a class, and a concrete self-registers under its token.
+  - `packages/cosmic/src/lib/message-bus.ts:43` finds a handler by `command.constructor`.
+  - `defineErrorMap` keys its map by constructor.
+  - Nothing finds a resolver or translator by its class. Travel's six `entrypoints/http/app.ts` files
+    pass the resolver as an option, and a route imports its translator.
+
+### `plugins/gundam/skills/calling-another-service/SKILL.md`, lines 72-145
+
+- **Reading it produced.** The only translation path shown is `toUpstreamError`, which keeps nothing of
+  the upstream error but its code, and the section never says how a caller keeps a member it acts on.
+  The trip gateway needed `days` and wrote `JsonApiErrorWithMeta`, `toTripUpstreamError` and
+  `resolveApiError` around the helper.
+- **Failure kind.** An element the recipe left out.
+- **Change.** The recipe gains the `meta` slot:
   - Answers `satisfies UpstreamErrorAnswer`, and the map `satisfies UpstreamErrorMap`.
-  - One `UpstreamErrorTranslator` per map-and-fallback pair, beside the map.
-  - The route throws `<translator>.translate(body)`.
-  - A paragraph on the `meta` callback: parse what the upstream promises, return the parse's result
-    with ids re-encoded (never the upstream record as received), and return `undefined` to answer the
-    fallback.
-  - Line 140's `fields` becomes `source`.
+  - One `createUpstreamErrorTranslator(<MAP>, <FALLBACK>)` per map-and-fallback pair, beside the map.
+  - The route throws `translate<Service>UpstreamError(body)`.
+  - The `meta` callback parses what the upstream promises and returns the parse's result with ids
+    re-encoded, never the upstream record as received. It returns `undefined` to answer the fallback.
+  - Line 140's `fields` becomes `source`, the member the upstream document carries.
+- **Rests on.** `@zeroxsolutions/response` at the released version: the translator reads the first error,
+  and a callback's `undefined` answers the fallback.
 
 ### `plugins/gundam/skills/composing-house-packages/SKILL.md`, line 39
 
-- **Change.** The import names `defineErrorMap` and `UpstreamErrorTranslator`.
+- **Change.** The import names `defineErrorMap` and `createUpstreamErrorTranslator`, as the released
+  package exports them.
 
-### `plugins/gundam/skills/composing-a-hono-app/SKILL.md`
+### `plugins/gundam/skills/composing-a-hono-app/SKILL.md`, lines 330-409
 
-- **Defect.**
-  - Line 348 ("An entry is a plain `[ErrorClass, meta]` tuple") and line 369 ("`code` optional") allowed
-    two spellings and a code-less answer.
-  - The section offers no `meta`, which is how `resolveTripError` came to wrap the resolver.
-- **Change.**
-  - Line 49 mounts `resolver: new DomainErrorResolver(<context>Errors)`.
-  - Lines 339-370 spell every entry with `errorEntry` and show a `meta` callback reading the error's own
-    data. The `title`/`code` paragraph says both are required.
-  - Line 380 gives the dispatch order above.
-  - Lines 384-387: a rejected parse now reaches `onError` because the hook throws. The hook is still
-    passed to the constructor, and it needs the handler.
-  - Lines 397-400: the spec pattern checks membership with `<context>Errors.has(E)`. It no longer
-    resolves `Object.create(E.prototype)`, because a `meta` callback reading the class's fields
-    (`[...error.days]`) throws on an instance that has none.
+- **Reading it produced.**
+  - Line 348 ("An entry is a plain `[ErrorClass, meta]` tuple") and line 369 ("`code` optional") let a
+    map carry two spellings and a code-less answer.
+  - The section has no slot for the error's own data, so the trip service wrapped the resolver in
+    `resolveTripError` to add `meta`.
+  - The spec pattern at lines 397-400 resolves `Object.create(E.prototype)`, which holds only while no
+    answer reads the error's fields.
+- **Failure kind.** A shape that came out wrong.
+- **Change.** The recipe, in order:
+  - Every entry is `errorEntry(<Class>, { status, title, code })`, with `title` and `code` both
+    required, and a `meta` callback reading the error's own data where a client acts on it.
+  - Line 380 gives the dispatch order: `resolve`, the validation hook's rejection, a `JsonApiError`, then
+    the status.
+  - Lines 384-387 say a rejected parse reaches `onError`, because the hook throws. The hook is still
+    passed to the constructor, and needs `createErrorHandler` on the same app.
+  - The spec pattern checks membership with `<context>Errors.has(E)`, because a `meta` callback reading
+    the class's fields (`[...error.days]`) throws on an instance that has none.
+- **Rests on.**
+  - `@zeroxsolutions/server` at the released version, for the hook and the dispatch order.
+  - The map `defineErrorMap` returns is keyed by constructor, which is what membership reads.
 
 ### `plugins/gundam/skills/releasing-a-library/SKILL.md`, lines 121-123 and 334
 
-- **Defect.** "An entry that re-exports a hand-picked subset says the FOLDER was split wrong" contradicts
-  the other rule for `src/index.ts`: list every name, and stop exporting from the barrel whatever must
-  not ship. Read together, the two rules gave an internal helper no way to leave the surface, so
-  `export *` stood.
-- **Change.** The line governs code that must not reach a consumer's load, which is split into its own
-  folder and subpath. It does not govern a root listing its names: a helper that ships inside the bundle
-  but is no one's API is left off that list.
+- **Reading it produced.** "An entry that re-exports a hand-picked subset says the FOLDER was split
+  wrong" answers what a root publishes. The rule for `src/index.ts` answers the same question: list every
+  name, and stop exporting from the barrel what must not ship. With two answers, an internal helper had
+  no way off the surface, so `export *` stood in `response`, `server` and `jsonapi`.
+- **Failure kind.** One question answered by two skills.
+- **Change.**
+  - The line keeps its own artifact, the subpath: code that must not reach a consumer's load is split
+    into its own folder and subpath.
+  - For what a root lists, it names `starting-a-bounded-context` and stops.
+- **Rests on.** `packages/response/src/index.ts` and `packages/server/src/index.ts` at `561af90`, where
+  every line is an `export *`.
 
 ## Travel adoption
 
@@ -402,10 +435,8 @@ when the adoption starts. The counts are examples measured at `4804dc0`, not the
 
 | Find | Target |
 | --- | --- |
-| `rg -n 'toUpstreamError\(' packages apps -g '*.ts'` (11 files) | One `new UpstreamErrorTranslator(<MAP>, <FALLBACK>)` per pair, exported from the `entrypoints/http/error-map.ts` holding the map. It is named for the map in camelCase with `Translator` for `Errors` (`TRIP_UPSTREAM_ERRORS` becomes `tripUpstreamTranslator`). The call site becomes `throw <translator>.translate(body)`. |
+| `rg -n 'toUpstreamError\(' packages apps -g '*.ts'` (11 files) | One `createUpstreamErrorTranslator(<MAP>, <FALLBACK>)` per pair, exported from the `entrypoints/http/error-map.ts` holding the map. It is named `translate` plus the map's name in PascalCase with `Errors` made singular (`TRIP_UPSTREAM_ERRORS` becomes `translateTripUpstreamError`). The call site becomes `throw translateTripUpstreamError(body)`. |
 | `rg -n 'JsonApiErrorWithMeta\|toTripUpstreamError\|resolveApiError\|resolveTripError' packages apps -g '*.ts'` (8 files) | Deleted. The trip service's entry gains `meta: (error) => ({ days: [...error.days] })`. The gateway's `trip.days_still_planned` answer gains a `meta` callback returning `tripDaysStillPlannedMetaSchema.safeParse(upstream)`'s data, or `undefined` when it fails. |
-| `rg -n 'createDomainErrorResolver\(' packages apps -g '*.ts'` (9 files) | `new DomainErrorResolver(<map>)` |
-| `rg -n 'resolve: ' packages/*/src/entrypoints/http/app.ts` (6 files) | `resolver: new DomainErrorResolver(<map>)` |
 | `rg -n 'buildErrorDocument\(' packages apps -g '*.ts'` (10 files) | `toErrorDocument(` |
 | `rg -n 'Object\.create\(type\.prototype\)' packages -g '*error-map.spec.ts'` (3 files) | `<map>.has(type)` |
 | `rg -n 'UpstreamErrorMeta' packages apps -g '*.ts'` (2 files) | `UpstreamErrorAnswer`, and `UpstreamErrorMap<UpstreamErrorMeta>` becomes `UpstreamErrorMap` |
@@ -423,16 +454,16 @@ travel#138 then carries notification's error data as `meta` callbacks on these a
   - `toErrorObject` renders each of `detail`, `source`, `links` and `meta` when set and omits it when
     not. A detail equal to the title renders.
   - `toErrorDocument` carries `jsonapi.version` `1.1` and throws on an empty array.
-  - `DomainErrorResolver` renders an answer's `links`, `source` and `meta`. It answers `undefined` for an
-    unmapped class and for a subclass of a mapped one.
-  - `UpstreamErrorTranslator`:
+  - The resolver `createDomainErrorResolver` builds renders an answer's `links`, `source` and `meta`. It
+    answers `undefined` for an unmapped class and for a subclass of a mapped one.
+  - The translator `createUpstreamErrorTranslator` builds:
     - a mapped code;
     - an unmapped code and a missing code;
     - an answer with no callback dropping an upstream `meta`;
     - a callback's record rendering;
     - a callback's `undefined` answering the fallback.
 - **`server`**
-  - The handler asks `resolver` first.
+  - The handler asks `resolve` before the validation hook's rejection and a `JsonApiError`.
   - A validation hook rejection renders through the handler with `id` stamped, the JSON:API content
     type, and no log line.
   - The validation hook spec mounts `createErrorHandler` and asserts the same error objects and
