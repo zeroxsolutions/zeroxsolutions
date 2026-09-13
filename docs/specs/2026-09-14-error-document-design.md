@@ -28,8 +28,11 @@ The names do not follow one rule either. `toErrorObject` returns an `ErrorObject
 returns this surface's error, not an upstream one; `buildErrorDocument` does what `toErrorObject` does
 under a second verb; and `ErrorMeta` would gain a member named `meta`.
 
-This is one breaking release of `response` and `server`. Only travel consumes the current line: classify
-pins `response` `0.7.3` and affitrack `0.2.2`, both exact.
+Each package root re-exports with `export *`, so a helper that only a sibling module imports is public
+too, and nothing at the boundary says which leaving name is a value.
+
+This is one breaking release of `response`, `server` and `jsonapi`. Only travel consumes the current line:
+classify pins `response` `0.7.3` and `jsonapi` `0.8.4`, and affitrack pins `response` `0.2.2`, all exact.
 
 ## The wire document
 
@@ -69,8 +72,8 @@ export type ErrorDocument = z.infer<typeof errorDocumentSchema>;
 The top-level `meta` and `links` have no producer. They are in the schema so that `errorResponse`
 publishes the whole document and a client parsing another server's document keeps them.
 
-`JSON_API_VERSION` moves out of `serialize.ts` into `media-type.ts` and is exported, because both
-document kinds now stamp it.
+`JSON_API_VERSION` moves out of `serialize.ts` into `media-type.ts`, because both document kinds now
+stamp it. No consumer imports it, so the package root does not list it.
 
 ```ts
 // packages/response/src/errors/to-error-document.ts (was build-error-document.ts)
@@ -202,7 +205,8 @@ export class UpstreamErrorTranslator {
    contract promises is an answer the gateway does not recognise.
 
 The callback is where an upstream member survives, so it parses what the upstream promises and
-re-encodes ids for this wire. Nothing is copied through by default.
+re-encodes ids for this wire. Nothing is copied through by default. It returns what the parse produced,
+never `upstream` as received: the schema is what keeps a member the service adds later from crossing.
 
 Only the first error is read. A service answers several errors only for a rejected parse, and those
 name the service's request shape, which this surface drops like `source`.
@@ -236,24 +240,47 @@ The hook is still passed to the `OpenAPIHono` constructor, since without it `@ho
 answers its own 400. It now requires `createErrorHandler` on the same app: without the handler, hono
 answers the thrown rejection with a text 500.
 
-## What leaves the public surface
+## What each package root publishes
 
-`index.ts` re-exports every module whole, so four functions that only `jsonApiResource` and the
-document schemas call are public. A consumer calling them serializes a second way beside
-`resource.serialize`. No consumer does (0 sites in travel and in the other packages here).
+These entries stop using `export *` and list every name they publish, marked `type` where it is one:
 
-| Name | Only caller | Change |
-| --- | --- | --- |
-| `createSerializer`, `serializeResource`, `serializeCollection` | `resource.ts` | Stay in `serialize.ts`, which `index.ts` stops re-exporting |
-| `reachableResources` | `document.ts`, `document-shape.ts` | Moves out of `relationship.ts` into `reachable-resources.ts`, which `index.ts` does not re-export |
+- `response`: `src/index.ts`
+- `server`: `src/index.ts`
+- `jsonapi`: `src/index.ts` and the `./client` entry
 
-The types `serialize.ts` declares stay public, because exported signatures name them. Each moves to the
-module whose signature names it, so every module `index.ts` reaches is still re-exported whole:
+A name is listed when a consumer imports it or a published signature names it. A module keeps its
+`export` keyword wherever a sibling module imports it, because only the entry decides what leaves.
 
-- `Row` and `ResourceSerializer` move to `relationship.ts`, named by `RelatedResource`, `toOne` and
-  `toMany`.
-- `RequestedDocumentShape` moves to `document-shape.ts`, beside `DeclaredDocumentShape`.
-- `CollectionExtras` moves to `resource.ts`, named by `serializeMany`.
+Not listed (0 imports in travel, classify and the other packages here, and no published signature names
+them):
+
+| Package | Names |
+| --- | --- |
+| `response` | `createSerializer`, `serializeResource`, `serializeCollection`, `reachableResources` |
+| `response` | `resourceObjectSchema`, `resourceDocumentSchema`, `collectionDocumentSchema`, `relationshipSchema`, `relationshipsSchema` |
+| `response` | `linkSchema`, `metaSchema`, `resourceLinksSchema`, `paginationLinksSchema`, `resourceIdentifierSchema`, `jsonApiObjectSchema`, `errorSourceSchema`, `errorLinksSchema`, `errorObjectSchema`, `JSON_API_VERSION` |
+| `jsonapi` | `parseMediaType`, `isJsonApiWithDisallowedParams`, `ParsedMediaType` |
+
+Why each group leaves, or stays:
+
+- **Serializer functions and schema builders leave.** They are what `jsonApiResource` is built from. A
+  consumer calling one serializes or declares a document a second way, beside the resource's own
+  `serialize`, `document` and `collectionDocument`.
+- **Schema consts leave; their inferred types stay listed** (`Meta`, `Link`, `ResourceLinks`,
+  `ErrorObject`, `ErrorSource`, `ErrorLinks`).
+- **`errorDocumentSchema` stays listed.** `errorResponse` returns
+  `JsonApiResponse<typeof errorDocumentSchema>`, and a consumer's declaration emit names it.
+- **The two media type helpers leave.** They are `negotiateJsonApi`'s internals, and `server` calls
+  `negotiateJsonApi` alone.
+- **`jsonapi`'s client names stay.** Classify's web app imports them.
+
+`jsonapi`'s `./client` entry targets `./dist/client.js`, a file that re-exports two folders,
+`lib/deserialize/` and `lib/failure/`. The fix:
+
+- Both folders move under `src/client/`.
+- `src/client/index.ts` becomes the entry, at `./dist/client/index.js`.
+- `src/client.ts` is deleted.
+- The subpath name and its conditions do not change.
 
 ## Names
 
@@ -271,8 +298,8 @@ module whose signature names it, so every module `index.ts` reaches is still re-
 | `UpstreamErrorMeta` | `UpstreamErrorAnswer` |
 | `toUpstreamError(map, document, fallback)` | `new UpstreamErrorTranslator(map, fallback).translate(document)` |
 | `ErrorHandlerOptions.resolve` | `ErrorHandlerOptions.resolver` |
-| `createSerializer`, `serializeResource`, `serializeCollection`, `reachableResources` | not exported |
-| - | `ErrorLinks`, `errorLinksSchema`, `IErrorResolver`, `JSON_API_VERSION` |
+| the names in "What each package root publishes" | not listed by the package root |
+| - | `ErrorLinks`, `IErrorResolver` |
 
 The rules behind the table:
 
@@ -299,11 +326,10 @@ Nothing is removed or renamed, so no route mints a major:
 ## Release
 
 - **Branch.** One branch in zeroxsolutions.
-- **Commits.** `refactor(response)!` and `refactor(server)!`, each with a `BREAKING CHANGE:` footer
-  listing the names above, so the changelog carries the migration.
+- **Commits.** `refactor(response)!`, `refactor(server)!` and `refactor(jsonapi)!`, each with a
+  `BREAKING CHANGE:` footer listing the names above, so the changelog carries the migration.
 - **Release run.**
-  - `nx release` bumps `response` and `server` for the breaking change.
-  - It bumps `jsonapi` as a dependent, as it did at `0.10.2`.
+  - `nx release` bumps `response`, `server` and `jsonapi` for their breaking changes.
   - All three publish from that one run. `server` and `jsonapi` pin `response` exactly, and a second
     `response` copy in a consumer makes `instanceof JsonApiError` miss in the handler.
 - **Versions.** Read off the run.
@@ -313,9 +339,12 @@ Nothing is removed or renamed, so no route mints a major:
     - a map entry with no `title`;
     - an upstream answer with `message`;
     - a validation hook that "names every offending member in `fields`".
-  - The "Exports" section also stops listing `createSerializer` / `serializeResource` /
+  - The "Exports" section lists what the root now lists, without the document and resource-object
+    schemas, the link and identifier primitives, or `createSerializer` / `serializeResource` /
     `serializeCollection`.
   - `packages/server/README.md`: the dispatch order.
+  - `packages/jsonapi/README.md`, line 29: the root's row drops `parseMediaType` /
+    `isJsonApiWithDisallowedParams`.
 
 ## Skills (agent-plugins)
 
@@ -330,8 +359,9 @@ Each change names the line that produced the defect.
   - Answers `satisfies UpstreamErrorAnswer`, and the map `satisfies UpstreamErrorMap`.
   - One `UpstreamErrorTranslator` per map-and-fallback pair, beside the map.
   - The route throws `<translator>.translate(body)`.
-  - A paragraph on the `meta` callback: parse what the upstream promises, re-encode ids, return
-    `undefined` to answer the fallback.
+  - A paragraph on the `meta` callback: parse what the upstream promises, return the parse's result
+    with ids re-encoded (never the upstream record as received), and return `undefined` to answer the
+    fallback.
   - Line 140's `fields` becomes `source`.
 
 ### `plugins/gundam/skills/composing-house-packages/SKILL.md`, line 39
@@ -351,7 +381,19 @@ Each change names the line that produced the defect.
   - Line 380 gives the dispatch order above.
   - Lines 384-387: a rejected parse now reaches `onError` because the hook throws. The hook is still
     passed to the constructor, and it needs the handler.
-  - Line 398's spec pattern uses `new DomainErrorResolver(<context>Errors).resolve(...)`.
+  - Lines 397-400: the spec pattern checks membership with `<context>Errors.has(E)`. It no longer
+    resolves `Object.create(E.prototype)`, because a `meta` callback reading the class's fields
+    (`[...error.days]`) throws on an instance that has none.
+
+### `plugins/gundam/skills/releasing-a-library/SKILL.md`, lines 121-123 and 334
+
+- **Defect.** "An entry that re-exports a hand-picked subset says the FOLDER was split wrong" contradicts
+  the other rule for `src/index.ts`: list every name, and stop exporting from the barrel whatever must
+  not ship. Read together, the two rules gave an internal helper no way to leave the surface, so
+  `export *` stood.
+- **Change.** The line governs code that must not reach a consumer's load, which is split into its own
+  folder and subpath. It does not govern a root listing its names: a helper that ships inside the bundle
+  but is no one's API is left off that list.
 
 ## Travel adoption
 
@@ -365,6 +407,7 @@ when the adoption starts. The counts are examples measured at `4804dc0`, not the
 | `rg -n 'createDomainErrorResolver\(' packages apps -g '*.ts'` (9 files) | `new DomainErrorResolver(<map>)` |
 | `rg -n 'resolve: ' packages/*/src/entrypoints/http/app.ts` (6 files) | `resolver: new DomainErrorResolver(<map>)` |
 | `rg -n 'buildErrorDocument\(' packages apps -g '*.ts'` (10 files) | `toErrorDocument(` |
+| `rg -n 'Object\.create\(type\.prototype\)' packages -g '*error-map.spec.ts'` (3 files) | `<map>.has(type)` |
 | `rg -n 'UpstreamErrorMeta' packages apps -g '*.ts'` (2 files) | `UpstreamErrorAnswer`, and `UpstreamErrorMap<UpstreamErrorMeta>` becomes `UpstreamErrorMap` |
 | `rg -n -U 'toEqual\(\{\s*errors' packages apps -g '*.ts'` (26 sites) | The body gains `jsonapi: { version: '1.1' }`. A validation 400 or 422 also gains `id: expect.any(String)`. |
 | ``rg -n 'No `jsonapi` member' packages apps -g '*.ts'`` (2 sites) | The comment is deleted, since it describes the document before this release. |
@@ -375,8 +418,6 @@ travel#138 then carries notification's error data as `meta` callbacks on these a
 ## Tests
 
 - **`response`**
-  - The package root exports none of `createSerializer`, `serializeResource`, `serializeCollection`
-    and `reachableResources`. Nothing else fails if a later `export *` brings them back.
   - The error document schema accepts a link object under `links.about` and `links.type`, and a top-level
     `meta`, `links` and `jsonapi`.
   - `toErrorObject` renders each of `detail`, `source`, `links` and `meta` when set and omits it when
@@ -394,5 +435,5 @@ travel#138 then carries notification's error data as `meta` callbacks on these a
   - The handler asks `resolver` first.
   - A validation hook rejection renders through the handler with `id` stamped, the JSON:API content
     type, and no log line.
-  - The validation hook spec mounts `createErrorHandler` and asserts the same bodies plus `id` and
-    `jsonapi`.
+  - The validation hook spec mounts `createErrorHandler` and asserts the same error objects and
+    statuses. The `id` is asserted once, in the handler spec.
