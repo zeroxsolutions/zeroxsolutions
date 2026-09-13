@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/response",
-  "version": "0.11.4",
+  "version": "0.12.0",
   "private": false,
   "type": "module",
   "sideEffects": false,
