@@ -1,3 +1,27 @@
+## 0.3.0 (2026-09-13)
+
+### 💅 Refactors
+
+- ⚠️  **server:** render a rejected request through the error handler ([59b6f32](https://github.com/zeroxsolutions/zeroxsolutions/commit/59b6f32))
+
+### ⚠️  Breaking Changes
+
+- **server:** render a rejected request through the error handler  ([59b6f32](https://github.com/zeroxsolutions/zeroxsolutions/commit/59b6f32))
+  `createValidationHook` throws the rejection instead of
+  answering it, so an app passing it to `OpenAPIHono` also needs
+  `createErrorHandler` as its `onError`; without one hono answers the
+  rejection with a text 500. The hook's type is now
+  `Hook<unknown, E, string, undefined>`. The handler asks `resolve` before
+  it renders the rejection, so a `resolve` answering every error now
+  answers validation failures too. Where `requestId` is configured, a
+  validation 400 or 422 carries it as each error object's `id`, and every
+  error document the handler renders carries `jsonapi: { version: '1.1' }`.
+
+### ❤️ Thank You
+
+- Claude Sonnet 5
+- Lương Văn Tú
+
 ## 0.2.4 (2026-09-13)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.

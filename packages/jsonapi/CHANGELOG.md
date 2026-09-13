@@ -1,3 +1,22 @@
+## 0.11.0 (2026-09-13)
+
+### 💅 Refactors
+
+- ⚠️  **jsonapi:** list the names each entry publishes ([3746762](https://github.com/zeroxsolutions/zeroxsolutions/commit/3746762))
+
+### ⚠️  Breaking Changes
+
+- **jsonapi:** list the names each entry publishes  ([3746762](https://github.com/zeroxsolutions/zeroxsolutions/commit/3746762))
+  the root no longer exports `parseMediaType`,
+  `isJsonApiWithDisallowedParams` or `ParsedMediaType`; `negotiateJsonApi`
+  is the negotiation decision. `./client` publishes the same names as
+  before, from `dist/client/index.js`.
+
+### ❤️ Thank You
+
+- Claude Sonnet 5
+- Lương Văn Tú
+
 ## 0.10.4 (2026-09-13)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.

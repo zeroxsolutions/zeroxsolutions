@@ -1,3 +1,44 @@
+## 0.12.0 (2026-09-13)
+
+### 💅 Refactors
+
+- ⚠️  **response:** list the names the package root publishes ([7b8a95d](https://github.com/zeroxsolutions/zeroxsolutions/commit/7b8a95d))
+- ⚠️  **response:** answer mapped errors with links and meta ([b78bc08](https://github.com/zeroxsolutions/zeroxsolutions/commit/b78bc08))
+- ⚠️  **response:** render every member of a JSON:API error object ([ca0c551](https://github.com/zeroxsolutions/zeroxsolutions/commit/ca0c551))
+
+### ⚠️  Breaking Changes
+
+- **response:** list the names the package root publishes  ([7b8a95d](https://github.com/zeroxsolutions/zeroxsolutions/commit/7b8a95d))
+  the root no longer exports `createSerializer`,
+  `serializeResource`, `serializeCollection`, `reachableResources`,
+  `resourceObjectSchema`, `resourceDocumentSchema`,
+  `collectionDocumentSchema`, `relationshipSchema`, `relationshipsSchema`,
+  `linkSchema`, `metaSchema`, `resourceLinksSchema`, `paginationLinksSchema`,
+  `resourceIdentifierSchema`, `jsonApiObjectSchema`, `errorSourceSchema` or
+  `errorObjectSchema`. Their inferred types stay listed. A resource's own
+  `document`, `collectionDocument`, `serialize` and `serializeMany` declare
+  and render its documents; the schema consts have no public replacement.
+- **response:** answer mapped errors with links and meta  ([b78bc08](https://github.com/zeroxsolutions/zeroxsolutions/commit/b78bc08))
+  `ErrorMeta` is `DomainErrorAnswer`, whose `code` is
+  required. `defineErrorMap` takes `DomainErrorEntry` objects, which
+  `errorEntry(type, answer)` builds, in place of `[type, meta]` tuples.
+  `ErrorMap<TMeta>` is `DomainErrorMap`, and `UpstreamErrorMap` takes no
+  type argument. `UpstreamErrorMeta` is `UpstreamErrorAnswer`, and
+  `toUpstreamError(map, document, fallback)` is
+  `createUpstreamErrorTranslator(map, fallback)(document)`.
+- **response:** render every member of a JSON:API error object  ([ca0c551](https://github.com/zeroxsolutions/zeroxsolutions/commit/ca0c551))
+  `buildErrorDocument` is `toErrorDocument`, and the
+  document it renders carries `jsonapi: { version: '1.1' }`.
+  `ErrorCodeMeta` is `ErrorStatus`; `ErrorRegistry` and `ErrorLike` are
+  removed. An error object's `links.about` and `links.type` are link values
+  rather than strings. A `JsonApiError` whose `detail` equals its `title`
+  now renders that `detail`.
+
+### ❤️ Thank You
+
+- Claude Sonnet 5
+- Lương Văn Tú
+
 ## 0.11.4 (2026-09-13)
 
 This was a version bump only for @zeroxsolutions/response to align it with other projects, there were no code changes.
