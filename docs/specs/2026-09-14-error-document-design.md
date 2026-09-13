@@ -236,6 +236,25 @@ The hook is still passed to the `OpenAPIHono` constructor, since without it `@ho
 answers its own 400. It now requires `createErrorHandler` on the same app: without the handler, hono
 answers the thrown rejection with a text 500.
 
+## What leaves the public surface
+
+`index.ts` re-exports every module whole, so four functions that only `jsonApiResource` and the
+document schemas call are public. A consumer calling them serializes a second way beside
+`resource.serialize`. No consumer does (0 sites in travel and in the other packages here).
+
+| Name | Only caller | Change |
+| --- | --- | --- |
+| `createSerializer`, `serializeResource`, `serializeCollection` | `resource.ts` | Stay in `serialize.ts`, which `index.ts` stops re-exporting |
+| `reachableResources` | `document.ts`, `document-shape.ts` | Moves out of `relationship.ts` into `reachable-resources.ts`, which `index.ts` does not re-export |
+
+The types `serialize.ts` declares stay public, because exported signatures name them. Each moves to the
+module whose signature names it, so every module `index.ts` reaches is still re-exported whole:
+
+- `Row` and `ResourceSerializer` move to `relationship.ts`, named by `RelatedResource`, `toOne` and
+  `toMany`.
+- `RequestedDocumentShape` moves to `document-shape.ts`, beside `DeclaredDocumentShape`.
+- `CollectionExtras` moves to `resource.ts`, named by `serializeMany`.
+
 ## Names
 
 | Before | After |
@@ -252,6 +271,7 @@ answers the thrown rejection with a text 500.
 | `UpstreamErrorMeta` | `UpstreamErrorAnswer` |
 | `toUpstreamError(map, document, fallback)` | `new UpstreamErrorTranslator(map, fallback).translate(document)` |
 | `ErrorHandlerOptions.resolve` | `ErrorHandlerOptions.resolver` |
+| `createSerializer`, `serializeResource`, `serializeCollection`, `reachableResources` | not exported |
 | - | `ErrorLinks`, `errorLinksSchema`, `IErrorResolver`, `JSON_API_VERSION` |
 
 The rules behind the table:
@@ -293,6 +313,8 @@ Nothing is removed or renamed, so no route mints a major:
     - a map entry with no `title`;
     - an upstream answer with `message`;
     - a validation hook that "names every offending member in `fields`".
+  - The "Exports" section also stops listing `createSerializer` / `serializeResource` /
+    `serializeCollection`.
   - `packages/server/README.md`: the dispatch order.
 
 ## Skills (agent-plugins)
@@ -353,6 +375,8 @@ travel#138 then carries notification's error data as `meta` callbacks on these a
 ## Tests
 
 - **`response`**
+  - The package root exports none of `createSerializer`, `serializeResource`, `serializeCollection`
+    and `reachableResources`. Nothing else fails if a later `export *` brings them back.
   - The error document schema accepts a link object under `links.about` and `links.type`, and a top-level
     `meta`, `links` and `jsonapi`.
   - `toErrorObject` renders each of `detail`, `source`, `links` and `meta` when set and omits it when
