@@ -1,14 +1,15 @@
-import type { ErrorClass, ErrorMap } from './error-map.js';
-import type { ErrorSource } from './errors/error-document.js';
+import type { DomainErrorMap, ErrorClass } from './error-map.js';
+import type { ErrorLinks, ErrorSource } from './errors/error-document.js';
+import type { ErrorStatus } from './errors/error-registry.js';
 import type { ResolvedError } from './errors/resolved-error.js';
+import type { Meta } from './primitives.js';
 
-/** The wire metadata a transport maps a domain-error class to. */
-export interface ErrorMeta<E extends Error = Error> {
-  /** The HTTP status this error type answers with. */
-  status: number;
-  title: string;
-  /** The machine-readable `code`; omit to render no `code` member on the wire. */
-  code?: string;
+/** What a transport renders for one domain-error class. */
+export interface DomainErrorAnswer<E extends Error = Error> extends ErrorStatus {
+  /** This transport's own word for the failure, which a client switches on. */
+  code: string;
+  /** A page about this occurrence, and a page about its type of problem. */
+  links?: ErrorLinks;
   /**
    * The request slot to blame, read off the raised error - omit to render no `source` member.
    *
@@ -16,46 +17,52 @@ export interface ErrorMeta<E extends Error = Error> {
    * parameter, and which member of the standard's `source` carries that is what this transport decides.
    */
   source?: (error: E) => ErrorSource;
+  /** The data a client acts on, read off the raised error - omit to render no `meta` member. */
+  meta?: (error: E) => Meta;
+}
+
+/** One entry of a domain error map: the class it answers for, and that answer. */
+export interface DomainErrorEntry {
+  readonly type: ErrorClass;
+  readonly answer: DomainErrorAnswer;
+}
+
+/** One entry of that map, inferring the error type so its `source` and `meta` read the members that class has. */
+export function errorEntry<E extends Error>(type: ErrorClass<E>, answer: DomainErrorAnswer<E>): DomainErrorEntry {
+  // The map is keyed by constructor identity and only ever read back through that key, so the answer declared here is
+  // only ever handed an instance of `type`.
+  return { type, answer: answer as DomainErrorAnswer };
 }
 
 /** Builds a transport's type-keyed error map - the one place deciding how each error type answers on the wire. */
-export function defineErrorMap(entries: Iterable<readonly [ErrorClass, ErrorMeta]>): ErrorMap<ErrorMeta> {
-  return new Map(entries);
-}
-
-/** One entry of that map, inferring the error type so its `source` reads the members that class actually has. */
-export function errorEntry<E extends Error>(
-  type: ErrorClass<E>,
-  meta: ErrorMeta<E>,
-): readonly [ErrorClass, ErrorMeta] {
-  // The map is keyed by constructor identity and only ever read back through that key, so the pair declared here is
-  // the pair the resolver hands the error to.
-  return [type, meta as ErrorMeta];
+export function defineErrorMap(entries: Iterable<DomainErrorEntry>): DomainErrorMap {
+  return new Map(Array.from(entries, ({ type, answer }) => [type, answer] as const));
 }
 
 /**
- * A `createErrorHandler` `resolve` hook mapping a raised error by its constructor identity - a hit renders
- * the registered `{ status, title, code?, source? }` with the error's `message` as `detail`, a miss returns
- * `undefined` so an unregistered type falls through to a generic 500.
+ * A `createErrorHandler` `resolve` hook mapping a raised error by its constructor identity - a hit renders the entry's
+ * answer with the error's `message` as `detail`, a miss returns `undefined` so an unregistered type falls through to a
+ * generic 500.
  */
-export function createDomainErrorResolver(
-  registry: ErrorMap<ErrorMeta>,
-): (err: Error) => ResolvedError | undefined {
-  return (err) => {
-    const meta = registry.get(err.constructor as ErrorClass);
-    if (!meta) {
+export function createDomainErrorResolver(map: DomainErrorMap): (error: Error) => ResolvedError | undefined {
+  return (error) => {
+    const answer = map.get(error.constructor as ErrorClass);
+    if (!answer) {
       return undefined;
     }
-    const source = meta.source?.(err);
+    const source = answer.source?.(error);
+    const meta = answer.meta?.(error);
     return {
-      status: meta.status,
+      status: answer.status,
       errors: [
         {
-          status: String(meta.status),
-          ...(meta.code !== undefined ? { code: meta.code } : {}),
-          title: meta.title,
-          detail: err.message,
+          ...(answer.links !== undefined ? { links: answer.links } : {}),
+          status: String(answer.status),
+          code: answer.code,
+          title: answer.title,
+          detail: error.message,
           ...(source !== undefined ? { source } : {}),
+          ...(meta !== undefined ? { meta } : {}),
         },
       ],
     };

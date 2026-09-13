@@ -6,12 +6,6 @@ class ThingNotFound extends Error {
   }
 }
 
-class ThingConflict extends Error {
-  constructor() {
-    super('Thing already exists.');
-  }
-}
-
 /** Carries the request slot it refused, the way a query parser's error carries the parameter it read. */
 class ThingRefused extends Error {
   constructor(readonly parameter: string) {
@@ -19,72 +13,81 @@ class ThingRefused extends Error {
   }
 }
 
+/** Carries the data a client acts on, the way a trip that cannot shrink names the days still planned. */
+class ThingStillHeld extends Error {
+  constructor(readonly holders: readonly string[]) {
+    super('The thing is still held.');
+  }
+}
+
+/** A subclass of a mapped class. */
+class ThingNotFoundAgain extends ThingNotFound {}
+
 /** Not registered - stands in for a programming bug or a forgotten registration. */
 class UnmappedFailure extends Error {}
 
-describe('defineErrorMap', () => {
-  it('builds a Map keyed on the error class', () => {
-    const map = defineErrorMap([[ThingNotFound, { status: 404, title: 'Not Found', code: 'thing.not_found' }]]);
-    expect(map.get(ThingNotFound)).toEqual({ status: 404, title: 'Not Found', code: 'thing.not_found' });
-  });
-});
+const resolve = createDomainErrorResolver(
+  defineErrorMap([
+    errorEntry(ThingNotFound, { status: 404, title: 'Not Found', code: 'thing.not_found' }),
+    errorEntry(ThingRefused, {
+      status: 400,
+      title: 'Bad Request',
+      code: 'thing.refused',
+      source: ({ parameter }) => ({ parameter }),
+    }),
+    errorEntry(ThingStillHeld, {
+      status: 409,
+      title: 'Conflict',
+      code: 'thing.still_held',
+      links: { type: 'https://example.com/problems/still-held' },
+      meta: ({ holders }) => ({ holders: [...holders] }),
+    }),
+  ]),
+);
 
 describe('createDomainErrorResolver', () => {
-  const resolve = createDomainErrorResolver(
-    defineErrorMap([
-      [ThingNotFound, { status: 404, title: 'Not Found', code: 'thing.not_found' }],
-      [ThingConflict, { status: 409, title: 'Conflict' }], // no code - a transport that omits codes
-    ]),
-  );
-
-  it('resolves a registered error to its mapped status + a JSON:API error object', () => {
-    expect(resolve(new ThingNotFound())).toEqual({
+  it('renders a mapped error with its message as detail, and no member its answer leaves out', () => {
+    expect(resolve(new ThingNotFound())).toStrictEqual({
       status: 404,
       errors: [{ status: '404', code: 'thing.not_found', title: 'Not Found', detail: 'Thing not found.' }],
     });
   });
 
-  it('omits the wire code when the registry entry declares none', () => {
-    const resolved = resolve(new ThingConflict());
-    expect(resolved).toEqual({
-      status: 409,
-      errors: [{ status: '409', title: 'Conflict', detail: 'Thing already exists.' }],
-    });
-    expect(resolved?.errors[0]).not.toHaveProperty('code');
-  });
-
-  it('returns undefined for an unregistered error type (→ generic 500 at the handler)', () => {
-    expect(resolve(new UnmappedFailure('boom'))).toBeUndefined();
-  });
-
-  it('discriminates by exact constructor identity, not by message or ancestry', () => {
-    expect(resolve(new Error('Thing not found.'))).toBeUndefined();
-  });
-
-  it('renders no `source` for an entry that declares none', () => {
-    expect(resolve(new ThingNotFound())?.errors[0]).not.toHaveProperty('source');
-  });
-});
-
-describe('an entry that names the request slot it blames', () => {
-  const resolve = createDomainErrorResolver(
-    defineErrorMap([
-      errorEntry(ThingRefused, {
-        status: 400,
-        title: 'Bad Request',
-        code: 'thing.refused',
-        source: ({ parameter }) => ({ parameter }),
-      }),
-    ]),
-  );
-
-  it('renders it under `source`, so a client reads the slot rather than parsing `detail`', () => {
-    expect(resolve(new ThingRefused('sort'))?.errors[0]).toEqual({
+  it('renders the request slot an answer reads off the error under `source`', () => {
+    expect(resolve(new ThingRefused('sort'))?.errors[0]).toStrictEqual({
       status: '400',
       code: 'thing.refused',
       title: 'Bad Request',
       detail: 'The parameter "sort" was refused.',
       source: { parameter: 'sort' },
     });
+  });
+
+  it('renders the links an answer declares, and the data it reads off the error under `meta`', () => {
+    expect(resolve(new ThingStillHeld(['a', 'b']))?.errors[0]).toStrictEqual({
+      links: { type: 'https://example.com/problems/still-held' },
+      status: '409',
+      code: 'thing.still_held',
+      title: 'Conflict',
+      detail: 'The thing is still held.',
+      meta: { holders: ['a', 'b'] },
+    });
+  });
+
+  it('answers undefined for a class the map does not name, so the handler renders a 500', () => {
+    expect(resolve(new UnmappedFailure('boom'))).toBeUndefined();
+  });
+
+  it('answers undefined for a subclass of a mapped class, because the lookup is identity', () => {
+    expect(resolve(new ThingNotFoundAgain())).toBeUndefined();
+  });
+});
+
+describe('defineErrorMap', () => {
+  it('takes an entry only as errorEntry builds it, and an answer only with a code', () => {
+    // @ts-expect-error - a tuple is not an entry
+    defineErrorMap([[ThingNotFound, { status: 404, title: 'Not Found', code: 'thing.not_found' }]]);
+    // @ts-expect-error - an answer without a code publishes a failure a client cannot switch on
+    errorEntry(ThingNotFound, { status: 404, title: 'Not Found' });
   });
 });
