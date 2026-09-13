@@ -1,6 +1,6 @@
 # @zeroxsolutions/mail
 
-The mail seam: a composed message, the port that sends it, its typed failure, and the Cloudflare
+The mail seam: a composed message, the port that sends it, its typed refusals, and the Cloudflare
 Email Sending adapter behind that port.
 
 What it does not own is the reason mail exists at all - templates, message keys, locales, delivery
@@ -48,16 +48,32 @@ its spec runs under node with a fake. `@cloudflare/workers-types` is an optional
 that never imports `./cloudflare` does not need it installed.
 
 Cloudflare refuses a recipient the account has not onboarded. That is the account's own sending
-state and not something this package can check, so it surfaces as a refusal like any other.
+state and not something this package can check, so it surfaces as `MailRecipientNotAllowed`.
 
-## Failure
+## Refusals
 
-`MailSendFailed` is a plain `Error` subclass - no wire status, no code, no envelope. A transport maps
-it to a status by type.
+A refusal is one plain `Error` subclass per meaning a caller acts on differently - no wire status, no
+code, no envelope. A caller maps them by class.
 
-**Its `cause` often names the recipient** ("no such mailbox mai@example.com", "sender address not
-verified"), so a caller logs the `messageId` and the class, never `cause` and never `String(error)`.
-The class's own `message` is a constant for exactly this reason, and a spec holds it that way.
+| Class | What happened |
+| --- | --- |
+| `MailRecipientSuppressed` | the recipient is on the provider's suppression list |
+| `MailRecipientNotAllowed` | the account may not send to this recipient |
+| `MailSenderNotVerified` | the sending address or its domain is not verified |
+| `MailMessageRejected` | the message as composed breaks a provider rule; resending it unchanged fails again |
+| `MailRateLimited` | the provider is throttling the send rate |
+| `MailDailyLimitExceeded` | the daily sending quota is spent |
+| `MailDeliveryFailed` | the provider could not deliver the message |
+| `MailProviderUnavailable` | the provider failed on its own side |
+| `MailSendFailed` | a refusal none of the above names |
+
+The Cloudflare adapter translates every `code` the Email Sending binding documents onto one of these
+through one table, and a code it does not know raises `MailSendFailed`. Each class extends `Error`
+directly, so a caller catching `MailSendFailed` alone sees only the refusals nothing else names.
+
+**The `cause` often names the recipient** ("no such mailbox mai@example.com"), so a caller logs the
+class, never `cause` and never `String(error)`. Every class's own `message` is a constant for exactly
+this reason, and a spec holds it that way.
 
 ## Building & testing
 

@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "The mail seam: a composed message, the port that sends it, its typed failure, and the Cloudflare Email Sending adapter behind that port. Knows nothing of templates, locales or delivery records - those stay in the product.",
+  "description": "The mail seam: a composed message, the port that sends it, its typed refusals, and the Cloudflare Email Sending adapter behind that port. Knows nothing of templates, locales or delivery records - those stay in the product.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",

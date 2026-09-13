@@ -23,16 +23,6 @@ export interface SendMailResult {
   readonly messageId: string;
 }
 
-/**
- * Raised when the provider refuses a message. The refusal itself is the `cause` and often names the
- * recipient, so a caller logs `messageId` and this class - never `cause`, and never `String(error)`.
- */
-export class MailSendFailed extends Error {
-  constructor(options?: ErrorOptions) {
-    super('The mail provider refused the message', options);
-  }
-}
-
 /** Sends one composed message. The only seam a product substitutes to send mail. */
 export interface IMailSender {
   send(message: MailMessage): Promise<SendMailResult>;
