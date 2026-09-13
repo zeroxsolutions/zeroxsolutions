@@ -22,14 +22,24 @@ export class QueueConsumer<Body> {
       let decoding: QueueDecoding<Body>;
       try {
         decoding = this.decoder.decode(message.body);
-        if (decoding.outcome === 'decoded') await this.handler.handle(decoding.body, message);
       } catch (error) {
         message.retry();
-        this.handler.failed(message, error);
+        this.handler.failed(message, { stage: 'decoding', error });
+        continue;
+      }
+      if (decoding.outcome !== 'decoded') {
+        message.ack();
+        this.handler.rejected(message, decoding);
+        continue;
+      }
+      try {
+        await this.handler.handle(decoding.body, message);
+      } catch (error) {
+        message.retry();
+        this.handler.failed(message, { stage: 'handling', body: decoding.body, error });
         continue;
       }
       message.ack();
-      if (decoding.outcome !== 'decoded') this.handler.rejected(message, decoding);
     }
   }
 }

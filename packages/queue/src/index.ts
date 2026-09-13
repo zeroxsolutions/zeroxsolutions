@@ -5,6 +5,7 @@ export type {
   IQueueHandler,
   QueueDecodeIssue,
   QueueDecoding,
+  QueueFailure,
   QueueMessage,
   QueueRejection,
 } from './lib/consumer/port.js';

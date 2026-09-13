@@ -1,4 +1,4 @@
-import type { IQueueDecoder, IQueueHandler, QueueDecoding, QueueMessage, QueueRejection } from './port.js';
+import type { IQueueDecoder, IQueueHandler, QueueDecoding, QueueFailure, QueueMessage, QueueRejection } from './port.js';
 import { QueueConsumer } from './queue-consumer.js';
 
 /** A message that settles the way the platform does: the first `ack` or `retry` wins, and later calls are ignored. */
@@ -41,7 +41,7 @@ const textDecoder: IQueueDecoder<string> = {
 class RecordingHandler implements IQueueHandler<string> {
   readonly handled: string[] = [];
   readonly rejections: { id: string; rejection: QueueRejection }[] = [];
-  readonly failures: { id: string; error: unknown }[] = [];
+  readonly failures: { id: string; failure: QueueFailure<string> }[] = [];
 
   async handle(body: string): Promise<void> {
     if (body === 'fail') throw new Error('handler broke');
@@ -52,8 +52,8 @@ class RecordingHandler implements IQueueHandler<string> {
     this.rejections.push({ id: message.id, rejection });
   }
 
-  failed(message: QueueMessage, error: unknown): void {
-    this.failures.push({ id: message.id, error });
+  failed(message: QueueMessage, failure: QueueFailure<string>): void {
+    this.failures.push({ id: message.id, failure });
   }
 }
 
@@ -74,14 +74,17 @@ describe('QueueConsumer', () => {
     expect(handler.handled).toEqual(['hello']);
   });
 
-  it('retries a message whose handler threw, and reports what was thrown', async () => {
+  it('retries a message whose handler threw, and reports the handling stage with the decoded body', async () => {
     const handler = new RecordingHandler();
     const message = new FakeMessage('m1', { text: 'fail' });
 
     await new QueueConsumer(textDecoder, handler).consume([message]);
 
     expect(message.settlement).toBe('retry');
-    expect(handler.failures).toEqual([{ id: 'm1', error: new Error('handler broke') }]);
+    // `'fail'`, not `{ text: 'fail' }`: the body a failure is named by is the one the handler was handed.
+    expect(handler.failures).toStrictEqual([
+      { id: 'm1', failure: { stage: 'handling', body: 'fail', error: new Error('handler broke') } },
+    ]);
   });
 
   it('still handles and acks the messages behind one that failed', async () => {
@@ -117,14 +120,17 @@ describe('QueueConsumer', () => {
     expect(handler.rejections).toEqual([{ id: 'm1', rejection: { outcome: 'ignored', type: 'billing.invoice.paid' } }]);
   });
 
-  it('retries a message whose decoder threw, and reports what was thrown', async () => {
+  it('retries a message whose decoder threw, and reports the decoding stage with no body', async () => {
     const handler = new RecordingHandler();
     const message = new FakeMessage('m1', 'explode');
 
     await new QueueConsumer(textDecoder, handler).consume([message]);
 
     expect(message.settlement).toBe('retry');
-    expect(handler.failures).toEqual([{ id: 'm1', error: new Error('decoder broke') }]);
+    // Strict, so a `body` key left `undefined` fails too: there is no decoded body to carry.
+    expect(handler.failures).toStrictEqual([
+      { id: 'm1', failure: { stage: 'decoding', error: new Error('decoder broke') } },
+    ]);
   });
 
   it('acks a rejected message before reporting it, so a throwing hook leaves it settled', async () => {

@@ -41,7 +41,14 @@ it into classes by. Log the class, never `cause` or `String(cause)` - the refusa
 A product writes two classes for a queue and hands the batch to `QueueConsumer`:
 
 ```ts
-import { QueueConsumer, SchemaQueueDecoder, type IQueueHandler, type QueueMessage, type QueueRejection } from '@zeroxsolutions/queue';
+import {
+  QueueConsumer,
+  SchemaQueueDecoder,
+  type IQueueHandler,
+  type QueueFailure,
+  type QueueMessage,
+  type QueueRejection,
+} from '@zeroxsolutions/queue';
 
 const signUpSchema = z.object({ userId: z.string() });
 type SignUp = z.infer<typeof signUpSchema>;
@@ -57,11 +64,13 @@ class WelcomeQueueHandler implements IQueueHandler<SignUp> {
     logger.error('welcome.message.rejected {queueMessageId} {rejection}', { queueMessageId: message.id, rejection });
   }
 
-  failed(message: QueueMessage, error: unknown): void {
-    logger.error('welcome.message.failed {queueMessageId} {error}', {
-      queueMessageId: message.id,
-      error: error instanceof Error ? error.name : typeof error,
-    });
+  failed(message: QueueMessage, failure: QueueFailure<SignUp>): void {
+    const error = failure.error instanceof Error ? failure.error.name : typeof failure.error;
+    if (failure.stage === 'decoding') {
+      logger.error('welcome.message.decode_failed {queueMessageId} {error}', { queueMessageId: message.id, error });
+      return;
+    }
+    logger.error('welcome.message.failed {userId} {error}', { userId: failure.body.userId, error });
   }
 }
 
@@ -78,10 +87,13 @@ export const welcome: ExportedHandlerQueueHandler<Env, unknown> = async (batch, 
 | decoded, and `handle` resolved | `ack` | nothing - `handle` logs its own outcome |
 | `ignored` - the decoder does not claim it | `ack` | `rejected` |
 | `malformed` - it will never become readable | `ack` | `rejected` |
-| `decode` or `handle` threw | `retry` | `failed` |
+| `decode` or `handle` threw | `retry` | `failed`, with the stage that threw |
 
 A failing message is retried on its own, so the messages behind it in the batch are still handled.
 Messages run one at a time, in batch order.
+
+`failed` is told which stage threw. A `handling` failure carries the decoded body, so its line can name
+what the body identifies; a `decoding` failure has no body, only the message and its `id`.
 
 The hooks run after the message is settled. A hook that throws rejects `consume`, and the platform
 redelivers the messages it had not reached yet.
