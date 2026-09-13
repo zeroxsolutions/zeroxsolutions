@@ -52,7 +52,19 @@ export interface JsonApiResource<A extends ZodObject> extends RelatedResource {
   ): Promise<CollectionDocument<output<A>>>;
 }
 
-const NO_REQUEST = Symbol('no requested shape');
+/**
+ * How many requested shapes one resource keeps a serializer for. The shape is spelled by the caller's
+ * query, so past this bound a serializer is built for the call and not kept.
+ */
+const MAX_KEPT_SERIALIZERS = 64;
+
+/**
+ * The cache key for a requested shape: its content, not its identity. A route parses a fresh object on
+ * every request, so an identity key keeps one serializer per request for the life of the process.
+ */
+function shapeKey(requested: RequestedDocumentShape | undefined): string {
+  return JSON.stringify([requested?.fields ?? null, requested?.include ?? null]);
+}
 
 /** Declares a JSON:API resource type - its `type`, the schema of its `attributes`, and its relationships. */
 export function jsonApiResource<A extends ZodObject>(
@@ -63,7 +75,7 @@ export function jsonApiResource<A extends ZodObject>(
   const relationships = options.relationships ?? {};
   // The attribute keys ARE the projection, so a row member the schema does not declare never reaches the wire.
   const projection = Object.fromEntries(Object.keys(attributes.shape).map((name) => [name, 1] as const));
-  const serializers = new Map<RequestedDocumentShape | typeof NO_REQUEST, ResourceSerializer>();
+  const serializers = new Map<string, ResourceSerializer>();
   let object: ZodType | undefined;
   let one: ZodType<ResourceDocument<output<A>>> | undefined;
   let many: ZodType<CollectionDocument<output<A>>> | undefined;
@@ -82,7 +94,7 @@ export function jsonApiResource<A extends ZodObject>(
       return (many ??= collectionDocumentSchema<output<A>>(resource));
     },
     serializerFor(requested?: RequestedDocumentShape): ResourceSerializer {
-      const key = requested ?? NO_REQUEST;
+      const key = shapeKey(requested);
       const built = serializers.get(key);
       if (built) return built;
       const relators = Object.fromEntries(
@@ -97,7 +109,7 @@ export function jsonApiResource<A extends ZodObject>(
         ]),
       );
       const serializer = createSerializer(type, { projection, relators }, requested);
-      serializers.set(key, serializer);
+      if (serializers.size < MAX_KEPT_SERIALIZERS) serializers.set(key, serializer);
       return serializer;
     },
     serialize(row: Row, requested?: RequestedDocumentShape): Promise<ResourceDocument<output<A>>> {

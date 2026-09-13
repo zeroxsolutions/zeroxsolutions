@@ -64,6 +64,33 @@ describe('one requested shape reaches the whole document', () => {
   });
 });
 
+describe('the serializers a resource keeps', () => {
+  it('serves two requests asking for the same shape from one serializer', () => {
+    // A route parses a new query object on every request, so a cache keyed by that object's identity
+    // would keep one serializer per request for the life of the process.
+    expect(students.serializerFor({ fields: { orgs: ['name'] }, include: ['org'] })).toBe(
+      students.serializerFor({ fields: { orgs: ['name'] }, include: ['org'] }),
+    );
+  });
+
+  it('stops keeping serializers past a bound on the shapes asked for, and still serializes', async () => {
+    // Each shape is a different fieldset, as a caller spelling its own query can send without end.
+    const tags = jsonApiResource('tags', z.object({ label: z.string() }));
+    const shape = (n: number): { fields: Record<string, string[]> } => ({ fields: { tags: ['label', `x${n}`] } });
+    let kept = 0;
+    while (kept < 1000 && tags.serializerFor(shape(kept)) === tags.serializerFor(shape(kept))) kept += 1;
+
+    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeLessThan(1000);
+    expect(wire(await tags.serialize({ id: 't1', label: 'hiking' }, shape(kept))).data).toEqual({
+      type: 'tags',
+      id: 't1',
+      attributes: { label: 'hiking' },
+      relationships: {},
+    });
+  });
+});
+
 describe('two resources naming each other', () => {
   // One side of the pair carries an explicit type: tsc infers neither from the other (TS7022).
   const classAttributes = z.object({ name: z.string() });
