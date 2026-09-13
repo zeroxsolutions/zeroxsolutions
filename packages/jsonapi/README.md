@@ -4,10 +4,10 @@ The [JSON:API v1.1](https://jsonapi.org/) halves that are **not** a response bod
 on the request, and document deserialization on the client.
 
 Everything a server puts *in* a response - the document schemas, the serializers, the `errors[]`
-document, the central `onError` - is `@zeroxsolutions/response`, beside the plain-projection
-spelling of the same three descriptors. The **query families** are `@zeroxsolutions/query`, whose
-`/jsonapi` subpath speaks this standard's spelling (`page[limit]`, a comma-separated `sort`, the
-labelled `filter` grammar) over a permit-list it shares with the plain-JSON spelling.
+document - is `@zeroxsolutions/response`, and the central `onError` that renders it is
+`@zeroxsolutions/server`. The **query families** are `@zeroxsolutions/query`, which speaks this
+standard's spelling (`page[limit]`, a comma-separated `sort`, the labelled `filter` grammar,
+`fields[TYPE]` and `include`).
 
 Three packages for one standard, split by which side of the exchange each serves: what the client
 asks for, what the server answers, and what the caller may address.

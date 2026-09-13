@@ -1,8 +1,9 @@
 # @zeroxsolutions/source
 
 Nx monorepo of the house libraries every ZeroXSolutions product depends on: the backend's
-domain and persistence toolkits, the HTTP wire toolkits (error body, query string, and the
-JSON:API envelope for a product that answers one), and the isomorphic routing and id helpers.
+domain and persistence toolkits, the JSON:API wire toolkits (the query a caller may send, the
+document a server answers, and the negotiation and client reading around them), the Hono handlers
+that wire them, the mail and queue seams, and the isomorphic routing and id helpers.
 Nothing here is product code - a library that only one product needs belongs in that product's
 repo.
 
@@ -18,23 +19,24 @@ the consuming repo's catalog. Each package's own README is the current surface.
 | Package | Import subpaths | What it owns |
 | --- | --- | --- |
 | [`cosmic`](./packages/cosmic) | `.` | The Cosmic Python domain core: `Entity` / `ValueObject` / `AggregateRoot`, the `DomainCommand` / `DomainEvent` bases, the in-process `MessageBus` and the `bootstrap` that wires it from a DI container, the `IUnitOfWork` / `IOutboxWriter` / `ICommandHandler` / `IEventHandler` ports, and `IIdGenerator` (uuid v7) / `IClock`. DB-agnostic - the driver impls live in `db`. |
-| [`db`](./packages/db) | `.` `./postgres` `./d1` `./utils` | The generic Drizzle toolkit: base table + base repository, the Unit of Work and transactional outbox impls, and the query helpers (filter/sort builders, the queryable-field whitelist, the shared omit masks). Ships **no** domain schema. |
-| [`http-error`](./packages/http-error) | `.` `./server` | The plain HTTP error contract: the `{ code, message, fields? }` body, the type-keyed `defineErrorMap` a transport answers a raised domain error from, `HttpError` for a failure decided at the throw site (`.`); the Hono `onError` that renders it (`./server`). Ships no envelope. |
-| [`query`](./packages/query) | `.` `./http` `./jsonapi` | The list query for a collection read: one permit-list declaration and one guard (`.`), in two wire spellings that export the same names and produce the same result - plain JSON, read by zod alone (`./http`), and JSON:API bracket params, read by a tokenizer (`./jsonapi`). |
-| [`jsonapi`](./packages/jsonapi) | `.` `./server` `./client` | The JSON:API v1.1 **envelope** toolkit, for a product that answers that media type: the zod document/resource schemas and the `errors[]` builder (`.`); ts-japi serialization and content negotiation (`./server`); jsona deserialization (`./client`). The query families are `query/jsonapi`'s. |
+| [`db`](./packages/db) | `./postgres` `./d1` `./utils` `./testing` | The generic Drizzle toolkit: the id column and audit timestamps a table takes, a base repository whose finders load a JSON:API read's fieldsets and include paths (`TableQuery`, typed off the schema), and the Unit of Work and transactional outbox impls, for Postgres and D1; the filter/sort builders and the queryable-field whitelist (`./utils`); a disposable Postgres for tests (`./testing`). Ships **no** domain schema. |
+| [`query`](./packages/query) | `.` | The query a caller may send a read, in the JSON:API spelling (`page`, `sort`, the labelled `filter`, `fields[TYPE]`, `include`): one permit-list declaration and one guard for a collection and a single resource. The guard answers every permitted type's fieldset, and a permit-list declared `as const` types the result. |
+| [`response`](./packages/response) | `.` | The document a server answers: resource declarations and their serializers, the `okResponse` / `listResponse` / `errorResponse` descriptors, `declaredDocumentShape` (the permit-list a declaration implies), the `errors[]` document and the type-keyed error map. |
+| [`jsonapi`](./packages/jsonapi) | `.` `./client` | The JSON:API halves that are not a response body: content negotiation from two header strings (`.`); document deserialization for a client (`./client`). |
+| [`server`](./packages/server) | `.` | Every Hono handler the house ships: the environment gate over a worker's own bindings schema, the central `onError`, the OpenAPIHono `defaultHook` and the content-negotiation middleware - kept here so `query`, `response` and `jsonapi` carry no framework peer. |
+| [`mail`](./packages/mail) | `.` `./cloudflare` | The mail seam: a composed message, the port that sends it and its typed refusals (`.`); the Cloudflare Email Sending adapter (`./cloudflare`). Templates, locales and delivery records stay in the product. |
+| [`queue`](./packages/queue) | `.` `./cloudflare` | The queue seam: the send port and its failure, and the consumer that decodes and settles every message of a batch exactly once (`.`); the Cloudflare Queues adapter (`./cloudflare`). What a message means stays in the product. |
 | [`routing`](./packages/routing) | `.` | Typed static/dynamic route builders and matchers over path-to-regexp. Isomorphic. |
 | [`realtime`](./packages/realtime) | `.` `./server` `./cloudflare` | The WebRTC SFU room mechanism: the signaling wire contract (`.`); a runtime-free room session machine and the provider port (`./server`); the Cloudflare Realtime SFU impl, the Durable Object base and the upgrade hop (`./cloudflare`). Owns no table and ships no CLI. |
 | [`realtime-client`](./packages/realtime-client) | `.` `./react` | The browser half of the realtime room: the signaling transport, the room-state reducer and local-track helpers (`.`); the `useRealtimeRoom` binding (`./react`). Peers on `realtime` so one wire contract cannot be satisfied by two versions. |
 | [`typeid`](./packages/typeid) | `.` `./zod` | The TypeID codec over uuid v7, plus the optional zod entry that adds `.typeid(prefix)` to `z.uuid()`. |
 
-`cosmic` and `db` are backend-only; the rest are consumed on both sides of the wire.
+`cosmic`, `db`, `server`, `mail` and `queue` are backend-only; the rest are consumed on both sides of the wire.
 
-**Three wire concerns, split by what actually differs.** The error body (`http-error`), the query
-string (`query`) and the response envelope (`jsonapi`) are chosen independently: a product answering a
-plain body takes the first two, one answering JSON:API takes all three. Inside `query` the split is by
-**parser**, not by name - a JSON family needs no grammar and a bracket key needs a tokenizer - which is
-why both spellings sit in one package over one permit-list rather than in two packages that would each
-own a copy of it.
+**Three packages for one standard, split by which side of the exchange each serves:** what a caller may
+address (`query`), what a server answers (`response`), and what a client negotiates and reads back
+(`jsonapi`). Each holds its decisions as plain functions over values; `server` holds the Hono handlers
+that call them.
 
 ## Consuming a package
 

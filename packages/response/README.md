@@ -30,10 +30,9 @@ responses: {
 return c.json(await subjects.serializeMany(rows, { links }, c.req.valid('query')));
 ```
 
-Both take the **item** schema on a list and wrap it, so no route restates the carrier. The envelope
-spelling takes a resource DECLARATION rather than a bare schema, because a document carries a `type`
-and its relationships and a plain body has nowhere to put either - that is the one place the two
-subpaths are not interchangeable. A product picks its spelling once and writes every route against it.
+Both take the **item** on a list and wrap it, so no route restates the carrier. They take a resource
+DECLARATION rather than a bare schema, because a document carries a `type` and its relationships, which
+a schema alone has nowhere to put.
 
 The declaration is one value, and the schema a route advertises and the document its handler emits both
 come off it: the attribute keys ARE the serializer's projection, so a row member the schema does not

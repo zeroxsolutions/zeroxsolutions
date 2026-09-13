@@ -1,7 +1,7 @@
 # @zeroxsolutions/query
 
 What a client may ask of a read: page, sort and filter a collection, and select and include on
-either kind - declared once, enforced once, in **two wire spellings**.
+either kind - declared once, enforced once, in the JSON:API spelling.
 
 ## Install
 
@@ -13,10 +13,9 @@ Peer dep: `zod`. Nothing else - no framework, no envelope, no driver.
 
 ## One declaration, one guard, one spelling
 
-| Import                          | Wire                                               | Parsed by                                                |
-| ------------------------------- | -------------------------------------------------- | -------------------------------------------------------- |
-| `@zeroxsolutions/query`         | -                                                  | the permit-list, the guard, the parsed shape, the errors |
-| `@zeroxsolutions/query` | `?page[limit]=20&filter[f0][condition][path]=name` | a bracket tokenizer, by hand                             |
+| Holds | Wire | Read by |
+| --- | --- | --- |
+| the permit-list, the guard, the parsed shape, the errors | `?page[limit]=20&filter[f0][condition][path]=name&fields[classes]=name&include=subject` | a bracket tokenizer, by hand |
 
 **One wire spelling, so a call site has nothing to choose.** A second encoding of the same
 `GuardedCollectionQuery` bought no capability and made every schema file a decision nobody had a rule
