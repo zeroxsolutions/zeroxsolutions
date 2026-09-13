@@ -1,10 +1,10 @@
 import type { UpstreamErrorMap } from './error-map.js';
 import type { ErrorDocument } from './errors/error-document.js';
-import type { ErrorCodeMeta } from './errors/error-registry.js';
+import type { ErrorStatus } from './errors/error-registry.js';
 import { JsonApiError } from './errors/jsonapi-error.js';
 
 /** This transport's answer to one `code` a fronted service renders - its own title and detail, since the service's were written for its single internal caller. */
-export interface UpstreamErrorMeta extends ErrorCodeMeta {
+export interface UpstreamErrorMeta extends ErrorStatus {
   code: string;
   /** Human-readable and request-specific; falls back to the title. */
   detail?: string;

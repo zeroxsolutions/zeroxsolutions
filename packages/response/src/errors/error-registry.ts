@@ -1,11 +1,8 @@
-/** The default HTTP status and human-readable title carried by an error `code`. */
-export interface ErrorCodeMeta {
+/** The HTTP status and human-readable title an error answers with. */
+export interface ErrorStatus {
   status: number;
   title: string;
 }
-
-/** A lookup from an error `code` to its `{ status, title }`. */
-export type ErrorRegistry = Record<string, ErrorCodeMeta>;
 
 /** The transport-level failures every service shares, rendered by status; a domain error maps by its TYPE instead. */
 export const BASE_ERROR_CODES = {
@@ -19,4 +16,4 @@ export const BASE_ERROR_CODES = {
   UNPROCESSABLE_ENTITY: { status: 422, title: 'Unprocessable Entity' },
   INTERNAL_SERVER_ERROR: { status: 500, title: 'Internal Server Error' },
   BAD_GATEWAY: { status: 502, title: 'Bad Gateway' },
-} as const satisfies ErrorRegistry;
+} as const satisfies Record<string, ErrorStatus>;

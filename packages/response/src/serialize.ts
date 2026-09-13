@@ -1,4 +1,5 @@
 import { Relator, Serializer, type SerializerOptions } from 'ts-japi';
+import { JSON_API_VERSION } from './media-type.js';
 import type { PaginationLinks } from './primitives.js';
 
 /** One row as a serializer hands it over - the shape ts-japi works in. */
@@ -81,9 +82,6 @@ export function createSerializer(
         }),
   });
 }
-
-/** The spec version every document this package emits is written to; ts-japi's own default is `1.0`. */
-const JSON_API_VERSION = '1.1';
 
 /** Request-derived top-level members merged into a collection document. */
 export interface CollectionExtras {

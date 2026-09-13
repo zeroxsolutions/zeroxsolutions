@@ -1,0 +1,30 @@
+import { errorDocumentSchema } from './error-document.js';
+
+describe('errorDocumentSchema', () => {
+  it('keeps a link object under the `about` and `type` links of an error object', () => {
+    const document = {
+      errors: [
+        {
+          status: '409',
+          links: {
+            about: { href: 'https://example.com/errors/1', title: 'This occurrence' },
+            type: 'https://example.com/problems/conflict',
+          },
+        },
+      ],
+    };
+
+    expect(errorDocumentSchema.parse(document)).toStrictEqual(document);
+  });
+
+  it('keeps the top-level `meta`, `links` and `jsonapi` members', () => {
+    const document = {
+      errors: [{ status: '500' }],
+      meta: { retryable: false },
+      links: { self: '/v1/things', describedby: { href: '/docs/errors' } },
+      jsonapi: { version: '1.1' },
+    };
+
+    expect(errorDocumentSchema.parse(document)).toStrictEqual(document);
+  });
+});
