@@ -2,7 +2,7 @@ import { reachableResources, type RelatedResource } from './relationship.js';
 
 /** The fieldsets and relationship paths one resource declaration can answer. */
 export interface DeclaredDocumentShape {
-  /** Every reachable type with the attribute names it publishes. */
+  /** Every reachable type with the fields it publishes: its attribute names, then its relationship names. */
   fields: Record<string, string[]>;
   /** Every relationship path from the root, dotted for a nested one. */
   include: string[];
@@ -17,7 +17,10 @@ export interface DeclaredDocumentShape {
  */
 export function declaredDocumentShape(root: RelatedResource): DeclaredDocumentShape {
   const fields = Object.fromEntries(
-    reachableResources(root).map((resource) => [resource.type, Object.keys(resource.attributes.shape)]),
+    reachableResources(root).map((resource) => [
+      resource.type,
+      [...Object.keys(resource.attributes.shape), ...Object.keys(resource.relationships)],
+    ]),
   );
 
   const include: string[] = [];

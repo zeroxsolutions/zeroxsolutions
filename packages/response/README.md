@@ -43,7 +43,8 @@ other - a relationship holds a thunk - and one side of such a pair carries an ex
 `JsonApiResource<typeof attributes>`, which is the only thing tsc cannot infer through the cycle.
 
 `declaredDocumentShape` reads that same declaration back as the permit-list a query guard needs: every
-reachable type with the attributes it publishes, and every relationship path a document can compound.
+reachable type with the fields it publishes - its attributes and its relationships, as the standard counts
+them - and every relationship path a document can compound.
 Deriving it is the point - a list written by hand beside the declaration permits a column the resource
 stopped publishing, with both halves compiling and both suites green.
 

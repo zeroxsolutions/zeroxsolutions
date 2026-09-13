@@ -25,9 +25,9 @@ const sessions = jsonApiResource('sessions', z.object({ startsAt: z.string() }),
 });
 
 describe('declaredDocumentShape', () => {
-  it('answers each reachable type with the attributes it publishes', () => {
+  it('answers each reachable type with its attributes and its relationships, which the standard calls its fields', () => {
     expect(declaredDocumentShape(classes).fields).toEqual({
-      classes: ['name', 'orgId'],
+      classes: ['name', 'orgId', 'subject'],
       subjects: ['name', 'gradeLevels'],
     });
   });
