@@ -483,6 +483,33 @@ when the adoption starts. The counts are examples measured at `4804dc0`, not the
 
 travel#138 then carries notification's error data as `meta` callbacks on these answers.
 
+### Repositories register themselves
+
+Travel already puts only I/O, state, nondeterminism and request-decided values in its containers. Three
+packages still construct repositories by hand: traveller, catalogue and notification. That
+construction is a second place to keep in step with each repository's constructor. The unit of work's
+scope also never registers `TOKENS.TRANSACTION` in traveller and catalogue, so an aggregate repository
+there cannot declare the executor it runs on. This part needs nothing from the release, so it can land
+first. Measured at `4804dc0`:
+
+| Find | Target |
+| --- | --- |
+| `for f in packages/*/src/lib/repositories/*-repository.ts; do rg -q '@injectable' "$f" \|\| echo "$f"; done` (8 files: catalogue 4, notification 2, traveller 2) | A read repository takes `@injectable({ token: TOKENS.<ENTITY>_REPOSITORY })` and `@inject(TOKENS.DATABASE)` on its constructor parameter. An aggregate repository takes `@injectable({ token: TOKENS.<ENTITY>_AGGREGATE_REPOSITORY })` and `@inject(TOKENS.TRANSACTION)`. |
+| `rg -n 'useValue: new [A-Za-z]*Repository\(' packages -g '*.ts' -g '!*.spec.ts' -g '!*.testing.ts'` (14 sites, in the HTTP `dependencies.ts` of all three and in notification's `intake`, `delivery` and `abandonment` apps) | The line is deleted. The entrypoint imports `lib/repositories/index.js` for its evaluation alone, as `packages/trip/src/entrypoints/http/middlewares/dependencies.ts` does. The unit of work's scope registers `TOKENS.TRANSACTION` with the `tx`. |
+| `rg -n 'TRANSACTION:' packages/*/src/lib/constants/tokens.ts` (absent in traveller and catalogue) | `TRANSACTION: '<context>.transaction' as InjectionToken<Executor<typeof schema>>` |
+
+Three things to hold during the move:
+
+- **No `sideEffects` field.** None of the three packages declares one, and none may: the
+  evaluation-only import is what registers the classes, and a bundler told the package has no side
+  effects drops it.
+- **Fixtures keep their `new`.** A `*.testing.ts` fixture that constructs repositories
+  (`packages/notification/src/lib/handlers/handlers.testing.ts`) is the test's own composition root.
+- **The e2e suites are the check.** A class that loses its decorator still passes its own spec and is
+  absent at resolve. So the check is `catalogue-service-e2e`, `traveller-service-e2e`,
+  `notification-service-e2e` and the three notification consumer e2e suites, each run against the
+  bundle.
+
 ## Tests
 
 - **`response`**
