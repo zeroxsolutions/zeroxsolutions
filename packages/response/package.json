@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "The response half of the HTTP contract shared across ZeroXSolutions services and the edge gateway - the three OpenAPI response descriptors (okResponse / listResponse / errorResponse) every route spells its `responses` from, in two wire spellings off one shared error-map core: a plain projection at /http and the JSON:API envelope at /jsonapi.",
+  "description": "The response half of the HTTP contract shared across ZeroXSolutions services and the edge gateway - JSON:API resource declarations and their serializers, the three OpenAPI response descriptors (okResponse / listResponse / errorResponse) every route spells its `responses` from, and the error document and error map.",
   "files": [
     "dist",
     "README.md",

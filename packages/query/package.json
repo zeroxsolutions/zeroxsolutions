@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "The query contract for a read - one permit-list declaration and one guarded result for a collection and for a single resource, in two wire spellings: plain JSON (`/http`) and JSON:API bracket params (`/jsonapi`).",
+  "description": "The query contract for a read - one permit-list declaration and one guard for a collection and a single resource, in the JSON:API spelling (page, sort, filter, fields, include); the guard answers every permitted fieldset, and a permit-list declared as const types the result.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
