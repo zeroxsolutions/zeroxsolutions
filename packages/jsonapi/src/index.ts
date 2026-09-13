@@ -1,1 +1,1 @@
-export * from './lib/negotiation/index.js';
+export { negotiateJsonApi } from './lib/negotiation/index.js';
