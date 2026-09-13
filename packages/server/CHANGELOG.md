@@ -1,3 +1,10 @@
+## 0.2.2 (2026-09-13)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/response to 0.11.2
+- Updated @zeroxsolutions/jsonapi to 0.10.2
+
 ## 0.2.1 (2026-09-07)
 
 Repackaged only, no source change: the previous tarball still carried the pre-flatten `dist/hono/http/` and `dist/hono/jsonapi/` tree, which `tsc --build` leaves behind when a source file is renamed away. 48 entries down to 21.

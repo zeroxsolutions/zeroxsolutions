@@ -1,3 +1,15 @@
+## 0.11.2 (2026-09-13)
+
+### 🩹 Fixes
+
+- **response:** key a resource's kept serializers by the shape asked for, and bound them ([f746e8d](https://github.com/zeroxsolutions/zeroxsolutions/commit/f746e8d))
+- **response,repo:** stop shipping the outputs a rename left in dist ([e64aa02](https://github.com/zeroxsolutions/zeroxsolutions/commit/e64aa02))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.11.1 (2026-09-07)
 
 Repackaged only, no source change: the previous tarball still carried the pre-flatten `dist/http/`, `dist/jsonapi/` and `dist/lib/shared/` tree, which `tsc --build` leaves behind when a source file is renamed away. 138 entries down to 57.

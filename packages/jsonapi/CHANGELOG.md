@@ -1,3 +1,9 @@
+## 0.10.2 (2026-09-13)
+
+### 🧱 Updated Dependencies
+
+- Updated @zeroxsolutions/response to 0.11.2
+
 ## 0.10.1 (2026-09-07)
 
 Version bump only, to take the repackaged `@zeroxsolutions/response`.
