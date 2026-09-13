@@ -1,3 +1,23 @@
+# 6.0.0 (2026-09-13)
+
+### 🚀 Features
+
+- ⚠️  **db:** load a read's fieldsets and include paths off the schema ([90cbd8c](https://github.com/zeroxsolutions/zeroxsolutions/commit/90cbd8c))
+
+### ⚠️  Breaking Changes
+
+- **db:** load a read's fieldsets and include paths off the schema  ([90cbd8c](https://github.com/zeroxsolutions/zeroxsolutions/commit/90cbd8c))
+  `include` and `fields` are typed by `TableQuery`, so an
+  unguarded `string[]` no longer compiles where the schema generics are given;
+  `buildRelationalWith` is replaced by `buildRelationalRead`; the view
+  repository's finders take `FindAllViewOptions` / `FindOneViewOptions`, which
+  carry no `sort`, `with`, `include` or `softDeleted`.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 # 5.0.0 (2026-09-10)
 
 ### 🚀 Features

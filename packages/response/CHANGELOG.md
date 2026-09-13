@@ -1,3 +1,14 @@
+## 0.11.3 (2026-09-13)
+
+### 🚀 Features
+
+- **response:** publish relationship names in the declared fieldsets ([211ab15](https://github.com/zeroxsolutions/zeroxsolutions/commit/211ab15))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.11.2 (2026-09-13)
 
 ### 🩹 Fixes

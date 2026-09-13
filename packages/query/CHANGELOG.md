@@ -1,3 +1,20 @@
+## 0.5.0 (2026-09-13)
+
+### 🚀 Features
+
+- ⚠️  **query:** answer every permitted fieldset and type the guarded query ([86e1774](https://github.com/zeroxsolutions/zeroxsolutions/commit/86e1774))
+
+### ⚠️  Breaking Changes
+
+- **query:** answer every permitted fieldset and type the guarded query  ([86e1774](https://github.com/zeroxsolutions/zeroxsolutions/commit/86e1774))
+  a type the query names no fieldset for is answered with its
+  permitted list instead of being left out of `fields`.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.4.1 (2026-09-07)
 
 Repackaged only, no source change: the previous tarball still carried the pre-flatten `dist/lib/`, `dist/wire/` and `dist/http/` tree, which `tsc --build` leaves behind when a source file is renamed away. 165 entries down to 39.
