@@ -26,8 +26,16 @@ export interface FilterableField<Op extends string = string> {
  * copied: a resource type gaining an attribute must not become selectable on one endpoint and not the other.
  */
 export interface ResourceQueryPermits {
-  /** Field names a client may request per resource type. */
+  /**
+   * Field names a client may request per resource type. A type listed here that a query names no fieldset for is read
+   * under this whole list, so a field left out of it is never selected.
+   */
   fields?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Fields per type that the endpoint computes on every read rather than selects - a client may name them in a
+   * fieldset, and the guarded query never carries them.
+   */
+  computed?: Readonly<Record<string, readonly string[]>>;
   /** Relationship paths a client may include. Each included resource is its own authorization decision. */
   include?: readonly string[];
 }

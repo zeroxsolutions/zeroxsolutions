@@ -137,8 +137,8 @@ describe('parseCollectionQuery', () => {
       expect(parse({ 'fields[links]': '' }).fields).toEqual({ links: [] });
     });
 
-    it('keeps an empty fieldset distinguishable from an unmentioned type', () => {
-      expect(parse({}).fields).toEqual({});
+    it('keeps an empty fieldset distinguishable from an unmentioned type, which reads every permitted field', () => {
+      expect(parse({}).fields).toEqual({ links: ['shortUrl', 'createdAt'] });
     });
 
     it('reads a listed value as those fields', () => {

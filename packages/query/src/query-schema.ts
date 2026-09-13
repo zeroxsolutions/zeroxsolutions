@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
-import { type GuardedCollectionQuery } from './collection-query.js';
+import {
+  type GuardedCollectionQuery,
+  type PermittedCollectionQuery,
+  type PermittedResourceQuery,
+} from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
 import { type CollectionQueryPermits, type FilterableField, type ResourceQueryPermits } from './query-permits.js';
-import { type ResourceQuery } from './collection-query.js';
 import { parseCollectionQuery, parseResourceQuery } from './query-parser.js';
 
 /** A query string carries text, so every declared parameter is an optional string. */
@@ -15,9 +18,11 @@ const listing = (names: readonly string[]): string => names.join('`, `');
 function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.ZodOptional<z.ZodString>> {
   const shape: Record<string, z.ZodOptional<z.ZodString>> = {};
 
-  for (const [type, names] of Object.entries(permits.fields ?? {})) {
+  const computed = permits.computed ?? {};
+  for (const type of new Set([...Object.keys(permits.fields ?? {}), ...Object.keys(computed)])) {
+    const names = [...(permits.fields?.[type] ?? []), ...(computed[type] ?? [])];
     shape[`fields[${type}]`] = param(
-      `Comma-separated attributes of \`${type}\` to return. Permitted: \`${listing(names)}\`.`,
+      `Comma-separated fields of \`${type}\` to return; every permitted one where this is omitted. Permitted: \`${listing(names)}\`.`,
     );
   }
 
@@ -48,12 +53,12 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
  * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
  *   transform escapes it, against what zod documents (zod@4.3.6)
  */
-export function collectionQuerySchema<FilterItem extends ZodType>(
-  permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },
-): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedCollectionQuery<ReturnType<FilterItem['parse']>>>>;
-export function collectionQuerySchema(
-  permits?: CollectionQueryPermits,
-): z.ZodPipe<z.ZodObject, z.ZodTransform<GuardedCollectionQuery<unknown>>>;
+export function collectionQuerySchema<const P extends CollectionQueryPermits & { filterItem: ZodType }>(
+  permits: P,
+): z.ZodPipe<z.ZodObject, z.ZodTransform<PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>>>;
+export function collectionQuerySchema<const P extends CollectionQueryPermits = CollectionQueryPermits>(
+  permits?: P,
+): z.ZodPipe<z.ZodObject, z.ZodTransform<PermittedCollectionQuery<unknown, P>>>;
 export function collectionQuerySchema(
   permits: CollectionQueryPermits = {},
 ): z.ZodPipe<
@@ -103,15 +108,15 @@ export function collectionQuerySchema(
  * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
  *   transform escapes it, against what zod documents (zod@4.3.6)
  */
-export function resourceQuerySchema(
-  permits: ResourceQueryPermits = {},
+export function resourceQuerySchema<const P extends ResourceQueryPermits = ResourceQueryPermits>(
+  permits?: P,
 ): z.ZodPipe<
   z.ZodObject<Record<string, z.ZodOptional<z.ZodString>>, z.core.$loose>,
-  z.ZodTransform<ResourceQuery, Record<string, string | undefined>>
+  z.ZodTransform<PermittedResourceQuery<P>, Record<string, string | undefined>>
 > {
-  const shape = documentShapeParams(permits);
+  const shape = documentShapeParams(permits ?? {});
 
-  return z.looseObject(shape).transform((raw): ResourceQuery => {
+  return z.looseObject(shape).transform((raw): PermittedResourceQuery<P> => {
     const undeclared = Object.keys(raw).find((name) => shape[name] === undefined);
     if (undeclared !== undefined) {
       throw new QueryNotPermitted(undeclared, `The query parameter "${undeclared}" cannot be processed.`);

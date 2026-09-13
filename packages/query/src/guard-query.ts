@@ -3,8 +3,7 @@ import type { FilterTree, FilterTreeBounds, FilterTreeGroup, RawFilterCondition 
 import type { SortField } from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
 import type { CollectionQueryPermits, ResourceQueryPermits } from './query-permits.js';
-import type { GuardedCollectionQuery } from './collection-query.js';
-import type { ResourceQuery } from './collection-query.js';
+import type { GuardedCollectionQuery, PermittedResourceQuery, ResourceQuery } from './collection-query.js';
 
 /**
  * A query as the reader produced it, before the permit-list has seen it - the seam between reading and guarding.
@@ -62,25 +61,37 @@ function typeValue(type: ZodType | undefined, value: unknown, field: string): un
 }
 
 /**
- * Refuses the two families that shape a document - the half a collection read and a read-one share, so a client asking
- * for a hidden attribute is answered the same way whichever endpoint it asked.
+ * Refuses the two families that shape a document, then answers the fieldsets a read is made under - the half a
+ * collection read and a read-one share, so a client asking for a hidden attribute is answered the same way whichever
+ * endpoint it asked.
  *
- * @throws {@link QueryNotPermitted} on a type or a path outside the permit-list
+ * A permitted type the query names no fieldset for is answered with its whole permitted list, and a computed name is
+ * dropped from the fieldset that asked for it: what reaches a finder is always the columns and relations to load.
+ * `include` is answered as it came, since an absent one and an empty one are two different documents.
+ *
+ * @throws {@link QueryNotPermitted} on a type, a field or a path outside the permit-list
  */
-function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits): void {
-  const fields = permits.fields ?? {};
+function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits): ResourceQuery {
+  const permitted = permits.fields ?? {};
+  const computed = permits.computed ?? {};
   const include = permits.include ?? [];
 
+  const fields: Record<string, string[]> = {};
   for (const [type, names] of Object.entries(parsed.fields)) {
-    const permitted = fields[type];
-    if (!permitted) {
+    const selectable = permitted[type];
+    const answered = computed[type] ?? [];
+    if (!selectable && answered.length === 0) {
       throw refuse(`fields[${type}]`, `Sparse fieldsets are not supported for "${type}".`);
     }
     for (const name of names) {
-      if (!permitted.includes(name)) {
+      if (!selectable?.includes(name) && !answered.includes(name)) {
         throw refuse(`fields[${type}]`, `"${name}" is not a field of "${type}".`);
       }
     }
+    fields[type] = names.filter((name) => !answered.includes(name));
+  }
+  for (const [type, names] of Object.entries(permitted)) {
+    fields[type] ??= [...names];
   }
 
   for (const path of parsed.include ?? []) {
@@ -88,6 +99,8 @@ function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits
       throw refuse('include', `Including "${path}" is not supported.`);
     }
   }
+
+  return parsed.include === undefined ? { fields } : { fields, include: parsed.include };
 }
 
 /**
@@ -140,19 +153,22 @@ export function guardCollectionQuery(
   assertBounds(parsed.filter, permits);
   const filter = guardTree(parsed.filter);
 
-  guardDocumentShape(parsed, permits);
-  return { ...parsed, filter };
+  return { ...parsed, filter, ...guardDocumentShape(parsed, permits) };
 }
 
 /**
- * Refuses everything in a read-one query the declaration does not name.
+ * Refuses everything in a read-one query the permit-list does not name, and answers it as the read to make: every
+ * permitted type carries a fieldset, and no fieldset carries a computed name.
  *
- * There is nothing to narrow - both families are names all the way through - so what comes back is what went in, and a
- * caller keeps this call only for what it THROWS.
+ * Run over a query another permit-list already guarded - an edge handing its client's query to the service behind it -
+ * it answers that service's own query type, so the object the edge renders is checked against what the service permits.
  *
+ * @param permits - what this endpoint permits; an omitted permit-list permits nothing
  * @throws {@link QueryNotPermitted} on anything outside the permit-list
  */
-export function guardResourceQuery(parsed: ResourceQuery, permits: ResourceQueryPermits = {}): ResourceQuery {
-  guardDocumentShape(parsed, permits);
-  return parsed;
+export function guardResourceQuery<const P extends ResourceQueryPermits = ResourceQueryPermits>(
+  parsed: ResourceQuery,
+  permits?: P,
+): PermittedResourceQuery<P> {
+  return guardDocumentShape(parsed, permits ?? {}) as PermittedResourceQuery<P>;
 }

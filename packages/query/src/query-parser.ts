@@ -1,5 +1,11 @@
 import type { ZodType } from 'zod';
-import { type GuardedCollectionQuery, type Pagination, type ResourceQuery, type SortField } from './collection-query.js';
+import {
+  type GuardedCollectionQuery,
+  type Pagination,
+  type PermittedCollectionQuery,
+  type PermittedResourceQuery,
+  type SortField,
+} from './collection-query.js';
 import { guardCollectionQuery, guardResourceQuery } from './guard-query.js';
 import { MalformedQueryParam, QueryNotPermitted } from './query-error.js';
 import { type CollectionQueryPermits, type PaginationBounds, type ResourceQueryPermits } from './query-permits.js';
@@ -80,14 +86,14 @@ function parseInclude(include: string | undefined): string[] | undefined {
  * @param permits - what this endpoint permits; an omitted permit-list permits nothing
  * @throws {@link QueryNotPermitted} on anything outside the permit-list
  */
-export function parseCollectionQuery<FilterItem extends ZodType>(
+export function parseCollectionQuery<const P extends CollectionQueryPermits & { filterItem: ZodType }>(
   raw: Record<string, string | undefined>,
-  permits: CollectionQueryPermits<FilterItem> & { filterItem: FilterItem },
-): GuardedCollectionQuery<ReturnType<FilterItem['parse']>>;
-export function parseCollectionQuery(
+  permits: P,
+): PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>;
+export function parseCollectionQuery<const P extends CollectionQueryPermits = CollectionQueryPermits>(
   raw: Record<string, string | undefined>,
-  permits?: CollectionQueryPermits,
-): GuardedCollectionQuery<unknown>;
+  permits?: P,
+): PermittedCollectionQuery<unknown, P>;
 export function parseCollectionQuery(
   raw: Record<string, string | undefined>,
   permits: CollectionQueryPermits = {},
@@ -119,14 +125,15 @@ export function parseCollectionQuery(
 }
 
 /**
- * Reads the two document-shaping families off a read-one's query, refusing what the permit-list omits.
+ * Reads the two document-shaping families off a read-one's query, refusing what the permit-list omits and filling
+ * each fieldset it leaves out (see {@link guardResourceQuery}).
  *
  * @param permits - what this endpoint permits; an omitted permit-list permits nothing
  * @throws {@link QueryNotPermitted} on anything outside the permit-list
  */
-export function parseResourceQuery(
+export function parseResourceQuery<const P extends ResourceQueryPermits = ResourceQueryPermits>(
   raw: Record<string, string | undefined>,
-  permits: ResourceQueryPermits = {},
-): ResourceQuery {
+  permits?: P,
+): PermittedResourceQuery<P> {
   return guardResourceQuery({ fields: parseFields(raw), include: parseInclude(raw['include']) }, permits);
 }

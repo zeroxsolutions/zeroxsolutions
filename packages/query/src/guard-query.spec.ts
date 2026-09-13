@@ -49,9 +49,41 @@ describe('guardResourceQuery', () => {
 
   it('answers the two families a read-one document is shaped by', () => {
     expect(guardResourceQuery({ fields: { classes: ['name'] }, include: ['subject'] }, permits)).toEqual({
-      fields: { classes: ['name'] },
+      fields: { classes: ['name'], subjects: ['title'] },
       include: ['subject'],
     });
+  });
+
+  it('reads a permitted type the query names no fieldset for under its whole permitted list', () => {
+    expect(guardResourceQuery({ fields: {} }, permits)).toEqual({
+      fields: { classes: ['name'], subjects: ['title'] },
+    });
+  });
+
+  it('keeps an empty fieldset empty, since it asks for no field of that type', () => {
+    expect(guardResourceQuery({ fields: { classes: [] } }, permits).fields['classes']).toEqual([]);
+  });
+
+  it('leaves an absent include absent and an empty one empty', () => {
+    expect(guardResourceQuery({ fields: {} }, permits)).not.toHaveProperty('include');
+    expect(guardResourceQuery({ fields: {}, include: [] }, permits).include).toEqual([]);
+  });
+
+  it('accepts a computed name in a fieldset and hands it to no one', () => {
+    const computing = { ...permits, computed: { classes: ['openState'] } };
+    expect(guardResourceQuery({ fields: { classes: ['name', 'openState'] } }, computing).fields['classes']).toEqual([
+      'name',
+    ]);
+  });
+
+  it('refuses a name that is neither permitted nor computed', () => {
+    const computing = { ...permits, computed: { classes: ['openState'] } };
+    expect(() => guardResourceQuery({ fields: { classes: ['closedState'] } }, computing)).toThrow(QueryNotPermitted);
+  });
+
+  it('fills only what a wider permit-list adds when it reads a query another list already guarded', () => {
+    const edge = guardResourceQuery({ fields: { classes: [] } }, { fields: { classes: ['name'] } });
+    expect(guardResourceQuery(edge, permits)).toEqual({ fields: { classes: [], subjects: ['title'] } });
   });
 
   it('refuses a relationship path the permit-list does not name', () => {

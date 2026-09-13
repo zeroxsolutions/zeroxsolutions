@@ -57,9 +57,24 @@ selectable on one endpoint and not the other.
 ```ts
 import { resourceQuerySchema } from '@zeroxsolutions/query';
 
-createRoute({ request: { query: resourceQuerySchema({ fields: { classes: ['name'] }, include: ['subject'] }) } });
-const { fields, include } = c.req.valid('query'); // already narrowed
+const classQueryPermits = {
+  fields: { classes: ['name', 'subject'], subjects: ['name'] }, // columns and relations, as the table names them
+  computed: { classes: ['openState'] },
+  include: ['subject'],
+} as const satisfies TableQuery<typeof schema, 'classesTable'> & ResourceQueryPermits;
+
+createRoute({ request: { query: resourceQuerySchema(classQueryPermits) } });
+const { fields, include } = c.req.valid('query'); // PermittedResourceQuery<typeof classQueryPermits>
 ```
+
+The guard answers every permitted type: one the request gave no fieldset reads under its whole permitted list, so
+a finder handed the query loads what the resource publishes and nothing the permit-list left out. `computed` names
+the fields a route computes rather than reads - a client may name one in a fieldset, and the guarded query never
+carries it, so a finder never looks for a column of that name. `include` is never filled: an unsent include stays unsent.
+
+Declared `as const`, the permit-list types the result: each fieldset holds only the names it permits, so the guarded
+query passes to `@zeroxsolutions/db`'s finders without a cast. A caller forwarding a query to another service guards it
+again under that service's permit-list with `guardResourceQuery`, which narrows the fieldsets the same way.
 
 ## Why the reading is hand-written
 
