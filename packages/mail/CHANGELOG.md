@@ -1,3 +1,20 @@
+## 0.1.0 (2026-09-13)
+
+### 🚀 Features
+
+- ⚠️  **mail:** raise one refusal class per meaning the provider reports ([56468d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/56468d0))
+
+### ⚠️  Breaking Changes
+
+- **mail:** raise one refusal class per meaning the provider reports  ([56468d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/56468d0))
+  a refusal whose code the Cloudflare adapter recognises
+  now raises its own class; code catching MailSendFailed alone no longer
+  sees it.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.0.2 (2026-09-08)
 
 ### 🚀 Features
