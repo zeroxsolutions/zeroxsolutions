@@ -1312,7 +1312,12 @@ entry produces - two keys reaching one `{ status, code }` is the fallback's job.
 ```ts
 // entrypoints/http/error-map.ts - the gateway answers in ITS OWN vocabulary, and the status moves with it:
 // a lifecycle the public contract never published is no conflict to the caller, it is an absence.
-import { createUpstreamErrorTranslator, type UpstreamErrorAnswer, type UpstreamErrorMap } from '@zeroxsolutions/response';
+import {
+  createUpstreamErrorTranslator,
+  type Meta,
+  type UpstreamErrorAnswer,
+  type UpstreamErrorMap,
+} from '@zeroxsolutions/response';
 
 // 502, not 500: reaching the fallback means the gateway did not RECOGNISE what its dependency said, which is
 // what 502 states - 500 would claim the gateway itself broke, and a client retries the two differently.
@@ -1333,7 +1338,9 @@ export const PLACE_UPSTREAM_ERRORS = {
     status: 409,
     title: 'Conflict',
     code: 'api.place.full',
-    meta: (upstream) => {
+    // the return type is spelled: a callback in an object checked by `satisfies` alone is not a typed function
+    // expression to @typescript-eslint/explicit-function-return-type
+    meta: (upstream): Meta | undefined => {
       const parsed = placeFullMetaSchema.safeParse(upstream);   // what the service promises, and nothing else
       return parsed.success ? parsed.data : undefined;
     },
@@ -1369,7 +1376,7 @@ service adds later from crossing. Returning `undefined` answers the fallback: a 
 data its contract promises is an answer the gateway does not recognise.
 
 A request the route's own schema rejects reaches that same `onError`. `@hono/zod-validator` (0.9.0)
-answers a rejected parse with its own `c.json(result, 400)` unless the app has a hook, so
+answers a rejected parse with its own `c.json(result, 400)` unless a hook answers or throws first, so
 `createValidationHook` is passed to the constructor, and it throws the rejection for `createErrorHandler`
 to render.
 
@@ -1754,7 +1761,12 @@ Replace the fence under `## A fronted service's error is TRANSLATED` (the one be
 
 ```ts
 // entrypoints/http/error-map.ts - beside the class map, one translator per fronted service
-import { createUpstreamErrorTranslator, type UpstreamErrorAnswer, type UpstreamErrorMap } from '@zeroxsolutions/response';
+import {
+  createUpstreamErrorTranslator,
+  type Meta,
+  type UpstreamErrorAnswer,
+  type UpstreamErrorMap,
+} from '@zeroxsolutions/response';
 
 // the fallback is a named constant here, because every answer this service reaches shares it
 export const <SERVICE>_UPSTREAM_FALLBACK = {
@@ -1771,7 +1783,7 @@ export const <SERVICE>_UPSTREAM_ERRORS = {
   },
   '<service>.<entity>.<reason>': {
     status: 409, code: '<gateway>.<entity>.<reason>', title: 'Conflict',
-    meta: (upstream) => {
+    meta: (upstream): Meta | undefined => {   // spelled: `satisfies` alone does not type it for explicit-function-return-type
       const parsed = <reason>MetaSchema.safeParse(upstream);   // the gateway's schema: what the service promises, ids encoded
       return parsed.success ? parsed.data : undefined;
     },
@@ -1875,7 +1887,7 @@ Replace the paragraph beginning `**A rejected parse never reaches \`onError\`.**
 
 ```md
 **A rejected parse reaches `onError` because the hook throws it.** `@hono/zod-validator` 0.9.0 answers
-`return c.json(result, 400)` where no hook is given, so `createValidationHook` is passed to the app
+`return c.json(result, 400)` unless a hook answers or throws first, so `createValidationHook` is passed to the app
 constructor, and it throws its rejection - one error object per offending field - for
 `createErrorHandler` to render. An app with the hook and no `createErrorHandler` answers that throw with
 hono's text 500.
