@@ -11,7 +11,8 @@ A shared database library providing base entities, repository patterns, and quer
   (`assertQueryableFields`) keyed to the row type, so a removed column fails typecheck at the whitelist
 - The filter vocabulary the wire toolkit is generic over: `filterOperatorSchema` / `FilterOperator` (15 operators),
   `filterValueSchema`, and typed refusals (`UnknownQueryField`, `InvalidQueryFilter`, `InvalidQuerySort`)
-- `buildRelationalWith` turns permitted `include` paths into a Drizzle relational `with` clause
+- Finders read a JSON:API query as drizzle's relational config: `fields` and `include`, typed off the schema by
+  `TableQuery`, resolved by `buildRelationalRead`
 - Transaction support for all operations
 - Automatic soft-delete filtering (excludes `deletedAt IS NOT NULL` by default)
 - `DrizzleUnitOfWork` + transactional `outboxTable` / `DrizzleOutbox` - the `@zeroxsolutions/cosmic` `IUnitOfWork` port implementation (atomic use case + domain events staged in the same transaction)
@@ -41,7 +42,7 @@ declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
 | ------------------------ | ------------------------------------------ |
 | `@zeroxsolutions/db/postgres` | PostgreSQL entity, repository, view repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types |
-| `@zeroxsolutions/db/utils` | Filter and order builders, relational-include builder, the field-whitelist guard, the filter-value schema + operator enum, omit masks, pagination constants |
+| `@zeroxsolutions/db/utils` | Filter and order builders, `TableQuery` and the relational-read builder, the field-whitelist guard, the filter-value schema + operator enum, omit masks, pagination constants |
 | `@zeroxsolutions/db/testing` | A throwaway Postgres container carrying your schema, the image and timeout constants, and a fake uuid v7 |
 
 ---
@@ -128,13 +129,28 @@ type FindAllOptions = {
   limit?: number;        // Default: 20; a larger value is clamped to 100, not rejected
   offset?: number;       // Default: 0
   softDeleted?: boolean; // Include soft-deleted records (default: false)
-  with?: { ... };        // Drizzle relational "with" clause, spelled out (requires queryKey)
   sort?: SortField[];    // [{ field: 'createdAt', direction: 'desc' }]
-  include?: readonly string[]; // Relation paths, dot-separated (requires queryKey)
+  fields?: { books?: readonly ('title' | 'author')[] }; // Fieldsets keyed by TABLE name: columns and relations
+  include?: readonly ('author' | 'author.books')[];      // Relation paths, dot-separated (requires queryKey)
+  columns?: { authorId?: boolean }; // Root columns added to the root fieldset; never narrows the row
+  with?: { ... };        // Drizzle relational "with" clause, spelled out (requires queryKey)
 };
 ```
 
-`with` and `include` reach the same relational query; where both name one relation, `with` wins.
+`fields` and `include` are `TableQuery<typeof schema, '<export name>'>`, the shape `@zeroxsolutions/query` guards, so
+a guarded query spreads straight into the options:
+
+| The query says | The finder loads |
+| --- | --- |
+| no fieldset for a table | every column of that table |
+| a fieldset | those columns and the table's primary key |
+| a relation name in a fieldset | that relation's primary keys - the linkage a relationship publishes |
+| an empty fieldset | the primary key alone |
+| an include path | each relation on it, under its own table's fieldset |
+
+`with` and `include` reach the same relational query; where both name one relation, `with` wins. A read loading no
+relation takes a plain `select` of the columns it narrowed to, so a repository given no `queryKey` still narrows its
+own row. An include path is typed three relations deep; spell a deeper one out with `with`.
 
 #### Nullify FK
 
@@ -172,9 +188,10 @@ export class UserSummaryViewRepository extends BaseViewRepository<typeof userSum
 await repo.refresh({ concurrently: true });
 ```
 
-`findAll` here takes the same `FindAllOptions` but honours only `tx`, `limit` and `offset`. A view has
-no `deletedAt` and no relational config, so `sort`, `with`, `include` and `softDeleted` are accepted
-and ignored - order a view read in the view's own definition.
+`findAll` takes `FindAllViewOptions` - `tx`, `limit`, `offset` and `fields` - and `findOne` the same without the page
+window. `fields` is keyed by the view's name; a fieldset loads those columns and any the view selected from a table's
+primary key. A view has no `deletedAt` and no relational config, so it takes no `softDeleted`, `with` or `include`,
+and a view read is ordered in the view's own definition.
 
 ### Unit of Work & Transactional Outbox
 
@@ -384,13 +401,14 @@ assertQueryableFields(query, USERS_QUERYABLE); // throws InvalidQueryFilter / In
 
 This package ships **no** query schema. Parse the request with
 [`@zeroxsolutions/query`](../query) and hand its result straight to a finder - the
-member names line up (`offset` / `limit` / `sort` / `filter` / `include`), so nothing renames anything:
+member names line up (`offset` / `limit` / `sort` / `filter` / `fields` / `include`), so nothing renames anything:
 
 ```ts
 import { collectionQuerySchema } from '@zeroxsolutions/query';
 
 createRoute({ request: { query: collectionQuerySchema(usersQueryPermits) } });
-const [rows, total] = await usersRepository.findAllAndCount(c.req.valid('query'));
+const query = c.req.valid('query');
+const [rows, total] = await usersRepository.findAllAndCount(buildFilterConditions({ table: users, filter: query.filter }), query);
 ```
 
 Pass `filterItem: filterValueSchema` in the spec so the parsed clauses are the ones this package's

@@ -1,11 +1,11 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { relations } from 'drizzle-orm';
-import { integer, pgTable, text } from 'drizzle-orm/pg-core';
+import { integer, pgMaterializedView, pgTable, text } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { POSTGRES_IMAGE } from '../../testing/index.js';
 import { MAX_PAGE_SIZE } from '../../utils/constants.js';
-import { BaseRepository } from './repository.js';
+import { BaseRepository, BaseViewRepository } from './repository.js';
 
 const rows = pgTable('rows', { id: text('id').primaryKey(), n: integer('n') });
 
@@ -22,15 +22,20 @@ const bookRelations = relations(bookTable, ({ one }) => ({
   author: one(authorTable, { fields: [bookTable.authorId], references: [authorTable.id] }),
 }));
 const schema = { authorTable, bookTable, authorRelations, bookRelations };
+const bookTitleView = pgMaterializedView('book_titles').as((qb) =>
+  qb.select({ id: bookTable.id, title: bookTable.title, authorId: bookTable.authorId }).from(bookTable),
+);
 
 class RowRepository extends BaseRepository<typeof rows> {}
 class BookRepository extends BaseRepository<typeof bookTable, typeof schema, 'bookTable'> {}
+class BookTitleRepository extends BaseViewRepository<typeof bookTitleView> {}
 
 /** A book row plus whatever the include fetched alongside it. */
 type BookWith<T> = typeof bookTable.$inferSelect & T;
 
 let repository: RowRepository;
 let books: BookRepository;
+let bookTitles: BookTitleRepository;
 let container: StartedPostgreSqlContainer;
 let client: ReturnType<typeof postgres>;
 
@@ -46,9 +51,11 @@ beforeAll(async () => {
   await client.unsafe("insert into authors values ('a1', 'Le Guin')");
   await client.unsafe("insert into books values ('b1', 'a1', 'A Wizard of Earthsea')");
   await client.unsafe("insert into books values ('b2', 'a1', 'The Dispossessed')");
+  await client.unsafe('create materialized view book_titles as select id, title, author_id from books');
 
   repository = new RowRepository(drizzle(client), rows);
   books = new BookRepository(drizzle(client, { schema }), bookTable, 'bookTable');
+  bookTitles = new BookTitleRepository(drizzle(client), bookTitleView);
 });
 
 afterAll(async () => {
@@ -109,12 +116,98 @@ describe('an include path list reaches the relational fetch', () => {
   it('refuses a path the schema cannot resolve, naming it', async () => {
     // Asserting the path is in the message: drizzle raises here anyway, but names neither the path
     // nor the relation, so a type-only assertion would pass without the guard.
+    // @ts-expect-error - a caller holding an unguarded string still reaches the runtime refusal
     await expect(books.findAll(undefined, { include: ['publisher'] })).rejects.toThrow('publisher');
   });
 
   it('names the whole path when the unresolvable segment is a nested one', async () => {
+    // @ts-expect-error - as above, one relation further in
     await expect(books.findAll(undefined, { include: ['author.publisher'] })).rejects.toThrow(
       'author.publisher',
     );
+  });
+});
+
+describe('a fieldset narrows what the finder loads', () => {
+  it('loads the named columns and the primary key', async () => {
+    const [book] = await books.findAll<{ id: string; title: string | null }>(undefined, {
+      fields: { books: ['title'] },
+    });
+    expect(book).toEqual({ id: 'b1', title: 'A Wizard of Earthsea' });
+  });
+
+  it('loads the primary key alone for an empty fieldset', async () => {
+    const book = await books.findOne<{ id: string }>(undefined, { fields: { books: [] } });
+    expect(book).toEqual({ id: 'b1' });
+  });
+
+  it('loads the related primary key for a relationship the fieldset names', async () => {
+    const book = await books.findOne<{ id: string; author: { id: string } | null }>(undefined, {
+      fields: { books: ['author'] },
+    });
+    expect(book).toEqual({ id: 'b1', author: { id: 'a1' } });
+  });
+
+  it('loads an included relation under its own table fieldset', async () => {
+    const book = await books.findOne<{ id: string; title: string | null; author: { id: string; name: string | null } }>(
+      undefined,
+      { fields: { books: ['title'], authors: ['name'] }, include: ['author'] },
+    );
+    expect(book).toEqual({ id: 'b1', title: 'A Wizard of Earthsea', author: { id: 'a1', name: 'Le Guin' } });
+  });
+
+  it('keeps linkage for a relationship reached again below an include', async () => {
+    const book = await books.findOne<{ id: string; author: { id: string; books: { id: string }[] } }>(undefined, {
+      fields: { books: [], authors: ['books'] },
+      include: ['author'],
+    });
+    expect(book).toEqual({ id: 'b1', author: { id: 'a1', books: [{ id: 'b1' }, { id: 'b2' }] } });
+  });
+
+  it('gives a relation spelled out in `with` its own shape over the one `include` builds', async () => {
+    const book = await books.findOne<{ id: string; author: { id: string; name: string | null } }>(undefined, {
+      fields: { books: [], authors: [] },
+      include: ['author'],
+      with: { author: true },
+    });
+    expect(book?.author).toEqual({ id: 'a1', name: 'Le Guin' });
+  });
+
+  it('adds root `columns` to the fieldset, for what the caller computes from', async () => {
+    const book = await books.findOne(undefined, { fields: { books: ['title'] }, columns: { authorId: true } });
+    expect(book).toEqual({ id: 'b1', title: 'A Wizard of Earthsea', authorId: 'a1' });
+  });
+
+  it('narrows nothing through root `columns` where no fieldset was given', async () => {
+    const book = await books.findOne(undefined, { columns: { title: true } });
+    expect(book).toEqual({ id: 'b1', authorId: 'a1', title: 'A Wizard of Earthsea' });
+  });
+
+  it('narrows a repository given no queryKey, which reads its own table', async () => {
+    const page = await repository.findAll<{ id: string }>(undefined, {
+      limit: 2,
+      fields: { rows: [] },
+      sort: [{ field: 'n', direction: 'desc' }],
+    });
+    expect(page).toEqual([{ id: '149' }, { id: '148' }]);
+  });
+});
+
+describe('a fieldset narrows what the view repository loads', () => {
+  it('loads the named columns and the key selected from the table', async () => {
+    const [title] = await bookTitles.findAll(undefined, { fields: { book_titles: ['title'] } });
+    expect(title).toEqual({ id: 'b1', title: 'A Wizard of Earthsea' });
+  });
+
+  it('loads the key alone for an empty fieldset', async () => {
+    await expect(bookTitles.findOne(undefined, { fields: { book_titles: [] } })).resolves.toEqual({ id: 'b1' });
+  });
+
+  it('loads every column where no fieldset was given', async () => {
+    await expect(bookTitles.findOne(undefined)).resolves.toEqual({
+      id: 'b1',
+      title: 'A Wizard of Earthsea',
+      authorId: 'a1',
+    });
   });
 });

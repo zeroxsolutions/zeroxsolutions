@@ -15,7 +15,7 @@ import {
 import type { D1Transaction, DrizzleD1Database } from 'drizzle-orm/d1';
 import type { SQLiteColumn, SQLiteInsertValue, SQLiteTable, TableConfig } from 'drizzle-orm/sqlite-core';
 import type { SortField } from '@zeroxsolutions/query';
-import { buildRelationalWith, type RelationalTables } from '../../utils/index.js';
+import { resolveRelationalRead, selectedColumns, type TableQuery } from '../../utils/index.js';
 import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
 
 /** Tables and their relations extracted from a full drizzle schema, used to type relational (`with`) queries. */
@@ -41,12 +41,12 @@ export type FindAllOptions<
   limit?: number;
   offset?: number;
   softDeleted?: boolean;
+  /** Root columns loaded on top of the root fieldset, for what the caller computes from; it never narrows the row. */
+  columns?: DBQueryConfig<'many', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['columns'];
+  /** A relational config spelled out; where it names a relation `include` reaches too, this one wins. */
   with?: DBQueryConfig<'many', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
-
   sort?: SortField[];
-  /** Relationship paths to fetch, dot-separated as the wire states them. */
-  include?: readonly string[];
-};
+} & TableQuery<TSchema, TTableName>;
 
 /** Query controls for {@link BaseRepository.findAllAndCount}: {@link FindAllOptions} unchanged. */
 export type FindAllAndCountOptions<
@@ -64,10 +64,11 @@ export type FindOneOptions<
 > = {
   tx?: Transaction<TSchema>;
   softDeleted?: boolean;
+  /** Root columns loaded on top of the root fieldset, for what the caller computes from; it never narrows the row. */
+  columns?: DBQueryConfig<'one', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['columns'];
+  /** A relational config spelled out; where it names a relation `include` reaches too, this one wins. */
   with?: DBQueryConfig<'one', true, RelationalSchema<TSchema>, RelationalSchema<TSchema>[TTableName]>['with'];
-  /** Relationship paths to fetch, dot-separated as the wire states them. */
-  include?: readonly string[];
-};
+} & TableQuery<TSchema, TTableName>;
 
 /** An optional enclosing transaction for {@link BaseRepository.create}. */
 export type CreateOptions<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
@@ -121,19 +122,19 @@ export interface IBaseRepository<
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
 > {
-  findAll<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  findAll<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     where: SQL | undefined,
     options?: FindAllOptions<TSchema, TTableName>,
   ): Promise<R[]>;
-  findAllAndCount<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  findAllAndCount<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     where: SQL | undefined,
     options?: FindAllAndCountOptions<TSchema, TTableName>,
   ): Promise<[R[], number]>;
-  findOne<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  findOne<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     where: SQL | undefined,
     options?: FindOneOptions<TSchema, TTableName>,
   ): Promise<R | null>;
-  findOneById<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  findOneById<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     id: IdOf<TTable>,
     options?: FindOneOptions<TSchema, TTableName>,
   ): Promise<R | null>;
@@ -172,7 +173,7 @@ export abstract class BaseRepository<
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
 > implements IBaseRepository<TTable, TSchema, TTableName>
 {
-  /** @param queryKey - omitted: `findAll`/`findOne` throw if called with `with` or `include`. */
+  /** @param queryKey - omitted: `findAll`/`findOne` throw if called with `with` or `include`, and a fieldset names no relation. */
   constructor(
     protected db: DrizzleD1Database<TSchema>,
     protected table: TTable,
@@ -185,44 +186,26 @@ export abstract class BaseRepository<
     return executor;
   }
 
-  /**
-   * The relational config for one call: whatever `include` names, plus whatever `with` states outright.
-   * `with` is spread last, so where both name one relation the caller's richer form wins.
-   */
-  protected relationalWith(
-    executor: Executor<TSchema>,
-    options: { with?: unknown; include?: readonly string[] } | undefined,
-  ): Record<string, unknown> | undefined {
-    const spelledOut = options?.with as Record<string, unknown> | undefined;
-    if (!options?.include?.length) return spelledOut;
-    if (!this.queryKey) throw new Error('queryKey must be provided to use the "include" option.');
-    const tables = (executor as unknown as { _: { schema?: RelationalTables } })._.schema ?? {};
-    return { ...buildRelationalWith(tables, String(this.queryKey), options.include), ...spelledOut };
-  }
-
-  async findAll<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  async findAll<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     where: SQL | undefined,
     options?: FindAllOptions<TSchema, TTableName>,
   ): Promise<R[]> {
     const columns = getTableColumns(this.table);
-    const _options: FindAllOptions<TSchema, TTableName> = {
-      limit: DEFAULT_PAGE_SIZE,
-      offset: DEFAULT_OFFSET,
-      ...options,
-    };
-    if (_options.limit && _options.limit > MAX_PAGE_SIZE) _options.limit = MAX_PAGE_SIZE;
+    const limit = Math.min(options?.limit ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
+    const offset = options?.offset ?? DEFAULT_OFFSET;
     let _where: SQL | undefined = where;
-    if (!_options.softDeleted && columns.deletedAt) _where = and(where, isNull(columns.deletedAt));
-    const executor = this.getExecutor(_options?.tx);
-    const _with = this.relationalWith(executor, _options);
-    if (_with) {
+    if (!options?.softDeleted && columns.deletedAt) _where = and(where, isNull(columns.deletedAt));
+    const executor = this.getExecutor(options?.tx);
+    const read = resolveRelationalRead(executor, this.queryKey, this.table, options);
+    if (read.with) {
       if (!this.queryKey) throw new Error('queryKey must be provided to use the "with" option.');
       type QueryDelegate = {
         findMany: (config: {
           where?: SQL | undefined;
           limit?: number | undefined;
           offset?: number | undefined;
-          with?: typeof _options.with;
+          columns?: Record<string, true> | undefined;
+          with?: Record<string, unknown>;
           orderBy?: SQL[] | SQL | undefined;
         }) => Promise<R[]>;
       };
@@ -232,30 +215,31 @@ export abstract class BaseRepository<
       if (!queryDelegate) throw new Error(`Invalid queryKey: ${safeQueryKey}`);
       return await queryDelegate.findMany({
         where: _where,
-        limit: _options.limit,
-        offset: _options.offset,
-        with: _with as typeof _options.with,
-        orderBy: buildOrderBy(this.table, _options.sort),
+        limit,
+        offset,
+        columns: read.columns,
+        with: read.with,
+        orderBy: buildOrderBy(this.table, options?.sort),
       });
     }
     const rows = await executor
-      .select()
+      .select(selectedColumns<Record<string, SQLiteColumn>>(columns, read.columns))
       .from(this.table as SQLiteTable<TableConfig>)
-      .limit(_options.limit ?? DEFAULT_PAGE_SIZE)
-      .offset(_options.offset ?? DEFAULT_OFFSET)
+      .limit(limit)
+      .offset(offset)
       .where(_where)
-      .orderBy(...buildOrderBy(this.table, _options.sort));
+      .orderBy(...buildOrderBy(this.table, options?.sort));
     return rows as unknown as R[];
   }
 
-  async findAllAndCount<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  async findAllAndCount<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     where: SQL | undefined,
     options?: FindAllAndCountOptions<TSchema, TTableName>,
   ): Promise<[R[], number]> {
     return await Promise.all([this.findAll<R>(where, options), this.count(where, options)]);
   }
 
-  async findOne<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  async findOne<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     where: SQL | undefined,
     options?: FindOneOptions<TSchema, TTableName>,
   ): Promise<R | null> {
@@ -263,13 +247,14 @@ export abstract class BaseRepository<
     let _where: SQL | undefined = where;
     if (!options?.softDeleted && columns.deletedAt) _where = and(where, isNull(columns.deletedAt));
     const executor = this.getExecutor(options?.tx);
-    const _with = this.relationalWith(executor, options);
-    if (_with) {
+    const read = resolveRelationalRead(executor, this.queryKey, this.table, options);
+    if (read.with) {
       if (!this.queryKey) throw new Error('queryKey must be provided to use the "with" option.');
       type QueryDelegate = {
         findFirst: (config: {
           where?: SQL | undefined;
-          with?: FindOneOptions<TSchema, TTableName>['with'];
+          columns?: Record<string, true> | undefined;
+          with?: Record<string, unknown>;
         }) => Promise<R | undefined>;
       };
       const queries = executor.query as unknown as Record<string, QueryDelegate>;
@@ -278,19 +263,20 @@ export abstract class BaseRepository<
       if (!queryDelegate) throw new Error(`Invalid queryKey: ${safeQueryKey}`);
       const result = await queryDelegate.findFirst({
         where: _where,
-        with: _with as FindOneOptions<TSchema, TTableName>['with'],
+        columns: read.columns,
+        with: read.with,
       });
       return result ?? null;
     }
     const rows = await executor
-      .select()
+      .select(selectedColumns<Record<string, SQLiteColumn>>(columns, read.columns))
       .from(this.table as SQLiteTable<TableConfig>)
       .where(_where)
       .limit(1);
     return (rows[0] as unknown as R) ?? null;
   }
 
-  async findOneById<R extends InferSelectModel<TTable> = InferSelectModel<TTable>>(
+  async findOneById<R extends Partial<InferSelectModel<TTable>> = InferSelectModel<TTable>>(
     id: IdOf<TTable>,
     options?: FindOneOptions<TSchema, TTableName>,
   ): Promise<R | null> {
