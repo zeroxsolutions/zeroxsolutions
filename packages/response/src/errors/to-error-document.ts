@@ -25,6 +25,3 @@ export function toErrorDocument(errors: ErrorObject | JsonApiError | (ErrorObjec
   const objects = list.map((error) => (error instanceof JsonApiError ? toErrorObject(error) : error));
   return errorDocumentSchema.parse({ errors: objects, jsonapi: { version: JSON_API_VERSION } });
 }
-
-/** @deprecated Use {@link toErrorDocument}. */
-export const buildErrorDocument = toErrorDocument;

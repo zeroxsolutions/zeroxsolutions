@@ -58,11 +58,41 @@ means on the wire, from a table keyed on the error's **constructor identity**.
 
 ```ts
 // entrypoints/http/error-map.ts - the transport's type -> wire table
-import { defineErrorMap } from '@zeroxsolutions/response';
+import { defineErrorMap, errorEntry } from '@zeroxsolutions/response';
 
-export const academicsErrors = defineErrorMap([[ClassNotFound, { status: 404, code: 'academics.class.not_found' }]]);
+export const academicsErrors = defineErrorMap([
+  errorEntry(ClassNotFound, { status: 404, title: 'Not Found', code: 'academics.class.not_found' }),
+  errorEntry(ClassFull, {
+    status: 409,
+    title: 'Conflict',
+    code: 'academics.class.full',
+    meta: (error) => ({ capacity: error.capacity }),   // `capacity` is typed off ClassFull
+  }),
+]);
+```
 
+Map membership is the discriminator between a known failure and a bug: an error type the map does not
+name answers `500` carrying nothing of itself, so a forgotten entry is loud rather than a lenient 4xx. A
+subclass of a mapped class is not mapped either - the lookup is identity, never `instanceof`.
+
+An answer is `{ status, title, code }`, all three required: an error object needs a `title`, and the
+`code` is this transport's own word for the failure, never the domain's. `errorEntry` infers the class, so
+an answer's optional members read what that class carries:
+
+- `meta` renders the error's own data a client acts on, in the member the standard gives it, rather than
+  a `detail` a client would have to parse;
+- `source` names the request slot to blame;
+- `links` points at a page about the problem.
+
+The rendered error object carries the error's `message` as `detail`.
+
+The `onError` handler itself is not in this package. It is a `hono` `ErrorHandler`, and keeping it out is
+what leaves this one with no framework peer: `createErrorHandler` and `createValidationHook` ship from
+`@zeroxsolutions/server`, and the map reaches the handler through `createDomainErrorResolver(map)`.
+
+```ts
 // entrypoints/http/app.ts - one central onError per transport
+import { createDomainErrorResolver } from '@zeroxsolutions/response';
 import { createErrorHandler } from '@zeroxsolutions/server';
 
 app.onError(
@@ -74,40 +104,19 @@ app.onError(
 );
 ```
 
-Map membership is the discriminator between a known failure and a bug: an error type the map does not
-name answers `500` carrying nothing of itself, so a forgotten entry is loud rather than a lenient 4xx.
-
-An entry's metadata is `{ status, title, code }` - an error object needs a `title`, and the `code` is
-this transport's own word for the failure, never the domain's.
-
-The `onError` handler itself is not in this package. It is a `hono` `ErrorHandler`, and keeping it out is
-what leaves this one with no framework peer: `createErrorHandler` and `createValidationHook` ship from
-`@zeroxsolutions/server`, taking `{ resolve, requestId }` where the map reaches the handler through
-`createDomainErrorResolver(map)`.
-
-```ts
-import { createDomainErrorResolver, defineErrorMap } from '@zeroxsolutions/response';
-import { createErrorHandler } from '@zeroxsolutions/server';
-
-const errors = defineErrorMap([
-  [ClassNotFound, { status: 404, title: 'Not Found', code: 'academics.class.not_found' }],
-]);
-
-app.onError(
-  createErrorHandler({ namespace: 'academics', category: ['academics', 'http'], resolve: createDomainErrorResolver(errors) }),
-);
-// `namespace` is what every code these handlers MINT carries - a failure hono raised, a rejected parse, a
-// refused media type - so one surface never publishes two vocabularies
-```
-
 `JsonApiError` is for a failure whose wire answer is already decided at the throw site - a guard refusing
 a caller, or a gateway translating what a fronted service returned. It takes a `BASE_ERROR_CODES` entry
-for its `{ status, title }` and this transport's own `code` beside it.
+for its `{ status, title }` and this transport's own `code` beside it, and may carry `detail`, `source`,
+`links` and `meta`.
 
 ```ts
 throw new JsonApiError({ ...BASE_ERROR_CODES.FORBIDDEN, code: '<context>.forbidden' });
 // the spread FIRST: the entry carries no `code` today, and the explicit one has to win the day it does
 ```
+
+Every error document renders through `toErrorDocument`, which stamps `jsonapi: { version: '1.1' }` as a
+success document carries it. No producer sets an error object's `id`: the handler stamps the request id,
+so a client quotes the id the request's log lines carry.
 
 ## A fronted service's failure
 
@@ -121,40 +130,75 @@ already carries the lookup and the literal keys. An entry earns its place by pro
 entry produces - two keys reaching one `{ status, code }` is the fallback's job.
 
 ```ts
-// entrypoints/http/upstream-error-map.ts - the gateway answers in ITS OWN vocabulary, and the status moves
-// with it: a lifecycle the public contract never published is no conflict to the caller, it is an absence.
-// The same word on both sides means you renamed a namespace and relayed.
-import type { UpstreamErrorMap, UpstreamErrorMeta } from '@zeroxsolutions/response';
+// entrypoints/http/error-map.ts - the gateway answers in ITS OWN vocabulary, and the status moves with it:
+// a lifecycle the public contract never published is no conflict to the caller, it is an absence.
+import {
+  createUpstreamErrorTranslator,
+  type Meta,
+  type UpstreamErrorAnswer,
+  type UpstreamErrorMap,
+} from '@zeroxsolutions/response';
 
-export const placeUpstreamErrors = {
-  'place.place.not_published': { status: 404, code: 'api.place.unavailable', message: 'This place is not available.' },
-} satisfies UpstreamErrorMap<UpstreamErrorMeta>;
+// 502, not 500: reaching the fallback means the gateway did not RECOGNISE what its dependency said, which is
+// what 502 states - 500 would claim the gateway itself broke, and a client retries the two differently.
+export const PLACE_UPSTREAM_FALLBACK = {
+  status: 502,
+  title: 'Bad Gateway',
+  code: 'api.upstream_failed',
+} as const satisfies UpstreamErrorAnswer;
+
+export const PLACE_UPSTREAM_ERRORS = {
+  'place.place.not_published': {
+    status: 404,
+    title: 'Not Found',
+    code: 'api.place.unavailable',
+    detail: 'This place is not available.',
+  },
+  'place.place.full': {
+    status: 409,
+    title: 'Conflict',
+    code: 'api.place.full',
+    // the return type is spelled: a callback in an object checked by `satisfies` alone is not a typed function
+    // expression to @typescript-eslint/explicit-function-return-type
+    meta: (upstream): Meta | undefined => {
+      const parsed = placeFullMetaSchema.safeParse(upstream);   // what the service promises, and nothing else
+      return parsed.success ? parsed.data : undefined;
+    },
+  },
+} satisfies UpstreamErrorMap;
+
+export const translatePlaceUpstreamError = createUpstreamErrorTranslator(PLACE_UPSTREAM_ERRORS, PLACE_UPSTREAM_FALLBACK);
 ```
+
+A route throws what the translator returns, so the one `onError` renders it like every other failure:
 
 ```ts
 // entrypoints/http/routes/places.ts - the route declares EVERY status it can emit, including its own 500, or
 // `ok` has nothing to narrow to. `ok` is typed `U extends SuccessStatusCode ? true : false` per declared
 // status (hono@4.13.3 dist/types/client/types.d.ts:108), so `!ok` IS the error arm - a `status !== 200` test
 // calls a declared 201 or 204 a failure.
-import { toUpstreamError, type ErrorDocument } from '@zeroxsolutions/response';
+import type { ErrorDocument } from '@zeroxsolutions/response';
 
 const upstream = await c.var.place.v1.places[':placeId'].$get({ param });
 if (!upstream.ok) {
   const body: ErrorDocument = await upstream.json();
-  // 502, not 500: reaching the fallback means the gateway did not RECOGNISE what its dependency said, which
-  // is what 502 states - 500 would claim the gateway itself broke, and a client retries the two differently.
-  throw toUpstreamError(placeUpstreamErrors, body, { status: 502, code: 'api.upstream_failed', message: '...' });
+  throw translatePlaceUpstreamError(body);
 }
 ```
 
-`toUpstreamError` drops the upstream `source` with the rest: those pointers name the SERVICE's request
-shape, not the one this caller sent, so echoing them would point a client at members it has no way to
-correct. It reads the code off the document's FIRST error object, because `createErrorHandler` renders
-exactly one error per failure.
+The translator reads the code off the document's FIRST error object, because `createErrorHandler` renders
+exactly one error per failure. Of that error it keeps only what an answer's `meta` reads: its `source`
+pointers name the SERVICE's request shape, not the one this caller sent, so echoing them would point a
+client at members it has no way to correct.
 
-One failure never reaches that `onError`, and it is the commonest 4xx a public surface emits: on a
-rejected parse `@hono/zod-validator` (0.9.0) **returns** `c.json(result, 400)` rather than throwing, so
-the raw Zod result is already the response. `createValidationHook` is the seam that catches it.
+A `meta` callback returns its parse, never `upstream` as received - the schema is what keeps a member the
+service adds later from crossing. Returning `undefined` answers the fallback: a mapped code missing the
+data its contract promises is an answer the gateway does not recognise.
+
+A request the route's own schema rejects reaches that same `onError`. `@hono/zod-validator` (0.9.0)
+answers a rejected parse with its own `c.json(result, 400)` unless a hook answers or throws first, so
+`createValidationHook` is passed to the constructor, and it throws the rejection for `createErrorHandler`
+to render.
 
 ```ts
 // entrypoints/http/app.ts - the same shape for a request the route's own schema rejects
@@ -166,26 +210,33 @@ const app = new OpenAPIHono<AppEnvironment>({
 ```
 
 It reads the status off the validation target - a `json` or `form` target is `422`, a
-param/query/header/cookie one is `400` - and names **every** offending member in `fields`, not just the
-first. The target is the validator's own fact rather than a product's choice, so nothing here is
-configurable: an option would let two transports answer one failure two ways, which is the uniformity
+param/query/header/cookie one is `400` - and renders **every** offending member as its own error object,
+not just the first. The target is the validator's own fact rather than a product's choice, so nothing here
+is configurable: an option would let two transports answer one failure two ways, which is the uniformity
 this package exists to hold.
 
-It renders the failure as one `errors[]` document, one object per issue, and locates each by the slot it
-was read from: a body member as `source.pointer`, a query member as `source.parameter`, a header as
-`source.header`. A path segment gets `meta` instead - the spec defines those three members and none of
-them means a path segment, so borrowing one would say something false.
+It locates each issue by the slot it was read from: a body member as `source.pointer`, a query member as
+`source.parameter`, a header as `source.header`. A path segment gets `meta` instead - the spec defines
+those three members and none of them means a path segment, so borrowing one would say something false.
 
 ## Exports
 
-One root, no subpath: `okResponse` / `listResponse` / `errorResponse` + the `JsonApiResponse` they
-return (exported so a consumer's declaration emit can name it); the resource declaration
-(`jsonApiResource`, `toOne` / `toMany`) and the pieces it is built from (the document and
-resource-object schemas, the link and identifier primitives, `createSerializer` / `serializeResource` /
-`serializeCollection`); the error document + `JsonApiError` + `BASE_ERROR_CODES` + `buildErrorDocument`
-/ `toErrorObject`; `defineErrorMap` / `ErrorMeta` / `ErrorClass` / `ErrorMap` /
-`createDomainErrorResolver` and the `ResolvedError` it returns; `UpstreamErrorMap` /
-`UpstreamErrorMeta` / `toUpstreamError`; `JSON_API_MEDIA_TYPE`
+One root, no subpath, and `src/index.ts` lists every name it publishes:
+
+- `okResponse` / `listResponse` / `errorResponse`, the `JsonApiResponse` they return (exported so a
+  consumer's declaration emit can name it), and `errorDocumentSchema`, which `errorResponse` returns
+  inside it;
+- the resource declaration - `jsonApiResource`, `toOne` / `toMany`, `declaredDocumentShape` - and the
+  types their signatures name;
+- the error document's types, `JsonApiError`, `BASE_ERROR_CODES`, `toErrorObject` / `toErrorDocument`;
+- `defineErrorMap` / `errorEntry` / `createDomainErrorResolver` and `createUpstreamErrorTranslator`, with
+  the answer, entry and map types they take;
+- `JSON_API_MEDIA_TYPE`.
+
+The document and resource-object schemas, the link and identifier primitives and the serializer
+functions are what `jsonApiResource` is built from, and the root does not publish them: a resource's own
+`document`, `collectionDocument`, `serialize` and `serializeMany` are the one way to declare and render a
+document.
 
 `zod` is the only peer. `hono` left with the plain spelling: nothing here needs its
 `ContentfulStatusCode`, because a JSON:API status is carried by the error object.

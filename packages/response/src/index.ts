@@ -1,15 +1,34 @@
 /**
  * The response half of the HTTP contract, in the one wire spelling this house answers: a JSON:API document.
  */
-export * from './api-response.js';
-export * from './document.js';
-export * from './document-shape.js';
-export * from './domain-error-resolver.js';
-export * from './error-map.js';
-export * from './errors/index.js';
-export * from './media-type.js';
-export * from './primitives.js';
-export * from './relationship.js';
-export * from './resource.js';
-export * from './serialize.js';
-export * from './upstream-error.js';
+export { errorResponse, listResponse, okResponse, type JsonApiResponse } from './api-response.js';
+export type { CollectionDocument, Relationship, ResourceDocument, ResourceObject } from './document.js';
+export { declaredDocumentShape, type DeclaredDocumentShape } from './document-shape.js';
+export {
+  createDomainErrorResolver,
+  defineErrorMap,
+  errorEntry,
+  type DomainErrorAnswer,
+  type DomainErrorEntry,
+} from './domain-error-resolver.js';
+export type { DomainErrorMap, ErrorClass, UpstreamErrorMap } from './error-map.js';
+export {
+  BASE_ERROR_CODES,
+  errorDocumentSchema,
+  JsonApiError,
+  toErrorDocument,
+  toErrorObject,
+  type ErrorDocument,
+  type ErrorLinks,
+  type ErrorObject,
+  type ErrorSource,
+  type ErrorStatus,
+  type JsonApiErrorInit,
+  type ResolvedError,
+} from './errors/index.js';
+export { JSON_API_MEDIA_TYPE } from './media-type.js';
+export type { JsonApiObject, Link, Meta, PaginationLinks, ResourceIdentifier, ResourceLinks } from './primitives.js';
+export { toMany, toOne, type RelatedResource, type RelationshipDef } from './relationship.js';
+export { jsonApiResource, type JsonApiResource, type ResourceOptions } from './resource.js';
+export type { CollectionExtras, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
+export { createUpstreamErrorTranslator, type UpstreamErrorAnswer } from './upstream-error.js';
