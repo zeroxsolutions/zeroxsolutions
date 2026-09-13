@@ -1,13 +1,8 @@
 import type { Hook } from '@hono/zod-openapi';
 import type { Env } from 'hono';
+import { BASE_ERROR_CODES, type ErrorObject, type ErrorSource } from '@zeroxsolutions/response';
+import { RequestInvalid } from './request-invalid.js';
 import type { SurfaceVocabulary } from './surface-vocabulary.js';
-import {
-  BASE_ERROR_CODES,
-  buildErrorDocument,
-  JSON_API_MEDIA_TYPE,
-  type ErrorObject,
-  type ErrorSource,
-} from '@zeroxsolutions/response';
 
 /** The validator target a rejected parse came from, as `@hono/zod-validator` names it. */
 type ValidationTarget = 'json' | 'form' | 'query' | 'header' | 'param' | 'cookie';
@@ -28,16 +23,18 @@ function sourceFor(target: ValidationTarget, path: string): { source?: ErrorSour
 }
 
 /**
- * The `defaultHook` an `OpenAPIHono` is constructed with, answering a request its own schema rejects as
- * one `errors[]` document - 422 for a `json` or `form` target, 400 otherwise, one error object per issue.
+ * The `defaultHook` an `OpenAPIHono` is constructed with, rejecting a request its own schema refuses as one error
+ * object per issue - 422 for a `json` or `form` target, 400 otherwise.
  *
- * @hono/zod-validator 0.9.0 answers a rejected parse with `return c.json(result, 400)` rather than a
- * throw, so the raw Zod result is already the response and `onError` never sees it.
+ * It throws rather than answering, so the rejection renders through the app's `createErrorHandler` like every other
+ * failure, carrying the request id that handler stamps; an app without that handler answers the throw with hono's
+ * text 500. @hono/zod-validator 0.9.0 lets a hook's throw through, and answers `c.json(result, 400)` itself only where
+ * no hook is given - which is why the hook is still passed to the constructor.
  */
 export function createValidationHook<E extends Env = Env>(
   options: SurfaceVocabulary,
-): Hook<unknown, E, string, Response | undefined> {
-  return (result, c) => {
+): Hook<unknown, E, string, undefined> {
+  return (result) => {
     if (result.success) return;
 
     const target = result.target as ValidationTarget;
@@ -54,6 +51,6 @@ export function createValidationHook<E extends Env = Env>(
       ...sourceFor(target, issue.path.map(String).join('.') || target),
     }));
 
-    return c.body(JSON.stringify(buildErrorDocument(errors)), status, { 'Content-Type': JSON_API_MEDIA_TYPE });
+    throw new RequestInvalid(status, errors);
   };
 }

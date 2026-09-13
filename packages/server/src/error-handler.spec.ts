@@ -3,6 +3,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { JsonApiError } from '@zeroxsolutions/response';
 import { createErrorHandler } from './error-handler.js';
+import { RequestInvalid } from './request-invalid.js';
 
 const CATEGORY = ['<app>', 'http'];
 
@@ -110,6 +111,33 @@ describe('createErrorHandler', () => {
 
     expect(calls[0].status).toBe(502);
     expect(JSON.parse(calls[0].data).errors[0].code).toBe('bad_gateway');
+  });
+
+  it('renders a request the validation hook rejected at its status, with every error object it carries', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c, calls } = fakeContext();
+    const errors = [
+      { status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity', detail: 'Required', source: { pointer: '/name' } },
+      { status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity', detail: 'Too big', source: { pointer: '/gradeLevel' } },
+    ];
+
+    void handler(new RequestInvalid(422, errors), c);
+
+    expect(calls[0].status).toBe(422);
+    expect(calls[0].headers['Content-Type']).toBe('application/vnd.api+json');
+    expect(JSON.parse(calls[0].data).errors).toStrictEqual(errors);
+    expect(captured).toHaveLength(0);
+  });
+
+  it('asks resolve before a rejected request and a JsonApiError', () => {
+    const claimed = { status: 502, errors: [{ status: '502', code: 'test.claimed', title: 'Bad Gateway' }] };
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, resolve: () => claimed });
+    const { c, calls } = fakeContext();
+
+    void handler(new RequestInvalid(400, [{ status: '400', code: 'test.bad_request', title: 'Bad Request' }]), c);
+    void handler(new JsonApiError({ code: 'test.not_found', status: 404, title: 'Not Found' }), c);
+
+    expect(calls.map((call) => call.status)).toStrictEqual([502, 502]);
   });
 
   it('stamps a request id onto errors that carry none', () => {

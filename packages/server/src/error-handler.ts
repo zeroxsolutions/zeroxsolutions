@@ -4,13 +4,14 @@ import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import {
   BASE_ERROR_CODES,
-  buildErrorDocument,
   JsonApiError,
   JSON_API_MEDIA_TYPE,
+  toErrorDocument,
   toErrorObject,
   type ErrorObject,
   type ResolvedError,
 } from '@zeroxsolutions/response';
+import { RequestInvalid } from './request-invalid.js';
 import type { SurfaceVocabulary } from './surface-vocabulary.js';
 
 // The `code` and `title` each HTTP status is answered with, from the first entry the base registry gives it.
@@ -50,10 +51,11 @@ export interface ErrorHandlerOptions extends SurfaceVocabulary {
 
 /**
  * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
- * `errors[]` document: a {@link JsonApiError} verbatim, anything else by its HTTP status.
+ * `errors[]` document. It asks, in order: `resolve`, then a request the validation hook rejected, then a
+ * {@link JsonApiError} as thrown, then the HTTP status alone.
  *
- * A failure no hook and no error type claimed is written to the log before it answers, because the
- * generic 500 it renders carries nothing of the error itself.
+ * A failure none of those claimed is written to the log before it answers, because the generic 500 it renders
+ * carries nothing of the error itself.
  */
 export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
   const logger = getLogger(options.category);
@@ -64,6 +66,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
 
     const claimed: ResolvedError | undefined =
       options.resolve?.(err, c) ??
+      (err instanceof RequestInvalid ? { status: err.status, errors: err.errors } : undefined) ??
       (err instanceof JsonApiError ? { status: err.status, errors: [toErrorObject(err)] } : undefined);
 
     if (!claimed && !(err instanceof HTTPException)) {
@@ -83,7 +86,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
       errors: [errorObjectByStatus(err, options.namespace)],
     };
 
-    const doc = buildErrorDocument(resolved.errors.map(stamp));
+    const doc = toErrorDocument(resolved.errors.map(stamp));
     return c.body(JSON.stringify(doc), resolved.status as ContentfulStatusCode, {
       'Content-Type': JSON_API_MEDIA_TYPE,
     });

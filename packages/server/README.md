@@ -73,6 +73,39 @@ It refuses with `JsonApiError`, so the refusal renders through the same central 
 failure. `@zeroxsolutions/jsonapi`'s README carries the two decisions the headers alone do not settle -
 why `Content-Type` is read on a write only, and why an empty `Accept` is refused.
 
+## One error seat
+
+`createErrorHandler` is the app's `onError`, and every failure renders through it as one
+`application/vnd.api+json` error document carrying `jsonapi: { version: '1.1' }`. It asks, in order:
+
+1. `resolve(err, c)` - where a surface's domain error map answers, through
+   `@zeroxsolutions/response`'s `createDomainErrorResolver`;
+2. a request the validation hook rejected, one error object per issue;
+3. a `JsonApiError`, rendered as it was thrown;
+4. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500, written to
+   the log first because that 500 carries nothing of the error.
+
+The `requestId` option's value becomes each error object's `id`, so a client quotes the id the
+request's log lines carry.
+
+`createValidationHook` throws its rejection rather than answering, which is what puts a 400 or 422 on
+that same path. It is still passed to the `OpenAPIHono` constructor, because without a hook
+`@hono/zod-validator` (0.9.0) answers a rejected parse with its own raw 400. And it needs
+`createErrorHandler` on the same app: hono answers an error no `onError` catches with a text 500.
+
+```ts
+// entrypoints/http/app.ts
+const app = new OpenAPIHono<AppEnvironment>({ defaultHook: createValidationHook({ namespace: 'api' }) });
+app.onError(
+  createErrorHandler({
+    namespace: 'api',
+    category: LOG_CATEGORY,
+    resolve: createDomainErrorResolver(apiErrors),
+    requestId: (c) => c.var.requestId,
+  }),
+);
+```
+
 ## Why a binder rather than a ready middleware
 
 The schema and the log category are the package's, not the library's: the schema is what the transport

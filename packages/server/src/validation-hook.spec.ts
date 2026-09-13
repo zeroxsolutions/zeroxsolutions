@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { createErrorHandler } from './error-handler.js';
 import { createValidationHook } from './validation-hook.js';
 
 const ORG_ID = '0199b3f4-6a1e-7c3b-9d21-8f5a4c2e7b10';
@@ -46,6 +47,7 @@ const bookWindowRoute = createRoute({
 const app = new OpenAPIHono({ defaultHook: createValidationHook({ namespace: 'test' }) })
   .openapi(createClassRoute, (c) => c.json({}, 201))
   .openapi(bookWindowRoute, (c) => c.json({}, 201));
+app.onError(createErrorHandler({ namespace: 'test', category: ['test', 'http'], requestId: () => 'request-1' }));
 
 function post(path: string, json: unknown): Response | Promise<Response> {
   return app.request(path, {
@@ -56,6 +58,13 @@ function post(path: string, json: unknown): Response | Promise<Response> {
 }
 
 describe('createValidationHook', () => {
+  it('reaches the app error handler, which stamps the request id on each error object', async () => {
+    const res = await post(`/orgs/${ORG_ID}/classes`, { name: '', gradeLevel: 47 });
+
+    const doc = (await res.json()) as { errors: { id?: string }[] };
+    expect(doc.errors.map((error) => error.id)).toStrictEqual(['request-1', 'request-1']);
+  });
+
   it('answers a rejected body 422 as an errors document, one object per offending member', async () => {
     const res = await post(`/orgs/${ORG_ID}/classes`, { name: '', gradeLevel: 47 });
 
