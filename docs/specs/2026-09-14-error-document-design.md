@@ -152,10 +152,10 @@ export function defineErrorMap(entries: Iterable<DomainErrorEntry>): DomainError
 export function createDomainErrorResolver(map: DomainErrorMap): (error: Error) => ResolvedError | undefined;
 ```
 
-The resolver stays a function, not a class. Nothing resolves it from the container: an app passes it to
-`createErrorHandler` once, and a handler spec fakes it with a function literal. An interface and a class
-would add `new` and a method whose `this` is lost the moment the method is passed on, and would buy no
-seam the parameter does not already give.
+The resolver stays a function, outside the container. It does no I/O, holds no state and is
+deterministic over a constant map, so an app imports it and passes it to `createErrorHandler` once, and a
+route or handler spec runs the real one. An interface and a class would add `new`, and a method whose
+`this` is lost the moment the method is passed on, and would buy no fake anyone wants.
 
 - **`code` is required.** An answer with no code publishes a failure a client cannot switch on, beside
   every other error of the surface that has one.
@@ -182,8 +182,9 @@ export function createUpstreamErrorTranslator(
 ): (document: ErrorDocument) => JsonApiError;
 ```
 
-A function for the same reason as the resolver. The map and the fallback are fixed per fronted service,
-so the factory binds them once and every route calls the result.
+A function for the same reason as the resolver. The map and the fallback are constants per fronted
+service, so the factory binds them once and every route imports the result. What a route spec fakes is
+the service binding below it, which the container already holds.
 
 The translator reads the document's first error:
 
@@ -341,7 +342,38 @@ A skill edit fixes why a reader went wrong, not only the line they copied. Each 
   - one question answered by two skills keeps one answer, and the other names it.
 - **Rests on.** A released version for a behaviour, or the chain of files for a claim about house code.
 
-### `plugins/gundam/skills/writing-typescript/SKILL.md`, lines 336-364
+### `plugins/gundam/skills/composing-a-hono-app/SKILL.md`, lines 130-142 and 285-296 (what the container holds)
+
+- **Reading it produced.**
+  - The section keys the container to what the request decides: "Register what the request decides",
+    and a `register` "could not have been known before the request".
+  - Its own `dependencies()` example (lines 91-92) registers `ID_GENERATOR` and `CLOCK`, which are known
+    before any request.
+  - So the stated rule cannot say why those two belong in the container and a translator bound once per
+    service does not. That gap is where this spec's question about the error translator came from.
+- **Failure kind.** A choice that depends on a fact.
+- **Change.**
+  - The section states one condition, and "When NOT to reach for the container" names it rather than a
+    second one. A value is registered when it:
+    - does I/O (a database, a service binding, a queue, a model);
+    - holds state (a unit of work);
+    - is nondeterministic (a clock, an id generator);
+    - or is decided by the request (the request id, a value read off `c.env`).
+  - These are what a test replaces with a fake or pins.
+  - Logic over constants (an error map, a translator, a schema, a domain rule) is imported, and its test
+    runs the real thing.
+- **Rests on.**
+  - Cosmic Python (`cosmicpython/book`), chapter 3 at `5574eb4`, box "So Which Do We Use In This Book?":
+    "Our domain model is entirely free of dependencies and side effects, so that's our functional core
+    ... we use dependency injection to provide those services with stateful components".
+  - Chapter 13 at `520d63a`, "Aren't Explicit Dependencies Totally Weird and Java-y?": an imported
+    `email.send` becomes an explicit dependency because every test reaching it has to patch its side
+    effect.
+  - Chapter 4: `flask_app.py` maps `OutOfStock` and `InvalidSku` to a 400 inline, with the entrypoint
+    importing them.
+  - "Time and identity come from ports" in `writing-unit-tests`.
+
+### `plugins/gundam/skills/writing-typescript/SKILL.md`, lines 336-364 (the form)
 
 - **Reading it produced.** The table maps "Strategy, Command, Factory Method, Abstract Factory" to "a
   function or closure", and gives the class form to Adapter alone, "and the container is why". So
@@ -350,24 +382,29 @@ A skill edit fixes why a reader went wrong, not only the line they copied. Each 
   - a rule carried over from the mail and queue adapters said a house package API is an interface and
     a class.
 
-  Neither answer was keyed to the fact that decides it. The table also contradicts the house's own
-  commands, which are classes.
+  Neither answer was keyed to the fact that decides it, and the table's Command row contradicts the
+  house's commands, which are classes.
 - **Failure kind.** A choice that depends on a fact.
-- **Change.**
-  - The section opens on the condition, before the table. A value is a class when something finds it
-    by its class: the container resolving it by token, or a dispatcher routing by its constructor.
-  - It also gets an `I` interface where the container resolves it and a fake takes its place in a test.
-  - Everything else, meaning whatever a caller calls or passes as an argument, takes the form the table
-    gives.
-  - The Adapter paragraph becomes one case of that condition.
-  - The Command row names what it means: a deferred call a caller holds is a closure, and a command a
-    bus routes is a class.
+- **Change.** The section opens on the condition, before the table. What goes into the container is
+  settled by `composing-a-hono-app`, which the section names without restating. Given that:
+  - **A port the container holds** is an `I` interface, because a fake takes its place in a test.
+  - **Its implementation is a class** when the container constructs it through `@injectable({ token })`,
+    because the decorator attaches to a class.
+  - **A value the entrypoint hands the container with `useValue`** (a binding, `systemClock`) is
+    whatever satisfies the port. An object literal is fine.
+  - **Outside the container, a class** is what a dispatcher finds by its constructor: a command or event
+    the bus routes, or a domain error an error map keys.
+  - **Everything else** a caller calls or passes takes the form the table gives. The Command row names
+    the deferred call a caller holds, not the bus command.
 - **Rests on.**
   - `@injectable` attaches to a class, and a concrete self-registers under its token.
+  - `packages/cosmic/src/lib/clock.ts:7` exports `systemClock: IClock` as an object literal, and every
+    travel `dependencies()` registers it with `useValue`.
   - `packages/cosmic/src/lib/message-bus.ts:43` finds a handler by `command.constructor`.
   - `defineErrorMap` keys its map by constructor.
-  - Nothing finds a resolver or translator by its class. Travel's six `entrypoints/http/app.ts` files
-    pass the resolver as an option, and a route imports its translator.
+  - Cosmic Python chapter 13 at `520d63a`, "Two types of dependencies": the injected UoW is an abstract
+    base class, and `send_mail` and `publish` are plain `Callable`s. Injection does not make a dependency
+    a class.
 
 ### `plugins/gundam/skills/calling-another-service/SKILL.md`, lines 72-145
 
@@ -391,7 +428,7 @@ A skill edit fixes why a reader went wrong, not only the line they copied. Each 
 - **Change.** The import names `defineErrorMap` and `createUpstreamErrorTranslator`, as the released
   package exports them.
 
-### `plugins/gundam/skills/composing-a-hono-app/SKILL.md`, lines 330-409
+### `plugins/gundam/skills/composing-a-hono-app/SKILL.md`, lines 330-409 (the error map)
 
 - **Reading it produced.**
   - Line 348 ("An entry is a plain `[ErrorClass, meta]` tuple") and line 369 ("`code` optional") let a
