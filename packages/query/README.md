@@ -71,7 +71,8 @@ a finder handed the query loads what the resource publishes and nothing the perm
 the fields a route computes rather than reads - a client may name one in a fieldset, and the guarded query never
 carries it, so a finder never looks for a column of that name. `include` is never filled: an unsent include stays unsent.
 
-Declared `as const`, the permit-list types the result: each fieldset holds only the names it permits, so the guarded
+Declared `as const`, or checked with `satisfies` against a type naming each field such as `@zeroxsolutions/db`'s
+`TableQuery`, the permit-list types the result: each fieldset holds only the names it permits, so the guarded
 query passes to `@zeroxsolutions/db`'s finders without a cast. A caller forwarding a query to another service guards it
 again under that service's permit-list with `guardResourceQuery`, which narrows the fieldsets the same way.
 
