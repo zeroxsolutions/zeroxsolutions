@@ -5,16 +5,6 @@ of `@zeroxsolutions/query`, which owns the query-string half, and shaped the sam
 wire spelling.
 
 ```ts
-import { errorResponse, listResponse, okResponse } from '@zeroxsolutions/response';
-
-responses: {
-  200: listResponse('Subjects', subjectResponseSchema),      // { items, total } - the one list carrier
-  201: okResponse('Subject created', subjectResponseSchema), // the projection IS the body
-  401: errorResponse('Authentication required'),             // { code, message, fields? }
-}
-```
-
-```ts
 import { errorResponse, jsonApiResource, listResponse, okResponse, toOne } from '@zeroxsolutions/response';
 
 export const subjects = jsonApiResource('subjects', subjectAttributesSchema, {
