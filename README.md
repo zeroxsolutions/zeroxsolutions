@@ -40,13 +40,8 @@ that call them.
 
 ## Consuming a package
 
-These publish to a private registry, so a consuming repo points the scope at it before
-installing:
-
-```
-# .npmrc in the consuming repo (or ~/.npmrc)
-@zeroxsolutions:registry=https://npm.zeroxsolutions.com
-```
+These publish to the public npm registry, so a consuming repo needs no scope or registry
+configuration to install them.
 
 Pin the version once in that repo's `pnpm-workspace.yaml` catalog and reference `catalog:`
 from every package that needs it - two projects on two versions of one toolkit is the failure

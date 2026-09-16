@@ -19,14 +19,9 @@ A shared database library providing base entities, repository patterns, and quer
 
 ## Installation
 
-Published to the org's private registry. Point the scope at it, then pin the version once in the
-consuming repo's `pnpm-workspace.yaml` catalog and reference `catalog:` from every package that needs
-it - two projects resolving two versions of one toolkit is the failure that avoids.
-
-```
-# .npmrc
-@zeroxsolutions:registry=https://npm.zeroxsolutions.com
-```
+Published to the public npm registry. Pin the version once in the consuming repo's
+`pnpm-workspace.yaml` catalog and reference `catalog:` from every package that needs it - two
+projects resolving two versions of one toolkit is the failure that avoids.
 
 ```sh
 pnpm add @zeroxsolutions/db drizzle-orm zod
