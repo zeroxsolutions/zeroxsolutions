@@ -1,3 +1,21 @@
+# 7.0.0 (2026-09-16)
+
+### 🩹 Fixes
+
+- ⚠️  **db:** take zod and drizzle-orm from the host, not a second copy ([128a772](https://github.com/zeroxsolutions/zeroxsolutions/commit/128a772))
+
+### ⚠️  Breaking Changes
+
+- **db:** take zod and drizzle-orm from the host, not a second copy  ([128a772](https://github.com/zeroxsolutions/zeroxsolutions/commit/128a772))
+  `zod` and `drizzle-orm` are peer dependencies now. A consumer
+  already installing both is unaffected; one that relied on db to drag them in
+  must declare them itself.
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- luongvantuit
+
 ## 6.0.1 (2026-09-13)
 
 This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.

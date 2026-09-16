@@ -1,3 +1,7 @@
+## 0.0.7 (2026-09-16)
+
+This was a version bump only for @zeroxsolutions/routing to align it with other projects, there were no code changes.
+
 ## 0.0.6 (2026-09-07)
 
 This was a version bump only for @zeroxsolutions/routing to align it with other projects, there were no code changes.
