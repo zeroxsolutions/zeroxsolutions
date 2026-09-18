@@ -1,3 +1,14 @@
+## 0.12.1 (2026-09-18)
+
+### 🚀 Features
+
+- **response:** load a relationship from the service that holds it ([98cef38](https://github.com/zeroxsolutions/zeroxsolutions/commit/98cef38))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.12.0 (2026-09-13)
 
 ### 💅 Refactors
