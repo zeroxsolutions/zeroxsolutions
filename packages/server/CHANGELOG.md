@@ -1,3 +1,14 @@
+# @zeroxsolutions/server@0.3.3 (2026-09-18)
+
+### 🚀 Features
+
+- **server:** answer a guard's refusal from the one error handler ([d4ae306](https://github.com/zeroxsolutions/zeroxsolutions/commit/d4ae306))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.3.2 (2026-09-18)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.
