@@ -3,7 +3,9 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { JsonApiError } from '@zeroxsolutions/response';
 import { createErrorHandler } from './error-handler.js';
+import { PermissionRefused } from './permission-refused.js';
 import { RequestInvalid } from './request-invalid.js';
+import { Unauthenticated } from './unauthenticated.js';
 
 const CATEGORY = ['<app>', 'http'];
 
@@ -79,6 +81,35 @@ describe('createErrorHandler', () => {
       code: 'test.forbidden',
       title: 'Forbidden',
       detail: 'nope',
+    });
+  });
+
+  it("renders a guard's Unauthenticated as this surface's own 401", () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c, calls } = fakeContext();
+
+    void handler(new Unauthenticated(), c);
+
+    expect(calls[0].status).toBe(401);
+    expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
+      status: '401',
+      code: 'test.unauthenticated',
+      title: 'Unauthenticated',
+    });
+  });
+
+  it('renders a PermissionRefused as a 403 naming none of the permissions it refused', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c, calls } = fakeContext();
+
+    void handler(new PermissionRefused({ places: ['publish'] }), c);
+
+    expect(calls[0].status).toBe(403);
+    expect(calls[0].data).not.toContain('places');
+    expect(JSON.parse(calls[0].data).errors[0]).toMatchObject({
+      status: '403',
+      code: 'test.forbidden',
+      title: 'Forbidden',
     });
   });
 
@@ -216,6 +247,22 @@ describe('createErrorHandler', () => {
     expect(captured).toHaveLength(1);
     expect(captured[0].level).toBe('warning');
     expect(captured[0].properties).toMatchObject({ status: 404, claimedBy: 'jsonapi', type: 'JsonApiError' });
+  });
+
+  it('logs the permissions a guard refused, which its own answer withholds', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c } = fakeContext();
+
+    void handler(new PermissionRefused({ places: ['publish'] }), c);
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0].level).toBe('warning');
+    expect(captured[0].properties).toMatchObject({
+      status: 403,
+      claimedBy: 'auth',
+      type: 'PermissionRefused',
+      permissions: { places: ['publish'] },
+    });
   });
 
   it("logs a guard's refusal at warn level, so a 401 or a 403 leaves a trace the request arrived", () => {

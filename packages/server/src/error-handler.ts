@@ -11,8 +11,10 @@ import {
   type ErrorObject,
   type ResolvedError,
 } from '@zeroxsolutions/response';
+import { PermissionRefused } from './permission-refused.js';
 import { RequestInvalid } from './request-invalid.js';
 import type { SurfaceVocabulary } from './surface-vocabulary.js';
+import { Unauthenticated } from './unauthenticated.js';
 
 // The `code` and `title` each HTTP status is answered with, from the first entry the base registry gives it.
 const META_BY_STATUS = new Map<number, { code: string; title: string }>();
@@ -26,12 +28,14 @@ for (const [name, meta] of Object.entries(BASE_ERROR_CODES)) {
 const ANSWERED_LINE = 'http.error.answered {method} {path} {status} {claimedBy}';
 
 /** The step of the handler's dispatch that answered a failure. */
-type ClaimingStep = 'resolve' | 'validation' | 'jsonapi' | 'status';
+type ClaimingStep = 'resolve' | 'auth' | 'validation' | 'jsonapi' | 'status';
 
-/** A failure's answer, and the step that claimed it. */
+/** A failure's answer, the step that claimed it, and what only the log is told. */
 interface ClaimedError {
   claimedBy: ClaimingStep;
   resolved: ResolvedError;
+  /** What the claiming step knows and the answer withholds, such as the permissions a guard refused. */
+  logged?: Record<string, unknown>;
 }
 
 // Projects a failure hono raised - or one nothing claimed - onto a JSON:API error object by HTTP status.
@@ -60,12 +64,20 @@ export interface ErrorHandlerOptions extends SurfaceVocabulary {
   requestId?: (c: Context) => string | undefined | null;
 }
 
-// Asks each step of the dispatch in turn: `resolve`, a request the validation hook rejected, a `JsonApiError` as
-// thrown, the HTTP status alone.
+// Asks each step of the dispatch in turn: `resolve`, a guard's refusal, a request the validation hook rejected, a
+// `JsonApiError` as thrown, the HTTP status alone.
 function claimError(err: Error, c: Context, options: ErrorHandlerOptions): ClaimedError {
   const resolved = options.resolve?.(err, c);
   if (resolved) {
     return { claimedBy: 'resolve', resolved };
+  }
+  if (err instanceof Unauthenticated) {
+    const error = { status: '401', code: `${options.namespace}.unauthenticated`, title: 'Unauthenticated' };
+    return { claimedBy: 'auth', resolved: { status: 401, errors: [error] } };
+  }
+  if (err instanceof PermissionRefused) {
+    const error = { status: '403', code: `${options.namespace}.forbidden`, title: 'Forbidden' };
+    return { claimedBy: 'auth', resolved: { status: 403, errors: [error] }, logged: { permissions: err.permissions } };
   }
   if (err instanceof RequestInvalid) {
     return { claimedBy: 'validation', resolved: { status: err.status, errors: err.errors } };
@@ -79,8 +91,8 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
 
 /**
  * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
- * `errors[]` document. It asks, in order: `resolve`, then a request the validation hook rejected, then a
- * {@link JsonApiError} as thrown, then the HTTP status alone.
+ * `errors[]` document. It asks, in order: `resolve`, then a guard's own refusal, then a request the validation
+ * hook rejected, then a {@link JsonApiError} as thrown, then the HTTP status alone.
  *
  * Every answer is written to the log before it goes out, at the level its status class decides: a 5xx at error,
  * because this side went wrong, anything else at warn, because the request was refused. Without the line, a
@@ -93,9 +105,11 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
     const requestId = options.requestId?.(c);
     const stamp = (e: ErrorObject): ErrorObject => (requestId && !e.id ? { ...e, id: requestId } : e);
 
-    const { claimedBy, resolved } = claimError(err, c, options);
+    const { claimedBy, resolved, logged } = claimError(err, c, options);
 
     const line = {
+      // First, so a step's own facts can never take the place of the ones every line carries.
+      ...logged,
       // Undefined where a transport never mounted `requestId()` - minting one here is a second id for one request.
       requestId: requestId ?? c.get('requestId'),
       method: c.req.method,
