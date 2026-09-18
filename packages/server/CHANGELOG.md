@@ -1,3 +1,14 @@
+## 0.3.1 (2026-09-18)
+
+### 🚀 Features
+
+- **server:** log every error the handler answers ([c003f8e](https://github.com/zeroxsolutions/zeroxsolutions/commit/c003f8e))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Lương Văn Tú
+
 ## 0.3.0 (2026-09-13)
 
 ### 💅 Refactors
