@@ -82,8 +82,13 @@ why `Content-Type` is read on a write only, and why an empty `Accept` is refused
    `@zeroxsolutions/response`'s `createDomainErrorResolver`;
 2. a request the validation hook rejected, one error object per issue;
 3. a `JsonApiError`, rendered as it was thrown;
-4. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500, written to
-   the log first because that 500 carries nothing of the error.
+4. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500.
+
+Whichever step answers, the handler writes one `http.error.answered` line under `category` before the
+document goes out, at the level the answered status class decides: a 5xx at error, anything else at
+warn. The line carries the request id, the method, the path, the answered status, the step that claimed
+the failure (`resolve`, `validation`, `jsonapi`, `status`) and the error's type and message. Without it
+a mapped 500 or a guard's 403 reaches the client with nothing in the log for an operator to join it to.
 
 The `requestId` option's value becomes the `id` of each error object that carries none, so a client
 quotes the id the request's log lines carry.

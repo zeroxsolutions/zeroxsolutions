@@ -126,7 +126,6 @@ describe('createErrorHandler', () => {
     expect(calls[0].status).toBe(422);
     expect(calls[0].headers['Content-Type']).toBe('application/vnd.api+json');
     expect(JSON.parse(calls[0].data).errors).toStrictEqual(errors);
-    expect(captured).toHaveLength(0);
   });
 
   it('asks resolve before a rejected request and a JsonApiError', () => {
@@ -149,36 +148,98 @@ describe('createErrorHandler', () => {
     expect(JSON.parse(calls[0].data).errors[0].id).toBe('ray-123');
   });
 
-  it('logs the failure nothing claimed, because the 500 it renders carries none of it', () => {
+  it('logs the failure nothing claimed at error level, because the 500 it renders carries none of it', () => {
     const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
     const { c } = fakeContext();
 
     void handler(new Error('boom'), c);
 
     expect(captured).toHaveLength(1);
+    expect(captured[0].level).toBe('error');
     expect(captured[0].properties).toMatchObject({
       method: 'GET',
       path: '/v1/things',
+      status: 500,
+      claimedBy: 'status',
       type: 'Error',
       message: 'boom',
     });
   });
 
-  it('logs nothing for a failure a hook or an error type already answered', () => {
+  it('logs an answer resolve claimed at error level where it answers a 5xx', () => {
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,
-      resolve: (err) =>
-        err.message === 'upstream'
-          ? { status: 502, errors: [{ status: '502', code: 'bad_gateway', title: 'Bad Gateway' }] }
-          : undefined,
+      resolve: () => ({ status: 502, errors: [{ status: '502', code: 'test.bad_gateway', title: 'Bad Gateway' }] }),
     });
     const { c } = fakeContext();
 
     void handler(new Error('upstream'), c);
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0].level).toBe('error');
+    expect(captured[0].properties).toMatchObject({ status: 502, claimedBy: 'resolve', type: 'Error' });
+  });
+
+  it('logs an answer resolve claimed at warn level where it answers a 4xx', () => {
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      resolve: () => ({ status: 404, errors: [{ status: '404', code: 'test.place.not_found', title: 'Not Found' }] }),
+    });
+    const { c } = fakeContext();
+
+    void handler(new Error('no such place'), c);
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0].level).toBe('warning');
+    expect(captured[0].properties).toMatchObject({ status: 404, claimedBy: 'resolve' });
+  });
+
+  it('logs a request the validation hook rejected at warn level', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c } = fakeContext();
+
+    void handler(new RequestInvalid(422, [{ status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity' }]), c);
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0].level).toBe('warning');
+    expect(captured[0].properties).toMatchObject({ status: 422, claimedBy: 'validation', type: 'RequestInvalid' });
+  });
+
+  it('logs a JsonApiError at the level its own status decides', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c } = fakeContext();
+
     void handler(new JsonApiError({ code: 'x', status: 404, title: 'Not Found' }), c);
+
+    expect(captured).toHaveLength(1);
+    expect(captured[0].level).toBe('warning');
+    expect(captured[0].properties).toMatchObject({ status: 404, claimedBy: 'jsonapi', type: 'JsonApiError' });
+  });
+
+  it("logs a guard's refusal at warn level, so a 401 or a 403 leaves a trace the request arrived", () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c } = fakeContext();
+
     void handler(new HTTPException(403, { message: 'nope' }), c);
 
-    expect(captured).toHaveLength(0);
+    expect(captured).toHaveLength(1);
+    expect(captured[0].level).toBe('warning');
+    // No `type`: hono's HTTPException leaves `name` at `Error`, so the status and the step are what name this line.
+    expect(captured[0].properties).toMatchObject({ status: 403, claimedBy: 'status', message: 'nope' });
+  });
+
+  it('carries the request id the transport reads onto every line', () => {
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      requestId: (c) => c.req.header('cf-ray'),
+    });
+    const { c } = fakeContext({ 'cf-ray': 'ray-123' });
+
+    void handler(new JsonApiError({ code: 'x', status: 404, title: 'Not Found' }), c);
+
+    expect(captured[0].properties).toMatchObject({ requestId: 'ray-123' });
   });
 });
