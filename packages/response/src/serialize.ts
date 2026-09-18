@@ -1,9 +1,18 @@
-import { Relator, Serializer, type SerializerOptions } from 'ts-japi';
+import { Relator, Serializer, type DataDocument, type SerializerOptions } from 'ts-japi';
 import { JSON_API_VERSION } from './media-type.js';
 import type { PaginationLinks } from './primitives.js';
 
 /** One row as a serializer hands it over - the shape ts-japi works in. */
 export type Row = Record<string, unknown>;
+
+/**
+ * The rows one document's relationship loaders answered, keyed by related type and then by id.
+ *
+ * A type listed here was loaded for this document, so it publishes exactly the rows its loader
+ * answered. An id the loader was asked for and did not answer is linkage the parent row carried, and
+ * there is no resource object for it.
+ */
+export type LoadedRows = ReadonlyMap<string, ReadonlyMap<string, Row>>;
 
 /** A ts-japi serializer over rows. */
 export type ResourceSerializer = Serializer<Row>;
@@ -97,12 +106,35 @@ function stamped(doc: Row): Row {
 }
 
 /**
+ * Drops from `included` every resource of a loaded type that its loader did not answer.
+ *
+ * A loaded relationship hands the serializer the identifier its parent row carried whenever the loader
+ * answered no row for it, so that the linkage stays. That identifier is not a resource, and a document
+ * carrying it under `included` would publish a resource object with no attributes.
+ */
+function includedAsLoaded(
+  document: Partial<DataDocument<Row>>,
+  loaded: LoadedRows | undefined,
+): Partial<DataDocument<Row>> {
+  if (loaded === undefined || document.included === undefined) return document;
+  return {
+    ...document,
+    included: document.included.filter((resource) => loaded.get(resource.type)?.has(resource.id) ?? true),
+  };
+}
+
+/**
  * Serializes one row into a single-resource document.
  *
  * @param data - the row to serialize; its `id` member becomes the resource id
+ * @param loaded - what this document's relationship loaders answered, which decides its `included`
  */
-export async function serializeResource(serializer: ResourceSerializer, data: Row): Promise<Row> {
-  return stamped((await serializer.serialize(data)) as Row);
+export async function serializeResource(
+  serializer: ResourceSerializer,
+  data: Row,
+  loaded?: LoadedRows,
+): Promise<Row> {
+  return stamped(includedAsLoaded(await serializer.serialize(data), loaded) as Row);
 }
 
 /** Serializes a list of rows into a collection document, merging in the pagination `links` and `meta`. */
@@ -110,9 +142,10 @@ export async function serializeCollection(
   serializer: ResourceSerializer,
   items: Row[],
   extras: CollectionExtras = {},
+  loaded?: LoadedRows,
 ): Promise<Row> {
   return {
-    ...stamped((await serializer.serialize(items)) as Row),
+    ...stamped(includedAsLoaded(await serializer.serialize(items), loaded) as Row),
     ...(extras.links ? { links: extras.links } : {}),
     ...(extras.meta ? { meta: extras.meta } : {}),
   };

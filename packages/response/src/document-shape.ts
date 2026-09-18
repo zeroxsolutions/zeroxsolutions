@@ -15,7 +15,7 @@ export interface DeclaredDocumentShape {
  * The attribute keys ARE the projection, so a list written by hand beside them permits a column the resource stopped
  * publishing, or refuses one it started, with both halves compiling and both suites green.
  */
-export function declaredDocumentShape(root: RelatedResource): DeclaredDocumentShape {
+export function declaredDocumentShape<C>(root: RelatedResource<C>): DeclaredDocumentShape {
   const fields = Object.fromEntries(
     reachableResources(root).map((resource) => [
       resource.type,
@@ -26,7 +26,7 @@ export function declaredDocumentShape(root: RelatedResource): DeclaredDocumentSh
   const include: string[] = [];
   // A path never revisits a type: two resources naming each other make `class.subject.class...` infinite, and the
   // second lap addresses the same rows the first one already compounded.
-  const walk = (resource: RelatedResource, prefix: string, seen: ReadonlySet<string>): void => {
+  const walk = (resource: RelatedResource<C>, prefix: string, seen: ReadonlySet<string>): void => {
     for (const [name, def] of Object.entries(resource.relationships)) {
       const related = def.related();
       if (seen.has(related.type)) continue;

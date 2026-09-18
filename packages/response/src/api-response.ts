@@ -26,17 +26,17 @@ export function errorResponse(description: string): JsonApiResponse<typeof error
 }
 
 /** The response object for a single resource, off the resource's own declaration. */
-export function okResponse<A extends ZodObject>(
+export function okResponse<A extends ZodObject, C = unknown>(
   description: string,
-  resource: JsonApiResource<A>,
+  resource: JsonApiResource<A, C>,
 ): JsonApiResponse<ZodType<ResourceDocument<output<A>>>> {
   return answers(description, resource.document);
 }
 
 /** The response object for a collection, off the resource's own declaration. */
-export function listResponse<A extends ZodObject>(
+export function listResponse<A extends ZodObject, C = unknown>(
   description: string,
-  resource: JsonApiResource<A>,
+  resource: JsonApiResource<A, C>,
 ): JsonApiResponse<ZodType<CollectionDocument<output<A>>>> {
   return answers(description, resource.collectionDocument);
 }

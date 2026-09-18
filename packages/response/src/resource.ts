@@ -7,21 +7,23 @@ import {
   type CollectionDocument,
   type ResourceDocument,
 } from './document.js';
-import type { RelatedResource, RelationshipDef } from './relationship.js';
+import { loadedRelated, loadIncludedRows } from './document-load.js';
+import { loadContext, type LoadContextArguments, type RelatedResource, type RelationshipDef } from './relationship.js';
 import {
   createSerializer,
   serializeCollection,
   serializeResource,
   type CollectionExtras,
+  type LoadedRows,
   type RequestedDocumentShape,
   type ResourceSerializer,
   type Row,
 } from './serialize.js';
 
 /** Per-entity overrides for a resource declaration. */
-export interface ResourceOptions {
+export interface ResourceOptions<C> {
   /** Relationships this resource declares, keyed by the member name they take in `relationships`. */
-  relationships?: Readonly<Record<string, RelationshipDef>>;
+  relationships?: Readonly<Record<string, RelationshipDef<C>>>;
 }
 
 /**
@@ -31,8 +33,11 @@ export interface ResourceOptions {
  *
  * Its schemas are lazy getters because a relationship holds a THUNK: two resources may name each other,
  * and the graph is only walkable once every module has evaluated.
+ *
+ * `C` is the context its loaders are called with, inferred from the relationships it declares and from
+ * the resources they point at, so every resource in one document's graph loads under one context.
  */
-export interface JsonApiResource<A extends ZodObject> extends RelatedResource {
+export interface JsonApiResource<A extends ZodObject, C = unknown> extends RelatedResource<C> {
   readonly attributes: A;
   /** The single-resource document schema - `{ data, included?, links?, meta?, jsonapi? }`. */
   readonly document: ZodType<ResourceDocument<output<A>>>;
@@ -41,14 +46,21 @@ export interface JsonApiResource<A extends ZodObject> extends RelatedResource {
   /**
    * Serializes one row into a single-resource document.
    *
-   * @param requested - a sparse fieldset drops attributes at RUNTIME that the declared type still names.
+   * @param requested - a sparse fieldset drops attributes at RUNTIME that the declared type still names,
+   *   and an included relationship that declares a loader is loaded before the document is built
+   * @param context - what the loaders are given; the call takes it only where a loader is reachable
    */
-  serialize(row: Row, requested?: RequestedDocumentShape): Promise<ResourceDocument<output<A>>>;
+  serialize(
+    row: Row,
+    requested?: RequestedDocumentShape,
+    ...context: LoadContextArguments<C>
+  ): Promise<ResourceDocument<output<A>>>;
   /** Serializes rows into a collection document, merging in pagination `links` and `meta`. */
   serializeMany(
     rows: Row[],
     extras?: CollectionExtras,
     requested?: RequestedDocumentShape,
+    ...context: LoadContextArguments<C>
   ): Promise<CollectionDocument<output<A>>>;
 }
 
@@ -67,11 +79,11 @@ function shapeKey(requested: RequestedDocumentShape | undefined): string {
 }
 
 /** Declares a JSON:API resource type - its `type`, the schema of its `attributes`, and its relationships. */
-export function jsonApiResource<A extends ZodObject>(
+export function jsonApiResource<A extends ZodObject, C = unknown>(
   type: string,
   attributes: A,
-  options: ResourceOptions = {},
-): JsonApiResource<A> {
+  options: ResourceOptions<C> = {},
+): JsonApiResource<A, C> {
   const relationships = options.relationships ?? {};
   // The attribute keys ARE the projection, so a row member the schema does not declare never reaches the wire.
   const projection = Object.fromEntries(Object.keys(attributes.shape).map((name) => [name, 1] as const));
@@ -80,7 +92,7 @@ export function jsonApiResource<A extends ZodObject>(
   let one: ZodType<ResourceDocument<output<A>>> | undefined;
   let many: ZodType<CollectionDocument<output<A>>> | undefined;
 
-  const resource: JsonApiResource<A> = {
+  const resource: JsonApiResource<A, C> = {
     type,
     attributes,
     relationships,
@@ -88,44 +100,56 @@ export function jsonApiResource<A extends ZodObject>(
       return (object ??= resourceObjectSchema(type, attributes, relationships));
     },
     get document(): ZodType<ResourceDocument<output<A>>> {
-      return (one ??= resourceDocumentSchema<output<A>>(resource));
+      return (one ??= resourceDocumentSchema<output<A>, C>(resource));
     },
     get collectionDocument(): ZodType<CollectionDocument<output<A>>> {
-      return (many ??= collectionDocumentSchema<output<A>>(resource));
+      return (many ??= collectionDocumentSchema<output<A>, C>(resource));
     },
-    serializerFor(requested?: RequestedDocumentShape): ResourceSerializer {
+    serializerFor(requested?: RequestedDocumentShape, loaded?: LoadedRows): ResourceSerializer {
       const key = shapeKey(requested);
-      const built = serializers.get(key);
+      const built = loaded === undefined ? serializers.get(key) : undefined;
       if (built) return built;
       const relators = Object.fromEntries(
         Object.entries(relationships).map(([name, def]) => [
           name,
           new Relator<Row>(
-            async (row) => def.read(row) as Row | Row[] | null,
+            async (row): Promise<Row | Row[] | null> =>
+              def.load === undefined ? (def.read(row) as Row | Row[] | null) : loadedRelated(def, row, loaded),
             // The lazy overload, so a pair of resources naming each other resolves on use, not on construction.
-            () => def.related().serializerFor(requested),
+            () => def.related().serializerFor(requested, loaded),
             { relatedName: name },
           ),
         ]),
       );
       const serializer = createSerializer(type, { projection, relators }, requested);
-      if (serializers.size < MAX_KEPT_SERIALIZERS) serializers.set(key, serializer);
+      // A serializer holding one document's loaded rows would answer the next request with them.
+      if (loaded === undefined && serializers.size < MAX_KEPT_SERIALIZERS) serializers.set(key, serializer);
       return serializer;
     },
-    serialize(row: Row, requested?: RequestedDocumentShape): Promise<ResourceDocument<output<A>>> {
+    async serialize(
+      row: Row,
+      requested?: RequestedDocumentShape,
+      ...context: LoadContextArguments<C>
+    ): Promise<ResourceDocument<output<A>>> {
+      const loaded = await loadIncludedRows(resource, [row], requested, loadContext(context));
       // ts-japi hands back an untyped object; the declared attributes are this resource's own schema.
-      return serializeResource(resource.serializerFor(requested), row) as unknown as Promise<
+      return serializeResource(resource.serializerFor(requested, loaded), row, loaded) as unknown as Promise<
         ResourceDocument<output<A>>
       >;
     },
-    serializeMany(
+    async serializeMany(
       rows: Row[],
       extras?: CollectionExtras,
       requested?: RequestedDocumentShape,
+      ...context: LoadContextArguments<C>
     ): Promise<CollectionDocument<output<A>>> {
-      return serializeCollection(resource.serializerFor(requested), rows, extras) as unknown as Promise<
-        CollectionDocument<output<A>>
-      >;
+      const loaded = await loadIncludedRows(resource, rows, requested, loadContext(context));
+      return serializeCollection(
+        resource.serializerFor(requested, loaded),
+        rows,
+        extras,
+        loaded,
+      ) as unknown as Promise<CollectionDocument<output<A>>>;
     },
   };
   return resource;

@@ -41,6 +41,50 @@ stopped publishing, with both halves compiling and both suites green.
 const { fields, include } = declaredDocumentShape(classes); // feeds `@zeroxsolutions/query`'s permits
 ```
 
+## A relationship another service holds
+
+Where the related rows are not on the row this handler loaded, the relationship declares how to load
+them, and the serializer calls that loader when a request includes it. Nothing composes in the route.
+
+```ts
+export const trips = jsonApiResource('trips', tripAttributesSchema, {
+  relationships: {
+    place: toOne(
+      () => places,               // the resource the loaded rows are published as
+      (row) => row.placeId,       // beside a loader this reads the ID off the row, not the row
+      { load: (ids, context: TripDocumentContext) => context.catalogue.places.byIds(ids) },
+    ),
+  },
+});
+
+// the serialize call carries what the loaders may call, and the compiler asks for it
+return c.json(await trips.serializeMany(rows, { links }, query, { catalogue: c.var.catalogue }));
+```
+
+The loader is called ONCE per document, with every id the page carries for that relationship,
+deduplicated and in no order, so a page of fifty trips costs one call upstream rather than fifty. It is
+called only where the request's `include` names the relationship: a document that includes nothing makes
+no call at all, and still publishes the identifier, which is the key its own row carried.
+
+| The loader | What the document carries |
+| --- | --- |
+| answers a row for an id | that identifier, and the row under `included` |
+| answers no row for an id it was given | that identifier, and nothing under `included` |
+| throws | nothing; the failure comes out of `serialize` for the route to answer |
+
+An id with no row back is how a row this caller may not see stays out of the document. Dropping the
+identifier with it would tell the client the trip has no place, which the row it was read off does not
+say, so including a relationship never changes the `data` a client reads. A loader's failure is left
+alone because the loader is the route's own call on another service, and the upstream error map below
+is what turns it into an answer.
+
+The context is how a loader reaches a client bound to THIS request. A resource is declared once at
+module scope and can close over nothing request-shaped, so the serialize call hands it over, and its
+type is inferred from the loaders the declaration reaches: a resource that reaches one does not compile
+without it, and a resource that reaches none takes no such argument. One document therefore loads under
+one context type, including through a relationship whose own rows came off the row above it
+(`include=days.place` loads every day's place in one call).
+
 ## Errors
 
 The domain raises a plain `Error` subclass carrying only domain data; the transport decides what it

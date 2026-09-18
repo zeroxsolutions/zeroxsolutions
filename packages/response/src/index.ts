@@ -28,7 +28,15 @@ export {
 } from './errors/index.js';
 export { JSON_API_MEDIA_TYPE } from './media-type.js';
 export type { JsonApiObject, Link, Meta, PaginationLinks, ResourceIdentifier, ResourceLinks } from './primitives.js';
-export { toMany, toOne, type RelatedResource, type RelationshipDef } from './relationship.js';
+export {
+  toMany,
+  toOne,
+  type LoadContextArguments,
+  type RelatedResource,
+  type RelationshipDef,
+  type RelationshipLoader,
+  type RelationshipOptions,
+} from './relationship.js';
 export { jsonApiResource, type JsonApiResource, type ResourceOptions } from './resource.js';
-export type { CollectionExtras, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
+export type { CollectionExtras, LoadedRows, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
 export { createUpstreamErrorTranslator, type UpstreamErrorAnswer } from './upstream-error.js';

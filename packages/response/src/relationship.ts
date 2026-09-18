@@ -1,41 +1,91 @@
 import { z } from 'zod';
 import type { ZodObject, ZodType } from 'zod';
 import { metaSchema, resourceIdentifierSchema, resourceLinksSchema } from './primitives.js';
-import type { RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
+import type { LoadedRows, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
+
+/**
+ * Loads the rows of one relationship whose service is not the one answering this document.
+ *
+ * It is called ONCE per document, with every id the page carries for that relationship, deduplicated
+ * and in no order, so a page of fifty rows costs one call and not fifty. It runs only where the
+ * request's `include` names the relationship.
+ *
+ * @param ids - the ids to read; never empty, and each one appears once
+ * @param context - what the serialize call was handed, which is how a load reaches THIS request's client
+ * @returns the rows, in any order; an id it answers no row for keeps its identifier and is not included
+ * @throws whatever the call upstream throws, which leaves `serialize` unchanged for the route to map
+ */
+export interface RelationshipLoader<C> {
+  (ids: readonly string[], context: C): Promise<readonly Row[]>;
+}
+
+/** What a relationship declares beyond the resource it points at and how to read it off a row. */
+export interface RelationshipOptions<C> {
+  /** Loads the related rows; declared where another service holds them, and left out where the row carries them. */
+  readonly load: RelationshipLoader<C>;
+}
+
+/**
+ * The context argument a serialize call takes, which is the argument list and not the context itself.
+ *
+ * A resource no relationship of which declares a loader takes none. One that reaches a loader takes
+ * that loader's own context, and the call does not compile without it.
+ */
+export type LoadContextArguments<C> = unknown extends C ? [context?: undefined] : [context: C];
+
+/** The context a serialize call was handed, for the load pass to give the loaders. */
+export function loadContext<C>(contextArguments: LoadContextArguments<C>): C {
+  // A conditional tuple's element does not narrow back to `C`, and this is the one place that reads it.
+  return contextArguments[0] as C;
+}
 
 /** What a relationship needs from the resource it points at, so this module never imports the descriptor. */
-export interface RelatedResource {
+export interface RelatedResource<C = unknown> {
   readonly type: string;
-  readonly relationships: Readonly<Record<string, RelationshipDef>>;
+  readonly relationships: Readonly<Record<string, RelationshipDef<C>>>;
   /** This type's declared attributes - the keys are the projection, so they are also what a fieldset may name. */
   readonly attributes: ZodObject;
   /** This type's resource object schema - what a document validates its `data` and `included` against. */
   readonly resourceObject: ZodType;
-  /** This type's serializer under one request, which is what carries a sparse fieldset into `included`. */
-  serializerFor(requested?: RequestedDocumentShape): ResourceSerializer;
+  /**
+   * This type's serializer under one request, which is what carries a sparse fieldset into `included`.
+   *
+   * @param loaded - one document's loaded rows; a serializer built over them serves that document alone
+   */
+  serializerFor(requested?: RequestedDocumentShape, loaded?: LoadedRows): ResourceSerializer;
 }
 
-/** A relationship: the resource it points at, how many, and how to read it off a row. */
-export interface RelationshipDef {
+/** A relationship: the resource it points at, how many, how to read it off a row, and who loads it. */
+export interface RelationshipDef<C = unknown> {
   readonly cardinality: 'one' | 'many';
   /** A thunk, so two resources may name each other without a module-evaluation cycle. */
-  readonly related: () => RelatedResource;
-  /** Reads the related row(s) off the primary row; what ts-japi's `Relator` fetches. */
+  readonly related: () => RelatedResource<C>;
+  /** Reads the related row(s) off the primary row, or the related id(s) where a loader is declared. */
   readonly read: (row: Row) => unknown;
+  /** Absent where the primary row already carries the related rows. */
+  readonly load?: RelationshipLoader<C>;
 }
 
 /** Declares a to-one relationship - its `data` is a single identifier, or null. */
-export function toOne(related: () => RelatedResource, read: (row: Row) => unknown): RelationshipDef {
-  return { cardinality: 'one', related, read };
+export function toOne<C = unknown>(
+  related: () => RelatedResource<C>,
+  read: (row: Row) => unknown,
+  options?: RelationshipOptions<C>,
+): RelationshipDef<C> {
+  return { cardinality: 'one', related, read, load: options?.load };
 }
 
 /** Declares a to-many relationship - its `data` is an array of identifiers. */
-export function toMany(related: () => RelatedResource, read: (row: Row) => unknown): RelationshipDef {
-  return { cardinality: 'many', related, read };
+export function toMany<C = unknown>(
+  related: () => RelatedResource<C>,
+  read: (row: Row) => unknown,
+  options?: RelationshipOptions<C>,
+): RelationshipDef<C> {
+  return { cardinality: 'many', related, read, load: options?.load };
 }
 
 /** The linkage schema for one relationship, pinned to the related `type` so a wrong type fails the parse. */
-export function relationshipSchema(def: RelationshipDef): ZodType {
+export function relationshipSchema<C>(def: RelationshipDef<C>): ZodType {
   const identifier = resourceIdentifierSchema.extend({ type: z.literal(def.related().type) });
   return z.object({
     data: (def.cardinality === 'one' ? identifier.nullable() : z.array(identifier)).optional(),
@@ -45,8 +95,8 @@ export function relationshipSchema(def: RelationshipDef): ZodType {
 }
 
 /** The `relationships` member for a whole resource - one key per declaration, absent when it declares none. */
-export function relationshipsSchema(
-  relationships: Readonly<Record<string, RelationshipDef>>,
+export function relationshipsSchema<C>(
+  relationships: Readonly<Record<string, RelationshipDef<C>>>,
 ): ZodType | undefined {
   const entries = Object.entries(relationships);
   if (entries.length === 0) return undefined;
@@ -59,9 +109,9 @@ export function relationshipsSchema(
  * This is what calls the thunks, so it runs on first use rather than at declaration - two resources naming
  * each other are both defined by then, which is the whole reason the declaration holds a thunk.
  */
-export function reachableResources(root: RelatedResource): RelatedResource[] {
-  const seen = new Map<string, RelatedResource>();
-  const visit = (resource: RelatedResource): void => {
+export function reachableResources<C>(root: RelatedResource<C>): RelatedResource<C>[] {
+  const seen = new Map<string, RelatedResource<C>>();
+  const visit = (resource: RelatedResource<C>): void => {
     if (seen.has(resource.type)) return;
     seen.set(resource.type, resource);
     for (const def of Object.values(resource.relationships)) visit(def.related());

@@ -49,10 +49,10 @@ export interface CollectionDocument<A> {
 }
 
 /** Wraps `attributes` into a resource object - `{ type, id, attributes, relationships?, links?, meta? }`. */
-export function resourceObjectSchema(
+export function resourceObjectSchema<C>(
   type: string,
   attributes: ZodObject,
-  relationships: Readonly<Record<string, RelationshipDef>> = {},
+  relationships: Readonly<Record<string, RelationshipDef<C>>> = {},
 ): ZodType {
   const linkage = relationshipsSchema(relationships);
   return z.object({
@@ -71,7 +71,7 @@ export function resourceObjectSchema(
  * A one-resource graph has no union to build, so its `included` is that resource's own array - a
  * self-referential include (`?include=parent`) is the case that reaches it.
  */
-function includedSchema(root: RelatedResource): ZodType {
+function includedSchema<C>(root: RelatedResource<C>): ZodType {
   const reachable = reachableResources(root);
   const [only] = reachable;
   return reachable.length === 1
@@ -86,7 +86,9 @@ function includedSchema(root: RelatedResource): ZodType {
  * through thunks, so nothing static carries the attribute type, and a client typing a route off this
  * schema would otherwise read every member as `unknown`.
  */
-export function resourceDocumentSchema<A = unknown>(root: RelatedResource): ZodType<ResourceDocument<A>> {
+export function resourceDocumentSchema<A = unknown, C = unknown>(
+  root: RelatedResource<C>,
+): ZodType<ResourceDocument<A>> {
   return z.object({
     data: root.resourceObject,
     included: includedSchema(root).optional(),
@@ -97,7 +99,9 @@ export function resourceDocumentSchema<A = unknown>(root: RelatedResource): ZodT
 }
 
 /** The document for a COLLECTION - the same members, with `data` an array and paginated `links`. */
-export function collectionDocumentSchema<A = unknown>(root: RelatedResource): ZodType<CollectionDocument<A>> {
+export function collectionDocumentSchema<A = unknown, C = unknown>(
+  root: RelatedResource<C>,
+): ZodType<CollectionDocument<A>> {
   return z.object({
     data: z.array(root.resourceObject),
     included: includedSchema(root).optional(),
