@@ -3,13 +3,6 @@ import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
-/**
- * The Postgres engine this package's own container-starting specs run against.
- * A consumer names its own instead: which engine a context runs is that context's fact, and its major
- * tracks what that context deploys, not what this package happens to test on.
- */
-export const POSTGRES_IMAGE = 'postgres:18-alpine';
-
 /** Pulling the image on a cold machine costs far more than vitest's 5s default timeout. */
 export const CONTAINER_TIMEOUT_MS = 180_000;
 

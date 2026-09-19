@@ -15,7 +15,7 @@ import postgresJs from 'postgres';
 import { z } from 'zod';
 import type { FindAllOptions as D1FindAllOptions } from '../base/d1/repository.js';
 import type { FindAllOptions as PgFindAllOptions } from '../base/postgres/repository.js';
-import { POSTGRES_IMAGE } from '../testing/index.js';
+import { POSTGRES_IMAGE } from '../testing/postgres-image.js';
 import {
   buildFilterConditions,
   buildOrderBy,

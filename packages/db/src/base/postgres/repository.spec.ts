@@ -3,7 +3,7 @@ import { relations } from 'drizzle-orm';
 import { integer, pgMaterializedView, pgTable, text } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { POSTGRES_IMAGE } from '../../testing/index.js';
+import { POSTGRES_IMAGE } from '../../testing/postgres-image.js';
 import { MAX_PAGE_SIZE } from '../../utils/constants.js';
 import { BaseRepository, BaseViewRepository } from './repository.js';
 

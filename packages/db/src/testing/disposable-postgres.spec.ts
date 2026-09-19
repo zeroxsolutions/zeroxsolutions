@@ -5,9 +5,9 @@ import {
   CONTAINER_TIMEOUT_MS,
   type DisposablePostgres,
   fakeUuidV7,
-  POSTGRES_IMAGE,
   startDisposablePostgres,
 } from './index.js';
+import { POSTGRES_IMAGE } from './postgres-image.js';
 
 const notes = pgTable('notes', { id: text('id').primaryKey(), body: text('body') });
 const schema = { notes };
