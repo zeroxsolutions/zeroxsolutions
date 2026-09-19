@@ -2,6 +2,7 @@ import { pgTable, text } from 'drizzle-orm/pg-core';
 import {
   CONTAINER_TIMEOUT_MS,
   type DisposablePostgres,
+  POSTGRES_IMAGE,
   startDisposablePostgres,
 } from '../../testing/index.js';
 import type { Transaction } from './repository.js';
@@ -14,7 +15,7 @@ let database: DisposablePostgres<typeof schema>;
 let uow: DrizzleUnitOfWork<typeof schema, { tx: Transaction<typeof schema> }>;
 
 beforeAll(async () => {
-  database = await startDisposablePostgres(schema);
+  database = await startDisposablePostgres(schema, POSTGRES_IMAGE);
   uow = new DrizzleUnitOfWork(database.db, (tx) => ({ tx }));
 }, CONTAINER_TIMEOUT_MS);
 

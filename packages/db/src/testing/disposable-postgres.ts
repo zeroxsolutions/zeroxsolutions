@@ -4,8 +4,9 @@ import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
 /**
- * The Postgres engine every test starting a container runs against - the one place the version is written down.
- * The major tracks the deployed engine, which nothing in this workspace pins: iac carries only a connection string.
+ * The Postgres engine this package's own container-starting specs run against.
+ * A consumer names its own instead: which engine a context runs is that context's fact, and its major
+ * tracks what that context deploys, not what this package happens to test on.
  */
 export const POSTGRES_IMAGE = 'postgres:18-alpine';
 
@@ -27,11 +28,13 @@ export interface DisposablePostgres<TSchema extends Record<string, unknown>> {
  * Starts a Postgres container, creates `schema` inside it, and returns a client typed against it
  * plus the address it dialled.
  * @param schema - the drizzle tables and relations to create; the module namespace of a schema barrel.
- * @param image - the Postgres image to run, defaulting to {@link POSTGRES_IMAGE}.
+ * @param image - the Postgres image to run. It carries no default because only the caller knows which
+ * engine its own deployment runs: a default would let a forgotten argument run a whole suite against
+ * another major, passing, and reading afterwards like the engine that caller chose.
  */
 export async function startDisposablePostgres<TSchema extends Record<string, unknown>>(
   schema: TSchema,
-  image: string = POSTGRES_IMAGE,
+  image: string,
 ): Promise<DisposablePostgres<TSchema>> {
   const container = await new PostgreSqlContainer(image).start();
   const connectionString = container.getConnectionUri();

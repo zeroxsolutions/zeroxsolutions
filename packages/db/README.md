@@ -458,10 +458,14 @@ import {
 } from '@zeroxsolutions/db/testing';
 import * as schema from './lib/db/index.js';
 
+// The engine THIS package deploys, written down once here. It is asked for rather than defaulted:
+// only you know which major your deployment runs, and a container started on another one passes.
+const POSTGRES_IMAGE = 'postgres:17-alpine';
+
 let database: DisposablePostgres<typeof schema>;
 
 beforeAll(async () => {
-  database = await startDisposablePostgres(schema);
+  database = await startDisposablePostgres(schema, POSTGRES_IMAGE);
 }, CONTAINER_TIMEOUT_MS);
 
 afterAll(async () => {
@@ -474,8 +478,8 @@ binding - takes `database.connectionString` and hands that to its test pool inst
 
 | Export | What it is |
 | ------ | ---------- |
-| `startDisposablePostgres(schema, image?)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it, the `connectionString` it dialled, and the `stop()` that tears it down |
-| `POSTGRES_IMAGE` | `postgres:18-alpine`, the default `image` - the one place the engine version is written down, so a container started by hand takes it from here too |
+| `startDisposablePostgres(schema, image)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it, the `connectionString` it dialled, and the `stop()` that tears it down |
+| `POSTGRES_IMAGE` | `postgres:18-alpine`, the engine this package's own specs run on. Yours is your own to name: `image` takes no default, so a forgotten argument is a typecheck failure rather than a suite that quietly ran a major you do not deploy |
 | `CONTAINER_TIMEOUT_MS` | 180s, for the hook that starts a container: an image pull on a cold machine outruns vitest's 5s default |
 | `fakeUuidV7` | Random bits in a v7 layout: it passes a v7 check, and is not time-ordered like a minted id |
 

@@ -16,7 +16,7 @@ let database: DisposablePostgres<typeof schema>;
 
 // The hook argument is what the README shows a consumer writing, so it is the shape under test here.
 beforeAll(async () => {
-  database = await startDisposablePostgres(schema);
+  database = await startDisposablePostgres(schema, POSTGRES_IMAGE);
 }, CONTAINER_TIMEOUT_MS);
 
 afterAll(async () => {
@@ -50,12 +50,22 @@ describe('the container the seam hands back', () => {
     }
   });
 
-  it('runs the engine POSTGRES_IMAGE names', async () => {
-    // The constant is the only place the engine is written down, so read the version off the running
-    // server rather than off a second literal - that is what makes it the one home.
+  it('runs the engine the caller named', async () => {
+    // Read the major off the running server rather than off a second literal: what is under test is
+    // that the caller's argument is what the container runs, which is the whole reason it is asked for.
     const [major] = POSTGRES_IMAGE.split(':')[1]?.split('-') ?? [];
     const [row] = await database.db.execute<{ server_version: string }>('show server_version');
     expect(row?.server_version).toMatch(new RegExp(`^${major}\\b`));
+  });
+
+  it('refuses a call that names no engine at all', () => {
+    // Never invoked: the refusal is the type error, which the typecheck target is what reads. Were the
+    // parameter to take a default again, this suppression would go unused and that target would say so.
+    // @ts-expect-error - `image` carries no default, so a forgotten argument cannot quietly run a suite
+    // against whichever major this package happens to test on while its caller deploys another.
+    const refused = (): Promise<DisposablePostgres<typeof schema>> => startDisposablePostgres(schema);
+
+    expect(refused).toBeTypeOf('function');
   });
 });
 

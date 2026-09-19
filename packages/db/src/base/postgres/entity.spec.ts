@@ -2,6 +2,7 @@ import { pgTable, text } from 'drizzle-orm/pg-core';
 import {
   CONTAINER_TIMEOUT_MS,
   type DisposablePostgres,
+  POSTGRES_IMAGE,
   startDisposablePostgres,
 } from '../../testing/index.js';
 import { outboxTable } from './outbox-table.js';
@@ -13,7 +14,7 @@ const schema = { notes, outboxTable };
 let database: DisposablePostgres<typeof schema>;
 
 beforeAll(async () => {
-  database = await startDisposablePostgres(schema);
+  database = await startDisposablePostgres(schema, POSTGRES_IMAGE);
 }, CONTAINER_TIMEOUT_MS);
 
 afterAll(async () => {
