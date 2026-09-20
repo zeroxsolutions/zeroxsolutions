@@ -1,0 +1,38 @@
+{
+  "name": "@zeroxsolutions/ratelimit",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The one Hono middleware this house counts a caller with: a ceiling per group of paths under one mount, keyed on the address the runtime reports rather than on the path, over whatever counter the platform binds - so the counter, the runtime and the surface's own error vocabulary are all the caller's to pass in.",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "@zeroxsolutions/response": "workspace:*",
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "hono": "^4.0.0"
+  },
+  "devDependencies": {
+    "hono": "^4.12.27"
+  },
+  "nx": {
+    "name": "@zeroxsolutions/ratelimit"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts"
+}
