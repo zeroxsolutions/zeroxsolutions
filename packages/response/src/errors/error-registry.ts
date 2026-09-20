@@ -14,6 +14,7 @@ export const BASE_ERROR_CODES = {
   CONFLICT: { status: 409, title: 'Conflict' },
   UNSUPPORTED_MEDIA_TYPE: { status: 415, title: 'Unsupported Media Type' },
   UNPROCESSABLE_ENTITY: { status: 422, title: 'Unprocessable Entity' },
+  TOO_MANY_REQUESTS: { status: 429, title: 'Too Many Requests' },
   INTERNAL_SERVER_ERROR: { status: 500, title: 'Internal Server Error' },
   BAD_GATEWAY: { status: 502, title: 'Bad Gateway' },
 } as const satisfies Record<string, ErrorStatus>;

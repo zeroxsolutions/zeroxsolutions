@@ -1,4 +1,4 @@
-import { JsonApiError } from '@zeroxsolutions/response';
+import { BASE_ERROR_CODES, JsonApiError } from '@zeroxsolutions/response';
 import type { Env, MiddlewareHandler } from 'hono';
 import type { GetConnInfo } from 'hono/conninfo';
 import { createMiddleware } from 'hono/factory';
@@ -112,7 +112,7 @@ export interface RateLimitOptions<E extends Env> {
  * ```
  */
 export function rateLimit<E extends Env>(options: RateLimitOptions<E>): MiddlewareHandler<E> {
-  const refusal = { status: 429, title: 'Too Many Requests', code: `${options.namespace}.rate_limited` };
+  const refusal = { ...BASE_ERROR_CODES.TOO_MANY_REQUESTS, code: `${options.namespace}.rate_limited` };
 
   // A router answers in the order routes were added, so the fallback's `/*` added last is what a call
   // named by no bucket falls to rather than through.
