@@ -38,6 +38,9 @@
     },
     {
       "path": "./packages/queue"
+    },
+    {
+      "path": "./packages/ratelimit"
     }
   ],
   "compilerOptions": {
