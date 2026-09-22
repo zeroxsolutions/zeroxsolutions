@@ -1,4 +1,5 @@
 import * as published from '../../index.js';
+import type { ISmsSender, SendSmsResult, SmsMessage } from '../../index.js';
 
 /**
  * Every value the root entry publishes, which is every refusal: the three types it exports erase, so
@@ -23,6 +24,12 @@ describe('the published refusals', () => {
     expect(new Refusal().name).toBe(name);
   });
 
+  it.each(refusals)('%s is an Error', (_name, Refusal) => {
+    // A class shaped like `Refusal` without `extends Error` satisfies every other case here; this
+    // is what makes a caller's `catch (e) { if (e instanceof Error) ... }` rest on something pinned.
+    expect(new Refusal()).toBeInstanceOf(Error);
+  });
+
   it.each(refusals)('%s keeps the provider refusal as its cause', (_name, Refusal) => {
     const cause = providerRefusal();
 
@@ -37,5 +44,28 @@ describe('the published refusals', () => {
 
   it.each(refusals)('%s carries a message of its own', (_name, Refusal) => {
     expect(new Refusal().message).not.toBe('');
+  });
+});
+
+/**
+ * A value declared to implement `ISmsSender`, not merely typed as it. `implements` makes a breaking
+ * edit to `SmsMessage`, `SendSmsResult` or `ISmsSender` a typecheck failure here, which is what turns
+ * this package's own gate red instead of a consumer's.
+ */
+class ConformingSender implements ISmsSender {
+  async send(message: SmsMessage): Promise<SendSmsResult> {
+    return { messageId: `sent-${message.to}` };
+  }
+}
+
+describe('the port', () => {
+  it('is implementable by a class that returns a SendSmsResult', async () => {
+    const result = await new ConformingSender().send({
+      from: 'TRIPVN',
+      to: '+84900000000',
+      text: 'Ma xac thuc cua ban la 123456.',
+    });
+
+    expect(result.messageId).toBe('sent-+84900000000');
   });
 });
