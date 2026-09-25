@@ -2,6 +2,7 @@ import {
   SmsBalanceExhausted,
   SmsMessageRejected,
   SmsProviderUnavailable,
+  SmsRateLimited,
   SmsRecipientInvalid,
   SmsRecipientUnreachable,
   SmsSendFailed,
@@ -45,6 +46,7 @@ const REFUSALS = {
   '104': SmsSenderNotRegistered,
   '108': SmsRecipientInvalid,
   '146': SmsMessageRejected,
+  '160': SmsRateLimited,
   '177': SmsSenderNotRegistered,
   '201': SmsMessageRejected,
 } as const satisfies Record<string, new (options?: ErrorOptions) => Error>;

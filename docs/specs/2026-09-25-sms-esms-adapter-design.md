@@ -83,12 +83,12 @@ handset received the message; the delivery report below carries that.
 | `146` | the text does not match the registered customer-care template | `SmsMessageRejected` |
 | `201` | the text holds a blocked keyword | `SmsMessageRejected` |
 | `103` | the balance cannot cover the message | `SmsBalanceExhausted` |
+| `160` | the account sent faster than its TPS limit | `SmsRateLimited` |
 | `124` | the `RequestId` was sent within the last 24 hours | none: answered as sent, see below |
 | `101`, `102`, `118`, `140`, `143`, `300`, any other | wrong keys, no price list, unsupported type, IP not whitelisted, account locked, missing type, or unknown | `SmsSendFailed` |
 
 A response that is not HTTP 2xx, a body that is not JSON, and a `fetch` that rejects are
-`SmsProviderUnavailable`. eSMS documents no throttling code for this call, so nothing maps onto
-`SmsRateLimited`.
+`SmsProviderUnavailable`.
 
 Every refusal keeps eSMS's body in `cause` and a constant message, as the README already requires,
 because eSMS's text can name the number.

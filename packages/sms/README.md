@@ -81,6 +81,7 @@ not `+84` followed by 9 or 10 digits is refused before any request is made.
 | `104`, `177`                                | `SmsSenderNotRegistered`                                        |
 | `146`, `201`                                | `SmsMessageRejected`                                            |
 | `103`                                       | `SmsBalanceExhausted`                                           |
+| `160`                                       | `SmsRateLimited`                                                |
 | not 2xx, not JSON, or no answer in time     | `SmsProviderUnavailable`                                        |
 | `124` with a `reference`                    | none: answered as sent, with the `reference` as its `messageId` |
 | any other                                   | `SmsSendFailed`                                                 |
