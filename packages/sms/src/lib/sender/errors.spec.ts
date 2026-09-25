@@ -1,8 +1,8 @@
 import * as published from '../../index.js';
-import type { ISmsSender, SendSmsResult, SmsMessage } from '../../index.js';
+import type { ISmsSender, SendSmsResult, SmsDeliveryReport, SmsMessage } from '../../index.js';
 
 /**
- * Every value the root entry publishes, which is every refusal: the three types it exports erase, so
+ * Every value the root entry publishes, which is every refusal: the four types it exports erase, so
  * nothing else survives to runtime. A class added to `errors.ts` and left out of the root, or added
  * to both and not counted below, is what this reads.
  */
@@ -14,10 +14,10 @@ function providerRefusal(): Error {
 }
 
 describe('the published refusals', () => {
-  it('publishes eight of them', () => {
+  it('publishes nine of them', () => {
     // The count is what makes every case below mean something: with an empty barrel they all pass
     // having examined nothing.
-    expect(refusals).toHaveLength(8);
+    expect(refusals).toHaveLength(9);
   });
 
   it.each(refusals)('%s names itself', (name, Refusal) => {
@@ -67,5 +67,31 @@ describe('the port', () => {
     });
 
     expect(result.messageId).toBe('sent-+84900000000');
+  });
+
+  it('carries a caller reference beside the message', async () => {
+    // `reference` is optional, so the three-field message above still compiles; this pins the
+    // fourth field to the port rather than to one adapter.
+    const message: SmsMessage = {
+      from: 'TRIPVN',
+      to: '+84900000000',
+      text: 'Ma xac thuc cua ban la 123456.',
+      reference: 'msg_01j9',
+    };
+
+    expect(await new ConformingSender().send(message)).toEqual({ messageId: 'sent-+84900000000' });
+  });
+
+  it('describes a delivery report without the number it was sent to', () => {
+    // A report is logged, and a number in a logged type is how one leaks. `satisfies` turns a
+    // widened type red here before it reaches a consumer.
+    const report = {
+      messageId: 'd8e0f1f0702544b2',
+      reference: 'msg_01j9',
+      outcome: 'delivered',
+      cost: { amount: 470, currency: 'VND' },
+    } satisfies SmsDeliveryReport;
+
+    expect(Object.keys(report).sort()).toEqual(['cost', 'messageId', 'outcome', 'reference']);
   });
 });

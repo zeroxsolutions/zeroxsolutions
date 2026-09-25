@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "The SMS seam: a composed message, the port that sends it, and its typed refusals. Knows nothing of templates, locales, delivery records or which provider carries the message - those stay in the product.",
+  "description": "The SMS seam: a composed message, the port that sends it, its typed refusals, and the eSMS adapter behind that port. Knows nothing of templates, locales or delivery records - those stay in the product.",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -20,9 +20,17 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./esms": {
+      "types": "./dist/lib/esms/index.d.ts",
+      "import": "./dist/lib/esms/index.js",
+      "default": "./dist/lib/esms/index.js"
     }
   },
   "dependencies": {
     "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "msw": "2.15.0"
   }
 }

@@ -1,6 +1,8 @@
 /**
  * What a provider's refusal means, one class per meaning a caller acts on differently. An adapter
  * translates its own provider's codes onto these, so nothing above the port names a provider.
+ * `SmsDeliveryReportInvalid` is the one refusal not raised by a send: it names a delivery report that
+ * cannot be read.
  *
  * Every message is a constant. The provider's own text - which often names the number - stays in
  * `cause`, so a caller logs the class and never `cause` or `String(error)`.
@@ -57,7 +59,11 @@ export class SmsBalanceExhausted extends Error {
   }
 }
 
-/** The provider failed on its own side; the message itself may be fine. */
+/**
+ * The provider failed on its own side; the message itself may be fine. This refusal can follow a send
+ * the provider already accepted - a timeout or a lost answer - so a retry must reuse the same
+ * `reference`.
+ */
 export class SmsProviderUnavailable extends Error {
   constructor(options?: ErrorOptions) {
     super('The sms provider failed internally', options);
@@ -70,5 +76,13 @@ export class SmsSendFailed extends Error {
   constructor(options?: ErrorOptions) {
     super('The sms provider refused the message', options);
     this.name = 'SmsSendFailed';
+  }
+}
+
+/** A delivery report that is missing its message id or carries a number it cannot read. */
+export class SmsDeliveryReportInvalid extends Error {
+  constructor(options?: ErrorOptions) {
+    super('The delivery report could not be read', options);
+    this.name = 'SmsDeliveryReportInvalid';
   }
 }
