@@ -9,7 +9,7 @@ import {
 } from '../sender/errors.js';
 import type { ISmsSender, SendSmsResult, SmsMessage } from '../sender/port.js';
 
-/** eSMS's call that sends one message (developers.esms.vn, "Tin CSKH"). */
+/** eSMS's call that sends one message (developers.esms.vn, "Tin CSKH"); the default `endpoint`. */
 const SEND_URL = 'https://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/';
 
 /** `SmsType` 2, customer care: the type a brandname sends a one-time code as. */
@@ -28,8 +28,9 @@ const MAX_REFERENCE_LENGTH = 50;
 const VIETNAM_PHONE = /^\+84\d{9,10}$/;
 
 /**
- * How long a send waits for eSMS before giving up. A Worker waits on a stalled subrequest as long as
- * its client stays connected, so a send with no bound would hang the caller rather than fail fast.
+ * How long a send waits for eSMS before giving up, unless `timeoutMs` says otherwise. A Worker waits
+ * on a stalled subrequest as long as its client stays connected, so a send with no bound would hang
+ * the caller rather than fail fast.
  */
 const ESMS_SEND_TIMEOUT_MS = 10_000;
 
@@ -62,6 +63,13 @@ export interface EsmsSmsSenderOptions {
   readonly sandbox?: boolean;
   /** Sent as `CallbackUrl` on every message; eSMS calls it with the message's final status. */
   readonly callbackUrl?: string;
+  /**
+   * Where the send call goes, eSMS's own URL by default. A relay with a fixed egress address goes here
+   * when the account only accepts whitelisted addresses (code `140`), since a Worker has none.
+   */
+  readonly endpoint?: string;
+  /** How long a send waits for eSMS before refusing with `SmsProviderUnavailable`, 10 000 by default. */
+  readonly timeoutMs?: number;
 }
 
 /** The class a `CodeResult` raises - `SmsSendFailed` wherever it is not one of the table's own keys. */
@@ -130,11 +138,11 @@ export class EsmsSmsSender implements ISmsSender {
   private async post(body: Record<string, string>): Promise<EsmsAnswer> {
     let response: Response;
     try {
-      response = await fetch(SEND_URL, {
+      response = await fetch(this.options.endpoint ?? SEND_URL, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(ESMS_SEND_TIMEOUT_MS),
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? ESMS_SEND_TIMEOUT_MS),
       });
     } catch (cause) {
       throw new SmsProviderUnavailable({ cause });

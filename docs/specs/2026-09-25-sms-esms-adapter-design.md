@@ -33,6 +33,10 @@ export interface EsmsSmsSenderOptions {
   readonly sandbox?: boolean;
   /** Sent as `CallbackUrl` on every message; eSMS calls it with the message's final status. */
   readonly callbackUrl?: string;
+  /** Where the send call goes, eSMS's own URL by default; a relay with a fixed egress address. */
+  readonly endpoint?: string;
+  /** How long a send waits for eSMS before `SmsProviderUnavailable`, 10 000 by default. */
+  readonly timeoutMs?: number;
 }
 
 export class EsmsSmsSender implements ISmsSender {
@@ -165,8 +169,8 @@ The README's "No adapter yet" section becomes an eSMS section: the options, the 
 
 1. The brandname is registered with the carriers before it sends.
 2. The text matches the customer-care template registered for that brandname, or eSMS refuses with `146`.
-3. The account must not require an IP whitelist (`140`). A Worker has no fixed egress address. This
-   is a question for eSMS before the first deploy.
+3. The account must not require an IP whitelist (`140`), or `endpoint` must name a relay with a
+   fixed egress address. A Worker has none. This is a question for eSMS before the first deploy.
 4. `100` means accepted, not delivered.
 
 ## Tests

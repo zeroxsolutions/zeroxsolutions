@@ -227,6 +227,36 @@ describe('EsmsSmsSender', () => {
     }
   });
 
+  it('gives up after the timeout a caller configures', async () => {
+    server.use(
+      http.post(SEND_URL, async () => {
+        await delay('infinite');
+        return HttpResponse.json({ CodeResult: '100', SMSID: 'sms-1' });
+      }),
+    );
+    const impatient = new EsmsSmsSender({ apiKey: 'api-key', secretKey: 'secret-key', timeoutMs: 20 });
+
+    await expect(impatient.send(message)).rejects.toBeInstanceOf(SmsProviderUnavailable);
+  });
+
+  it('sends to the endpoint a caller configures instead of eSMS itself', async () => {
+    const relayed: unknown[] = [];
+    server.use(
+      http.post('https://relay.example/esms', async ({ request }) => {
+        relayed.push(await request.json());
+        return HttpResponse.json({ CodeResult: '100', SMSID: 'sms-1' });
+      }),
+    );
+    const viaRelay = new EsmsSmsSender({
+      apiKey: 'api-key',
+      secretKey: 'secret-key',
+      endpoint: 'https://relay.example/esms',
+    });
+
+    await expect(viaRelay.send(message)).resolves.toEqual({ messageId: 'sms-1' });
+    expect(relayed).toHaveLength(1);
+  });
+
   it('cancels the body of a non-2xx answer instead of leaving it unread', async () => {
     // msw's node interceptor never settles a real ReadableStream's own cancel() once it has piped
     // that stream through a mocked Response, so this spies the getter instead: it stands in for

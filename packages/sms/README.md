@@ -81,7 +81,7 @@ not `+84` followed by 9 or 10 digits is refused before any request is made.
 | `104`, `177`                                | `SmsSenderNotRegistered`                                        |
 | `146`, `201`                                | `SmsMessageRejected`                                            |
 | `103`                                       | `SmsBalanceExhausted`                                           |
-| not 2xx, not JSON, or no answer within 10 s | `SmsProviderUnavailable`                                        |
+| not 2xx, not JSON, or no answer in time     | `SmsProviderUnavailable`                                        |
 | `124` with a `reference`                    | none: answered as sent, with the `reference` as its `messageId` |
 | any other                                   | `SmsSendFailed`                                                 |
 
@@ -89,15 +89,16 @@ The account has to meet four conditions no code can check:
 
 1. The brandname is registered with the carriers.
 2. The text matches the customer-care template registered for it, or eSMS answers `146`.
-3. The account does not require an IP whitelist (`140`): a Worker has no fixed egress address.
+3. The account does not require an IP whitelist (`140`), or `endpoint` names a relay with a fixed
+   egress address: a Worker has none.
 4. `sandbox: true` is set wherever a message must not reach a handset or be charged.
 
-`SmsProviderUnavailable` may follow a send eSMS already accepted: a timeout after 10 s, or an answer
-lost in transit. A caller retrying the same message reuses its `reference`; a "send a new code" action
-uses a new one. Match a delivery report to its send by `reference` when one was sent. Whether eSMS
-records a `RequestId` on a refused attempt, `103` among them, is open: if it does, a retry after
-topping up the account answers `124` and is reported as sent. Check this in the sandbox before relying
-on `124`.
+`SmsProviderUnavailable` may follow a send eSMS already accepted: a timeout (`timeoutMs`, 10 s by
+default), or an answer lost in transit. A caller retrying the same message reuses its `reference`; a
+"send a new code" action uses a new one. Match a delivery report to its send by `reference` when one
+was sent. Whether eSMS records a `RequestId` on a refused attempt, `103` among them, is open: if it
+does, a retry after topping up the account answers `124` and is reported as sent. Check this in the
+sandbox before relying on `124`.
 
 ### Delivery reports
 
