@@ -1,3 +1,15 @@
+## 0.1.0 (2026-09-25)
+
+### 🚀 Features
+
+- **sms:** let an esms caller set the endpoint and the timeout ([d8cda41](https://github.com/zeroxsolutions/zeroxsolutions/commit/d8cda41))
+- **sms:** send through esms and read its delivery reports ([d88829b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d88829b))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 0.0.2 (2026-09-22)
 
 ### 🚀 Features
