@@ -1,3 +1,14 @@
+## 0.1.1 (2026-09-25)
+
+### 🩹 Fixes
+
+- **sms:** raise esms's tps refusal as a rate limit ([88b1ed1](https://github.com/zeroxsolutions/zeroxsolutions/commit/88b1ed1))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 0.1.0 (2026-09-25)
 
 ### 🚀 Features
