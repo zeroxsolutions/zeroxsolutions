@@ -84,6 +84,21 @@ describe('createErrorHandler', () => {
     });
   });
 
+  it('maps a bare 429 HTTPException to the base registry title and code', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c, calls } = fakeContext();
+
+    void handler(new HTTPException(429, { message: 'slow down' }), c);
+
+    expect(calls[0].status).toBe(429);
+    expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
+      status: '429',
+      code: 'test.too_many_requests',
+      title: 'Too Many Requests',
+      detail: 'slow down',
+    });
+  });
+
   it("renders a guard's Unauthenticated as this surface's own 401", () => {
     const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
     const { c, calls } = fakeContext();
