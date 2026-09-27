@@ -3,6 +3,7 @@
  */
 export * from './attribute-path.js';
 export * from './bracket-params.js';
+export * from './client-query.js';
 export * from './collection-links.js';
 export * from './collection-query.js';
 export * from './filter.js';
