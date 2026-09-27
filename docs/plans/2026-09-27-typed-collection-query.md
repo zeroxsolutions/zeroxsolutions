@@ -142,9 +142,9 @@ Replace the block below with the two answers, then commit this file alone:
 
 ```
 Spike result:
-- input pattern keys through InferRequestType: <YES|NO>
-- parameter style spelling that the emitter honours: <.meta({ param }) | .openapi({ param })>
-- nested deepObject for `filter` emitted: <YES|NO>
+- input pattern keys through InferRequestType: NO
+- parameter style spelling that the emitter honours: .meta({ param })
+- nested deepObject for `filter` emitted: YES
 ```
 
 ```bash
