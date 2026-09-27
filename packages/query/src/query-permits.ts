@@ -16,6 +16,11 @@ export interface FilterableField<Op extends string = string> {
   operators: readonly Op[];
   /** The type this field holds. Wire values are text or loose JSON until this reads them. */
   type?: ZodType;
+  /**
+   * Filter paths that must stand beside this one as siblings in the same `and` group, the implicit root included. An
+   * amount compared without its currency compares two units, so the guard refuses the leaf instead.
+   */
+  requires?: readonly string[];
 }
 
 /**
@@ -57,6 +62,8 @@ export interface CollectionQueryPermits<
     ResourceQueryPermits {
   /** Attribute names a client may sort by. */
   sortable?: readonly Field[];
+  /** Filter paths an order needs in the root `and` group - a price ordered with no currency orders two units. */
+  sortRequires?: Readonly<Partial<Record<Field, readonly Field[]>>>;
   /** Attributes a client may filter, each with the operators it permits. */
   filterable?: Readonly<Partial<Record<Field, FilterableField<Op>>>>;
   /** Schema every condition must satisfy - the operator vocabulary is the executor's, so pass the executor's schema. */

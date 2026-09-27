@@ -1,0 +1,163 @@
+import { z, type ZodObject, type ZodType } from 'zod';
+import type { AttributePath, AttributeValue } from './attribute-path.js';
+import type { FilterableField } from './query-permits.js';
+
+/** Steps past the wrappers that change presence, not type. */
+function unwrap(schema: ZodType): ZodType {
+  let current = schema;
+  for (;;) {
+    const type = current.def.type;
+    if (type === 'optional' || type === 'nullable' || type === 'default' || type === 'readonly') {
+      current = (current as unknown as { unwrap(): ZodType }).unwrap();
+      continue;
+    }
+    if (type === 'array') {
+      current = (current as z.ZodArray<ZodType>).element;
+      continue;
+    }
+    return current;
+  }
+}
+
+/** One member of an object, or of every option of a union, which is what a discriminant is. */
+function member(schema: ZodType, name: string, path: string): ZodType {
+  const current = unwrap(schema);
+  if (current instanceof z.ZodObject) {
+    const found = current.shape[name] as ZodType | undefined;
+    if (found === undefined) throw new Error(`"${path}" names no attribute of the schema.`);
+    return found;
+  }
+  if (current instanceof z.ZodUnion) {
+    const options = (current.options as readonly ZodType[]).map((option) => unwrap(member(option, name, path)));
+    const literals = options.flatMap((option) => (option instanceof z.ZodLiteral ? [...option.values] : [null]));
+    return literals.every((value): value is string => typeof value === 'string')
+      ? z.enum(literals as [string, ...string[]])
+      : z.union(options as [ZodType, ZodType, ...ZodType[]]);
+  }
+  throw new Error(`"${path}" steps into a value that has no members.`);
+}
+
+/** The type at a dotted path, read by walking the schema itself. */
+function schemaAt(schema: ZodObject, path: string): ZodType {
+  return unwrap(path.split('.').reduce<ZodType>((current, name) => member(current, name, path), schema));
+}
+
+/** Whether no wire text can satisfy the schema: an object, or a union whose every option is one. */
+function holdsMembers(schema: ZodType): boolean {
+  const current = unwrap(schema);
+  if (current instanceof z.ZodObject) return true;
+  if (current instanceof z.ZodUnion) return (current.options as readonly ZodType[]).every(holdsMembers);
+  return false;
+}
+
+/**
+ * The type at a path a filter or an order may name, which is a value text can spell.
+ *
+ * @throws Error on a path the schema does not hold, or one that lands on an object
+ */
+function leafAt(schema: ZodObject, path: string): ZodType {
+  const leaf = schemaAt(schema, path);
+  if (holdsMembers(leaf)) throw new Error(`"${path}" names an object, which no filter value or order can compare.`);
+  return leaf;
+}
+
+/** Decimal digits only: `z.coerce.number` alone also reads `0x10` and `1e3`. */
+const decimal = /^-?\d+(\.\d+)?$/;
+const numberText = z.string().trim().regex(decimal).pipe(z.coerce.number());
+const booleanText = z.enum(['true', 'false']).transform((word) => word === 'true');
+
+/** Reads a literal's own value from its text, so `z.literal(5)` takes `'5'`. */
+function literalText(value: z.core.util.Literal): ZodType {
+  if (typeof value === 'number') return numberText.pipe(z.literal(value));
+  if (typeof value === 'boolean') return booleanText.pipe(z.literal(value));
+  return z.literal(value);
+}
+
+/** One schema as itself, several as their union: `z.union` takes no fewer than two. */
+function anyOf(options: readonly ZodType[]): ZodType {
+  return options.length === 1 ? (options[0] as ZodType) : z.union(options as [ZodType, ZodType, ...ZodType[]]);
+}
+
+/** The schema a query-string value is read through: the wire is text, and the attribute's own type decides it. */
+function wireType(schema: ZodType): ZodType {
+  const leaf = unwrap(schema);
+  switch (leaf.def.type) {
+    case 'number':
+      return numberText.pipe(leaf as z.ZodNumber);
+    case 'boolean':
+      return booleanText.pipe(leaf as z.ZodBoolean);
+    case 'literal':
+      return anyOf([...(leaf as z.ZodLiteral).values].map(literalText));
+    case 'union':
+      return anyOf((leaf as z.ZodUnion).options.map((option) => wireType(option as ZodType)));
+    default:
+      return leaf;
+  }
+}
+
+type SortEntry<P extends string> = P | { path: P; requires: readonly P[] };
+type SortName<E> = E extends { path: infer P extends string } ? P : E & string;
+
+/** One filter entry keyed by its path, its `type` reading wire text into the value that attribute holds. */
+type PathFilter<T, P extends string, Op extends string> = {
+  [K in P]: FilterableField<Op> & { type: ZodType<AttributeValue<T, P>, string> };
+};
+
+/** The sort names and their requirements, spread beside the rest of a permit list. */
+interface PathSort<Name extends string> {
+  sortable: Name[];
+  sortRequires: Partial<Record<Name, readonly string[]>>;
+}
+
+/** The families `permitsFor` declares over the attributes `T`, each name a path into them. */
+export interface AttributePermits<T> {
+  /**
+   * One filterable path with the operators it grants. `requires` names the filter paths that must stand beside it in
+   * the same `and` group.
+   */
+  filter<const P extends AttributePath<T>, const Op extends string>(
+    path: P,
+    operators: readonly Op[],
+    options?: { requires?: readonly AttributePath<T>[] },
+  ): PathFilter<T, P, Op>;
+  /** The sortable paths, in order; an entry with `requires` names the filter paths that order needs in the root group. */
+  sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<SortName<E>>;
+}
+
+/**
+ * Declares a permit list's path-keyed families off the attributes a document publishes, so every name it grants is a
+ * path the client reads back and every filter value is one that attribute holds.
+ *
+ * @throws Error at declaration on a path, or a required path, that the schema does not hold or that lands on an object,
+ *   before any request reaches it
+ */
+export function permitsFor<S extends ZodObject>(schema: S): AttributePermits<z.output<S>> {
+  type T = z.output<S>;
+  return {
+    filter<const P extends AttributePath<T>, const Op extends string>(
+      path: P,
+      operators: readonly Op[],
+      options: { requires?: readonly AttributePath<T>[] } = {},
+    ): PathFilter<T, P, Op> {
+      const entry: FilterableField<Op> = { operators, type: wireType(leafAt(schema, path)) };
+      if (options.requires !== undefined) {
+        for (const required of options.requires) leafAt(schema, required);
+        entry.requires = options.requires;
+      }
+      return { [path]: entry } as PathFilter<T, P, Op>;
+    },
+    sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<SortName<E>> {
+      const sortable: string[] = [];
+      const sortRequires: Record<string, readonly string[]> = {};
+      for (const entry of entries) {
+        const path = typeof entry === 'string' ? entry : entry.path;
+        leafAt(schema, path);
+        sortable.push(path);
+        if (typeof entry === 'string') continue;
+        for (const required of entry.requires) leafAt(schema, required);
+        sortRequires[path] = entry.requires;
+      }
+      return { sortable, sortRequires } as PathSort<SortName<E>>;
+    },
+  };
+}
