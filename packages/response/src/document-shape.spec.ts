@@ -40,6 +40,51 @@ describe('declaredDocumentShape', () => {
     expect(declaredDocumentShape(subjects)).toEqual({ fields: { subjects: ['name', 'gradeLevels'] }, include: [] });
   });
 
+  it('stops a path at maxIncludeDepth, and answers fieldsets only for the types a kept path reaches', () => {
+    const shape = declaredDocumentShape(sessions, { maxIncludeDepth: 1 });
+    expect(shape.include).toEqual(['class']);
+    expect(Object.keys(shape.fields)).toEqual(['sessions', 'classes']);
+  });
+
+  it('walks three relationships deep by default', () => {
+    const venues = jsonApiResource('venues', z.object({ name: z.string() }), {
+      relationships: {
+        session: toOne(
+          () => sessions,
+          (row) => row['session'],
+        ),
+      },
+    });
+    const cities = jsonApiResource('cities', z.object({ name: z.string() }), {
+      relationships: {
+        venue: toOne(
+          () => venues,
+          (row) => row['venue'],
+        ),
+      },
+    });
+    const regions = jsonApiResource('regions', z.object({ name: z.string() }), {
+      relationships: {
+        city: toOne(
+          () => cities,
+          (row) => row['city'],
+        ),
+      },
+    });
+    const countries = jsonApiResource('countries', z.object({ name: z.string() }), {
+      relationships: {
+        region: toOne(
+          () => regions,
+          (row) => row['region'],
+        ),
+      },
+    });
+
+    const { include } = declaredDocumentShape(countries);
+    expect(include).toContain('region.city.venue');
+    expect(include).not.toContain('region.city.venue.session');
+  });
+
   it('walks a cycle once, so two resources naming each other terminate', () => {
     // One thunk of the pair carries a return type: without it each side's type is inferred from the other's (TS7022).
     const authors = jsonApiResource('authors', z.object({ name: z.string() }), {

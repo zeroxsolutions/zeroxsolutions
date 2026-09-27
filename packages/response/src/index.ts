@@ -9,7 +9,8 @@ export {
   type RetryAfterHeader,
 } from './api-response.js';
 export type { CollectionDocument, Relationship, ResourceDocument, ResourceObject } from './document.js';
-export { declaredDocumentShape, type DeclaredDocumentShape } from './document-shape.js';
+export * from './document-graph.js';
+export { declaredDocumentShape } from './document-shape.js';
 export {
   createDomainErrorResolver,
   defineErrorMap,
