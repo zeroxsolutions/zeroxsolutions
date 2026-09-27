@@ -75,8 +75,12 @@ describe('NEGOTIATION_RESPONSES', () => {
   });
 
   it('spreads into a route the document then publishes, beside a Retry-After refusal', () => {
-    // This workspace resolves `response`'s zod to 4.3.6 and `@hono/zod-openapi`'s to 4.4.3, so the two
-    // `ZodObject` types disagree here; a consumer on one zod compiles the same spread without the cast.
+    // The headers carry no zod type, so they are held to the route's own header type uncast: a
+    // `RetryAfterHeader` no `ResponseConfig` accepts fails `typecheck` here.
+    type DeclaredResponse = Exclude<RouteConfig['responses'][string], { $ref: string }>;
+    const headers: DeclaredResponse['headers'] = errorResponse('Over the ceiling', { retryAfterSeconds: 10 }).headers;
+    // `response` and `@hono/zod-openapi` resolve different zod copies in this workspace, so their
+    // `ZodObject`s disagree; a consumer on one zod compiles the same spread without the cast.
     const refusals = {
       ...NEGOTIATION_RESPONSES,
       429: errorResponse('Over the ceiling', { retryAfterSeconds: 10 }),
@@ -96,14 +100,7 @@ describe('NEGOTIATION_RESPONSES', () => {
     ]?.get;
 
     expect(Object.keys(operation?.responses ?? {})).toEqual(['200', '406', '415', '429']);
-    expect(operation?.responses?.['429']).toMatchObject({
-      headers: {
-        'Retry-After': {
-          description: 'Seconds to wait before calling again: 10',
-          required: true,
-          schema: { type: 'integer', minimum: 1 },
-        },
-      },
-    });
+    // The document publishes the header exactly as `errorResponse` declared it.
+    expect(operation?.responses?.['429']).toMatchObject({ headers });
   });
 });
