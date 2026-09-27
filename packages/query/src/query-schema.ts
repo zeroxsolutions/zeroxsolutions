@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
+import type { ClientFieldsets, ClientInclude, EqualsPathOf, SortableOf, WireValueOf } from './client-query.js';
 import {
   type GuardedCollectionQuery,
   type PermittedCollectionQuery,
@@ -12,7 +13,47 @@ import { parseCollectionQuery, parseResourceQuery } from './query-parser.js';
 /** A query string carries text, so every declared parameter is an optional string. */
 const param = (description: string): z.ZodOptional<z.ZodString> => z.string().optional().describe(description);
 
-const listing = (names: readonly string[]): string => names.join('`, `');
+/** A comma-separated list of `T`; only its first item is checked, since a template literal cannot repeat. */
+type CommaList<T extends string> = T | `${T},${string}`;
+/** The long form's keys, spelled as patterns because their labels are positional. */
+type LongFormKey =
+  | `filter[${string}][condition][${'path' | 'operator' | 'memberOf'}]`
+  | `filter[${string}][condition][value]`
+  | `filter[${string}][condition][value][${string}]`
+  | `filter[${string}][group][${'conjunction' | 'memberOf'}]`;
+type FieldsetKeys<P> = {
+  [T in keyof ClientFieldsets<P> & string as `fields[${T}]`]?: '' | CommaList<NonNullable<ClientFieldsets<P>[T]>[number]>;
+};
+
+/** What a read-one's query string may carry: the two document families, one key per permitted type. */
+export type ResourceQueryInput<P> = FieldsetKeys<P> & { include?: CommaList<ClientInclude<P>> };
+
+/** What a collection's query string may carry, one key per permitted name. */
+export type CollectionQueryInput<P> = ResourceQueryInput<P> & {
+  'page[offset]'?: string;
+  'page[limit]'?: string;
+  sort?: CommaList<SortableOf<P> | `-${SortableOf<P>}`>;
+} & { [F in EqualsPathOf<P> as `filter[${F}]`]?: WireValueOf<P, F> } & { [K in LongFormKey]?: string };
+
+/**
+ * The JSON Schema the document shows for a parameter the wire still carries as text. The runtime keeps a string, so
+ * the guard reads each value once and answers `QueryNotPermitted`: a typed parameter would read a value before the
+ * guard, refuse it with a `ZodError`, and hand a piped type its own output to read again.
+ */
+function documentedAs(schema: ZodType): Record<string, unknown> {
+  const shown: Record<string, unknown> = { ...z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) };
+  delete shown['$schema'];
+  return shown;
+}
+
+/** A comma-separated list whose items the document enumerates. */
+function commaList(names: readonly string[], description: string): z.ZodOptional<z.ZodString> {
+  return param(description).meta({
+    param: { style: 'form', explode: false },
+    type: 'array',
+    items: { type: 'string', enum: [...names] },
+  });
+}
 
 /** The two document-shaping families, declared once so a collection and a read-one advertise the same parameter. */
 function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.ZodOptional<z.ZodString>> {
@@ -21,16 +62,15 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
   const computed = permits.computed ?? {};
   for (const type of new Set([...Object.keys(permits.fields ?? {}), ...Object.keys(computed)])) {
     const names = [...(permits.fields?.[type] ?? []), ...(computed[type] ?? [])];
-    shape[`fields[${type}]`] = param(
-      `Comma-separated fields of \`${type}\` to return; every permitted one where this is omitted. Permitted: \`${listing(names)}\`.`,
+    shape[`fields[${type}]`] = commaList(
+      names,
+      `Comma-separated fields of \`${type}\` to return; every permitted one where this is omitted.`,
     );
   }
 
   const include = permits.include ?? [];
   if (include.length > 0) {
-    shape['include'] = param(
-      `Comma-separated relationship paths to compound into \`included\`. Permitted: \`${listing(include)}\`.`,
-    );
+    shape['include'] = commaList(include, 'Comma-separated relationship paths to compound into `included`.');
   }
 
   return shape;
@@ -45,9 +85,10 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
  * a route hands this to `request.query` and reads a typed `GuardedCollectionQuery` back, so there is no second call to
  * remember and no way to read the query while skipping the permit-list.
  *
- * The input side is deliberately a loose map of strings. `renderCollectionQuery` writes the filter family under
- * positional labels (`filter[f0][condition][path]`, `f1`, ...) that no fixed shape can enumerate, and a strict object
- * drops what it does not name - which for `filter` means every row instead of the matching ones.
+ * Its declared input names one key per permitted name, so a client typed off the route writes only those. At runtime
+ * the input is still a loose map of strings: `renderCollectionQuery` writes the long form under positional labels
+ * (`filter[f0][condition][path]`, `f1`, ...), and a strict object drops what it does not name - which for `filter`
+ * means every row instead of the matching ones. The input type spells those labels as pattern keys.
  *
  * @param permits - what this endpoint permits; an omitted permit-list permits nothing
  * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
@@ -55,10 +96,16 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
  */
 export function collectionQuerySchema<const P extends CollectionQueryPermits & { filterItem: ZodType }>(
   permits: P,
-): z.ZodPipe<z.ZodObject, z.ZodTransform<PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>>>;
+): z.ZodPipe<
+  z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>,
+  z.ZodTransform<PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>, CollectionQueryInput<P>>
+>;
 export function collectionQuerySchema<const P extends CollectionQueryPermits = CollectionQueryPermits>(
   permits?: P,
-): z.ZodPipe<z.ZodObject, z.ZodTransform<PermittedCollectionQuery<unknown, P>>>;
+): z.ZodPipe<
+  z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>,
+  z.ZodTransform<PermittedCollectionQuery<unknown, P>, CollectionQueryInput<P>>
+>;
 export function collectionQuerySchema(
   permits: CollectionQueryPermits = {},
 ): z.ZodPipe<
@@ -73,21 +120,38 @@ export function collectionQuerySchema(
 
   const sortable = permits.sortable ?? [];
   if (sortable.length > 0) {
-    shape['sort'] = param(
-      'Comma-separated sort fields; a leading `-` sorts descending. ' + `Permitted: \`${listing(sortable)}\`.`,
+    shape['sort'] = commaList(
+      sortable.flatMap((name) => [name, `-${name}`]),
+      'Comma-separated sort fields; a leading `-` sorts descending.',
     );
   }
 
   const filterable = Object.entries(permits.filterable ?? {}).filter(
     (entry): entry is [string, FilterableField] => entry[1] !== undefined,
   );
+  for (const [path, declared] of filterable) {
+    if (declared.operators.includes('equals')) {
+      const shorthand = param(`\`${path}\` equals this value.`);
+      shape[`filter[${path}]`] = declared.type === undefined ? shorthand : shorthand.meta(documentedAs(declared.type));
+    }
+  }
   if (filterable.length > 0) {
-    // One parameter for the whole family: its keys are positional, so the permitted pairs are named in the description.
+    const condition = z.object({
+      path: z.enum(filterable.map(([path]) => path) as [string, ...string[]]),
+      operator: z.enum([...new Set(filterable.flatMap(([, { operators }]) => operators))] as [string, ...string[]]),
+      value: z.unknown().optional(),
+      memberOf: z.string().optional(),
+    });
+    const group = z.object({ conjunction: z.enum(['and', 'or']), memberOf: z.string().optional() });
     shape['filter'] = param(
-      'Filter conditions, as `filter[<label>][condition][path|operator|value]`. Permitted: ' +
+      'Labelled conditions and groups: `filter[<label>][condition][path|operator|value|memberOf]`, ' +
+        '`filter[<label>][group][conjunction|memberOf]`. Operators per path: ' +
         filterable.map(([field, { operators }]) => `\`${field}\` (${operators.join(', ')})`).join(', ') +
         '.',
-    );
+    ).meta({
+      param: { style: 'deepObject', explode: true },
+      ...documentedAs(z.record(z.string(), z.union([z.object({ condition }), z.object({ group })]))),
+    });
   }
 
   Object.assign(shape, documentShapeParams(permits));
@@ -111,12 +175,18 @@ export function collectionQuerySchema(
 export function resourceQuerySchema<const P extends ResourceQueryPermits = ResourceQueryPermits>(
   permits?: P,
 ): z.ZodPipe<
+  z.ZodType<ResourceQueryInput<P>, ResourceQueryInput<P>>,
+  z.ZodTransform<PermittedResourceQuery<P>, ResourceQueryInput<P>>
+>;
+export function resourceQuerySchema(
+  permits?: ResourceQueryPermits,
+): z.ZodPipe<
   z.ZodObject<Record<string, z.ZodOptional<z.ZodString>>, z.core.$loose>,
-  z.ZodTransform<PermittedResourceQuery<P>, Record<string, string | undefined>>
+  z.ZodTransform<PermittedResourceQuery<ResourceQueryPermits>, Record<string, string | undefined>>
 > {
   const shape = documentShapeParams(permits ?? {});
 
-  return z.looseObject(shape).transform((raw): PermittedResourceQuery<P> => {
+  return z.looseObject(shape).transform((raw): PermittedResourceQuery<ResourceQueryPermits> => {
     const undeclared = Object.keys(raw).find((name) => shape[name] === undefined);
     if (undeclared !== undefined) {
       throw new QueryNotPermitted(undeclared, `The query parameter "${undeclared}" cannot be processed.`);

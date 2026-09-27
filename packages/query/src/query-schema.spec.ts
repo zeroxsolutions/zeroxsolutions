@@ -1,3 +1,4 @@
+import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import type { ClientCollectionQuery } from './client-query.js';
 import { QueryNotPermitted } from './query-error.js';
@@ -19,9 +20,9 @@ const PERMITS = {
 /** What a document generator sees - the shape a route hands `request.query`. */
 const documented = (
   permits: CollectionQueryPermits,
-): { properties: Record<string, { description?: string }> } =>
+): { properties: Record<string, { description?: string; items?: { enum?: string[] } }> } =>
   z.toJSONSchema(collectionQuerySchema(permits), { io: 'input' }) as {
-    properties: Record<string, { description?: string }>;
+    properties: Record<string, { description?: string; items?: { enum?: string[] } }>;
   };
 
 describe('collectionQuerySchema', () => {
@@ -31,16 +32,17 @@ describe('collectionQuerySchema', () => {
     expect(Object.keys(properties).sort()).toEqual([
       'fields[links]',
       'filter',
+      'filter[name]',
       'include',
       'page[limit]',
       'page[offset]',
       'sort',
     ]);
     expect(properties['page[limit]']?.description).toContain('1-50');
-    expect(properties['sort']?.description).toContain('`name`, `createdAt`');
+    expect(properties['sort']?.items?.enum).toEqual(['name', '-name', 'createdAt', '-createdAt']);
     expect(properties['filter']?.description).toContain('`price` (gt, between)');
-    expect(properties['fields[links]']?.description).toContain('`shortUrl`, `createdAt`');
-    expect(properties['include']?.description).toContain('`owner`');
+    expect(properties['fields[links]']?.items?.enum).toEqual(['shortUrl', 'createdAt']);
+    expect(properties['include']?.items?.enum).toEqual(['owner']);
   });
 
   it('advertises no family the permit-list omits', () => {
@@ -62,6 +64,20 @@ describe('collectionQuerySchema', () => {
 
     expect(Object.keys(rendered)).toContain('filter[f0][condition][path]');
     expect(collectionQuerySchema(PERMITS).parse(rendered)).toEqual(query);
+  });
+
+  it('hands the guard a typed shorthand value as the text it came as', () => {
+    // A parameter typed by its attribute reads the value first: a piped number type then refuses its own output, and an
+    // out-of-enum value is a ZodError rather than the refusal every other parameter answers.
+    const schema = collectionQuerySchema({
+      filterable: {
+        rank: { operators: ['equals'], type: z.string().pipe(z.coerce.number()) },
+        status: { operators: ['equals'], type: z.enum(['open', 'closed']) },
+      },
+    });
+
+    expect(schema.parse({ 'filter[rank]': '5' }).filter).toEqual([{ field: 'rank', operator: 'equals', value: 5 }]);
+    expect(() => schema.parse({ 'filter[status]': 'nope' })).toThrow(QueryNotPermitted);
   });
 
   it('refuses through the schema, so a route cannot read the query past the permit-list', () => {
@@ -102,5 +118,52 @@ describe('resourceQuerySchema', () => {
 
   it('refuses a collection family, which one resource has nowhere to put', () => {
     expect(() => resource.parse({ 'page[limit]': '10' })).toThrow(QueryNotPermitted);
+  });
+});
+
+describe('the emitted parameters', () => {
+  const permits = {
+    filterable: {
+      'openState.status': { operators: ['equals'], type: z.enum(['open', 'closed', 'unknown']) },
+      name: { operators: ['contains'] },
+    },
+    sortable: ['name'],
+    fields: { places: ['name'] },
+    include: ['media'],
+  } as const;
+  const route = createRoute({
+    method: 'get',
+    path: '/places',
+    request: { query: collectionQuerySchema(permits) },
+    responses: { 200: { description: 'ok' } },
+  });
+  const app = new OpenAPIHono().openapi(route, (c) => c.body(null, 200));
+  const parameters = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 't', version: '1' } }).paths?.[
+    '/places'
+  ]?.get?.parameters as { name: string; style?: string; explode?: boolean; schema?: unknown }[];
+  const named = (name: string): (typeof parameters)[number] | undefined =>
+    parameters.find((parameter) => parameter.name === name);
+
+  it('publishes sort as a list of tokens', () => {
+    expect(named('sort')).toMatchObject({
+      style: 'form',
+      explode: false,
+      schema: { type: 'array', items: { enum: ['name', '-name'] } },
+    });
+  });
+
+  it('publishes one parameter per equality path, typed by the attribute', () => {
+    expect(named('filter[openState.status]')?.schema).toMatchObject({ enum: ['open', 'closed', 'unknown'] });
+    expect(named('filter[name]')).toBeUndefined();
+  });
+
+  it('publishes the long form with its paths and operators enumerated', () => {
+    expect(named('filter')).toMatchObject({ style: 'deepObject' });
+    expect(JSON.stringify(named('filter')?.schema)).toContain('"contains"');
+  });
+
+  it('publishes each fieldset and include as a list of names', () => {
+    expect(named('fields[places]')?.schema).toMatchObject({ type: 'array', items: { enum: ['name'] } });
+    expect(named('include')?.schema).toMatchObject({ type: 'array', items: { enum: ['media'] } });
   });
 });
