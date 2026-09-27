@@ -142,7 +142,8 @@ Replace the block below with the two answers, then commit this file alone:
 
 ```
 Spike result:
-- input pattern keys through InferRequestType: NO
+- explicit keys typed through InferRequestType: YES
+- input pattern keys through InferRequestType: YES
 - parameter style spelling that the emitter honours: .meta({ param })
 - nested deepObject for `filter` emitted: YES
 ```
