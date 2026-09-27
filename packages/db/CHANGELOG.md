@@ -1,3 +1,17 @@
+## 9.0.1 (2026-09-27)
+
+### 🩹 Fixes
+
+- **db:** print a disposable Postgres's warnings as one line and drop its notices ([3d89ca1](https://github.com/zeroxsolutions/zeroxsolutions/commit/3d89ca1))
+- **db:** break a sort tie with the primary key on every D1 page ([6e89041](https://github.com/zeroxsolutions/zeroxsolutions/commit/6e89041))
+- **db:** break a sort tie with the primary key on every Postgres page ([3e4a245](https://github.com/zeroxsolutions/zeroxsolutions/commit/3e4a245))
+- **db:** derive a total order from a sort and the table's primary key ([d98d780](https://github.com/zeroxsolutions/zeroxsolutions/commit/d98d780))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 # 7.0.0 (2026-09-16)
 
 ### 🩹 Fixes
