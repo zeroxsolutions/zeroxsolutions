@@ -10,8 +10,9 @@ hand-wrote three things these packages should have supplied:
 - **A `Retry-After` header on a declared refusal.** `errorResponse(description)` takes a description
   alone, so each gateway builds `{ ...errorResponse(...), headers: z.object({ 'Retry-After': ... }) }`
   itself (`packages/api` and `packages/back-office-api`, `entrypoints/http/error-map.ts`).
-- **The 429 status and title.** `BASE_ERROR_CODES` carries 400, 401, 403, 404, 406, 409, 415, 422, 500
-  and 502, and not 429, so each gateway spells `{ status: 429, title: 'Too Many Requests' }` by hand.
+- **The 429 status and title.** `response@0.12.1`, the version travel installs, has no 429 in
+  `BASE_ERROR_CODES`, so each gateway spells `{ status: 429, title: 'Too Many Requests' }` by hand.
+  `910c52d` added it on master, and no release has carried it yet.
 - **The 406 and 415 declarations.** `jsonApiContentNegotiation` is what answers both, and 17 travel
   route modules (9 in `packages/api`, 8 in `packages/back-office-api`) each declare them with the same
   two lines, word for word.
@@ -62,18 +63,15 @@ seconds is the one header the house's refusals set.
 
 ## `BASE_ERROR_CODES` carries 429
 
-```ts
-TOO_MANY_REQUESTS: { status: 429, title: 'Too Many Requests' },
-```
-
-Placed between `UNPROCESSABLE_ENTITY` and `INTERNAL_SERVER_ERROR`, in status order. A consumer's answer
-becomes `{ ...BASE_ERROR_CODES.TOO_MANY_REQUESTS, code: '<namespace>.rate_limited' }`; the code stays the
+`TOO_MANY_REQUESTS: { status: 429, title: 'Too Many Requests' }` is already on master (`910c52d`), so this
+release publishes it and adds no code for it. A consumer's answer becomes
+`{ ...BASE_ERROR_CODES.TOO_MANY_REQUESTS, code: '<namespace>.rate_limited' }`; the code stays the
 consumer's, because each surface has its own namespace.
 
 `createErrorHandler` builds its by-status table from `BASE_ERROR_CODES`, so an `HTTPException` with
-status 429 that nothing else claims is now answered `<namespace>.too_many_requests` and
-`Too Many Requests`, where today it is `<namespace>.error` and `Error`. That is the intended effect, and
-a spec pins it.
+status 429 that nothing else claims is answered `<namespace>.too_many_requests` and `Too Many Requests`,
+where under 0.12.1 it is `<namespace>.error` and `Error`. `910c52d` carried no spec of that, so this
+change adds one.
 
 ## `server` declares what negotiation answers
 
@@ -101,8 +99,8 @@ carries a `detail`. JSON:API makes `detail` optional, and the removed value repe
 ## Tests
 
 - `packages/response/src/api-response.spec.ts` (new): `errorResponse` with no option has no `headers`;
-  with `{ retryAfterSeconds: 10 }` it has the header object above; `0`, `-1` and `1.5` each throw
-  `RangeError`.
+  with `{ retryAfterSeconds: 10 }` it has the header object above; `0`, `-1`, `1.5`, `NaN` and
+  `Infinity` each throw `RangeError`.
 - `packages/server/src/content-negotiation.spec.ts`: an app declaring a route with
   `...NEGOTIATION_RESPONSES` and `429: errorResponse('...', { retryAfterSeconds: 10 })` emits a
   document whose operation carries 406, 415 and a 429 with that `Retry-After` header; and a request with
@@ -119,7 +117,8 @@ touching a file outside every project is attributed to every project.
 ## Release
 
 One release carries all four. Each commit stays inside its own package directory: `feat(response)` for
-the option and the 429 entry, `feat(server)` for `NEGOTIATION_RESPONSES`, `fix(server)` for the
+the option (the 429 entry's `feat(response)` is already on master), `feat(server)` for
+`NEGOTIATION_RESPONSES`, `fix(server)` for the
 `detail`. `server` depends on `response`, and `jsonapi` does too, so the version bump fans out; read
 the versioning half of the run for every package it bumps, publish each one, and take the released
 numbers off the run.
