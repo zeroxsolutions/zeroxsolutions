@@ -1,3 +1,20 @@
+## 9.1.0 (2026-09-27)
+
+### 🚀 Features
+
+- **db:** order by a path no column holds, and admit resolved names ([bc10882](https://github.com/zeroxsolutions/zeroxsolutions/commit/bc10882))
+- **db:** resolve a filter path no column holds through its own expression ([4627742](https://github.com/zeroxsolutions/zeroxsolutions/commit/4627742))
+
+### 🩹 Fixes
+
+- **db:** parenthesize a resolved condition and read resolvers by own key ([56bb1e4](https://github.com/zeroxsolutions/zeroxsolutions/commit/56bb1e4))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Claude Sonnet 5
+- Lương Văn Tú
+
 ## 9.0.1 (2026-09-27)
 
 ### 🩹 Fixes

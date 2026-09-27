@@ -1,3 +1,53 @@
+## 0.6.0 (2026-09-27)
+
+### 🚀 Features
+
+- ⚠️  **query:** declare one query key per permitted name, and enumerate them ([998191f](https://github.com/zeroxsolutions/zeroxsolutions/commit/998191f))
+- ⚠️  **query:** build a client query against the permit list it is written for ([5a1e712](https://github.com/zeroxsolutions/zeroxsolutions/commit/5a1e712))
+- ⚠️  **query:** render a root equals condition in the filter shorthand ([1d0377c](https://github.com/zeroxsolutions/zeroxsolutions/commit/1d0377c))
+- **query:** type the query a client writes off the permit list ([117dbd8](https://github.com/zeroxsolutions/zeroxsolutions/commit/117dbd8))
+- **query:** refuse a filter or an order missing the sibling it requires ([2bf57c1](https://github.com/zeroxsolutions/zeroxsolutions/commit/2bf57c1))
+- **query:** declare filter and sort names as paths off the published attributes ([be87ca6](https://github.com/zeroxsolutions/zeroxsolutions/commit/be87ca6))
+
+### 🩹 Fixes
+
+- **query:** read a branded filter value as plain wire text ([a2b8abf](https://github.com/zeroxsolutions/zeroxsolutions/commit/a2b8abf))
+- ⚠️  **query:** keep permit paths and wire literals typed in the schema ([5733bb1](https://github.com/zeroxsolutions/zeroxsolutions/commit/5733bb1))
+
+### ⚠️  Breaking Changes
+
+- **query:** keep permit paths and wire literals typed in the schema  ([5733bb1](https://github.com/zeroxsolutions/zeroxsolutions/commit/5733bb1))
+  renderCollectionQuery now takes a query typed by a
+  permit list. A forwarded guarded resource query must name P explicitly:
+  `renderCollectionQuery<typeof permits>(guardResourceQuery(q, permits))`.
+  A permit list not declared `as const` makes every name permissive. One
+  annotated with the wide CollectionQueryPermits refuses the forwarded arm.
+  BREAKING CHANGE: collectionLinks now writes self/first/prev/next/last
+  with the shorthand for a root equals too.
+  BREAKING CHANGE: the schema pipe's first stage is now a ZodType, not a
+  ZodObject, so `.in.shape` and `.in.extend` are gone.
+  BREAKING CHANGE: permitsFor throws at declaration on a filter path whose
+  value no query-string text can spell (a date, a bigint, a symbol), and
+  collectionQuerySchema types no long-form filter key for a permit list
+  that grants no filter.
+- **query:** declare one query key per permitted name, and enumerate them  ([998191f](https://github.com/zeroxsolutions/zeroxsolutions/commit/998191f))
+  collectionQuerySchema and resourceQuerySchema declare their
+  input as the permitted keys; a hand-built query naming an undeclared key no
+  longer compiles. collectionQuery returns CollectionQueryInput<P> rather than
+  Record<string, string>.
+- **query:** build a client query against the permit list it is written for  ([5a1e712](https://github.com/zeroxsolutions/zeroxsolutions/commit/5a1e712))
+  renderCollectionQuery takes a query typed by a permit list and
+  no longer accepts bare strings.
+- **query:** render a root equals condition in the filter shorthand  ([1d0377c](https://github.com/zeroxsolutions/zeroxsolutions/commit/1d0377c))
+  renderCollectionQuery writes filter[<path>]=<value> for a root
+  equals condition instead of the long form. Both parse to the same tree.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Claude Sonnet 5
+- Lương Văn Tú
+
 ## 0.5.1 (2026-09-13)
 
 This was a version bump only for @zeroxsolutions/query to align it with other projects, there were no code changes.

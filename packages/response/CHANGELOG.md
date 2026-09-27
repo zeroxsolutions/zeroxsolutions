@@ -1,3 +1,38 @@
+## 0.13.0 (2026-09-27)
+
+### 🚀 Features
+
+- ⚠️  **response:** type the fieldsets and include paths a document answers ([98bbb58](https://github.com/zeroxsolutions/zeroxsolutions/commit/98bbb58))
+- ⚠️  **response:** keep a resource's type, attributes and relationships as literals ([738889e](https://github.com/zeroxsolutions/zeroxsolutions/commit/738889e))
+
+### 🩹 Fixes
+
+- ⚠️  **response:** pin an include path stopping at a wide edge ([515a3e9](https://github.com/zeroxsolutions/zeroxsolutions/commit/515a3e9))
+
+### ⚠️  Breaking Changes
+
+- **response:** pin an include path stopping at a wide edge  ([515a3e9](https://github.com/zeroxsolutions/zeroxsolutions/commit/515a3e9))
+  jsonApiResource's type parameters moved from <A, C> to
+  <T, A, R, C>, so an explicit `jsonApiResource<typeof attrs, Ctx>` no
+  longer compiles; remove the type arguments and let inference type it.
+  The exported ResourceOptions<C> is now ResourceOptions<R>.
+  BREAKING CHANGE: an explicit toOne<Ctx> or toMany<Ctx> no longer
+  compiles; remove the type argument.
+- **response:** type the fieldsets and include paths a document answers  ([98bbb58](https://github.com/zeroxsolutions/zeroxsolutions/commit/98bbb58))
+  declaredDocumentShape answers typed fieldsets and include
+  paths, walks at most three relationships by default, and answers a fieldset
+  only for a type a kept path reaches. DeclaredDocumentShape is removed;
+  TypedDocumentShape replaces it.
+- **response:** keep a resource's type, attributes and relationships as literals  ([738889e](https://github.com/zeroxsolutions/zeroxsolutions/commit/738889e))
+  toOne and toMany take the related resource as their first type
+  parameter and infer the loader context; a call passing the context explicitly,
+  toOne<Ctx>(...), no longer compiles and drops the explicit argument.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.12.2 (2026-09-27)
 
 ### 🚀 Features
