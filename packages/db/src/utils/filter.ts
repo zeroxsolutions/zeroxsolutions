@@ -21,7 +21,7 @@ import {
   or,
   sql
 } from 'drizzle-orm';
-import type { FilterTree, FilterTreeGroup, SortField } from '@zeroxsolutions/query';
+import type { FilterableOf, FilterTree, FilterTreeGroup, SortField } from '@zeroxsolutions/query';
 import type { TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
 import { PgTable } from 'drizzle-orm/pg-core';
 import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
@@ -144,10 +144,22 @@ export class UnknownQueryField extends Error {
   }
 }
 
-/** What a filter may reach: the table to resolve fields against, and the tree to build. */
+/** An expression for one published path no column holds. `undefined` contributes no condition, like an empty `in`. */
+export type FilterResolver = (leaf: FilterValue) => SQL | undefined;
+
+/**
+ * One resolver for each filter path the permit list `P` grants that is not a column of the table, and none for any
+ * other name: a path permitted without an expression, or an expression for a path nobody permits, fails to compile.
+ */
+export type FilterResolvers<TTable extends FilterableTable, P> = {
+  readonly [F in Exclude<keyof FilterableOf<P> & string, keyof TTable['_']['columns'] & string>]: FilterResolver;
+};
+
+/** What a filter may reach: the table to resolve fields against, and the paths no column holds. */
 export interface FilterQuery<TTable extends FilterableTable = FilterableTable> {
   table: TTable;
   filter?: FilterNode[] | undefined;
+  resolvers?: Readonly<Record<string, FilterResolver>> | undefined;
 }
 
 type Columns = Record<string, Column>;
@@ -156,6 +168,7 @@ type Columns = Record<string, Column>;
 interface BuildContext {
   columns: Columns;
   caseInsensitiveOperator: boolean;
+  resolvers: Readonly<Record<string, FilterResolver>>;
 }
 
 /**
@@ -180,6 +193,9 @@ function textMatch(context: BuildContext, column: Column, pattern: string): SQL 
 }
 
 function buildCondition(context: BuildContext, filter: FilterValue): SQL | undefined {
+  const resolve = context.resolvers[filter.field];
+  if (resolve !== undefined) return resolve(filter);
+
   const column = context.columns[filter.field];
   if (!column) throw new UnknownQueryField(filter.field);
 
@@ -262,10 +278,15 @@ function buildGroup(context: BuildContext, group: FilterGroup): SQL | undefined 
 export function buildFilterConditions<TTable extends FilterableTable>({
   table,
   filter,
+  resolvers,
 }: FilterQuery<TTable>): SQL | undefined {
   if (!filter || filter.length === 0) return undefined;
   const conditions = buildNodes(
-    { columns: getTableColumns(table) as Columns, caseInsensitiveOperator: is(table, PgTable) },
+    {
+      columns: getTableColumns(table) as Columns,
+      caseInsensitiveOperator: is(table, PgTable),
+      resolvers: resolvers ?? {},
+    },
     filter,
   );
   return conditions.length > 0 ? and(...conditions) : undefined;

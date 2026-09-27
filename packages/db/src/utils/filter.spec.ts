@@ -1,7 +1,7 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { type ClientFilterCondition, type SortField } from '@zeroxsolutions/query';
 import { collectionQuerySchema, renderCollectionQuery } from '@zeroxsolutions/query';
-import type { SQL } from 'drizzle-orm';
+import { inArray, sql, type SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
 import {
@@ -20,7 +20,10 @@ import {
   buildFilterConditions,
   buildOrderBy,
   filterValueSchema,
+  UnknownQueryField,
   type FilterNode,
+  type FilterResolver,
+  type FilterValue,
 } from './filter.js';
 
 const ROWS = [
@@ -376,5 +379,83 @@ describe('the wire spelling carries every operator shape this vocabulary defines
       .where(buildFilterConditions({ table: pgItems, filter: parsed.filter }))
       .then((rows) => rows.map((row) => row.id));
     expect(ids).toEqual(['1']);
+  });
+});
+
+describe('resolvers', () => {
+  // Its own table rather than a row added to `items`: `a_b plain` already starts with "a", which
+  // would answer the prefix resolver below alongside the rows this suite seeds to test it.
+  const resolverItems = pgTable('resolver_items', {
+    id: pgText('id').primaryKey(),
+    name: pgText('name'),
+  });
+
+  beforeAll(async () => {
+    await client.unsafe('create table resolver_items (id text primary key, name text)');
+    for (const row of [
+      { id: '1', name: 'alpha' },
+      { id: '2', name: 'apple' },
+      { id: '3', name: 'beta' },
+    ]) {
+      await client.unsafe('insert into resolver_items values ($1, $2)', [row.id, row.name]);
+    }
+  });
+
+  // Stands in for an expression no column holds: an item whose name starts with, or is one of, the value.
+  const resolvers: Readonly<Record<string, FilterResolver>> = {
+    'label.prefix': (leaf: FilterValue) =>
+      leaf.operator === 'equals' ? sql`${resolverItems.name} like ${`${String(leaf.value)}%`}` : undefined,
+    'label.any': (leaf: FilterValue) =>
+      leaf.operator === 'in' && leaf.value.length > 0 ? inArray(resolverItems.name, leaf.value as string[]) : undefined,
+  };
+
+  it('resolves a leaf through its resolver before looking for a column', async () => {
+    const where = buildFilterConditions({
+      table: resolverItems,
+      filter: [{ field: 'label.prefix', operator: 'equals', value: 'a' }],
+      resolvers,
+    });
+    expect(
+      (await postgres.select().from(resolverItems).where(where)).map((row) => row.name).sort(),
+    ).toEqual(['alpha', 'apple']);
+  });
+
+  it('resolves inside an or group', async () => {
+    const where = buildFilterConditions({
+      table: resolverItems,
+      filter: [
+        {
+          conjunction: 'or',
+          children: [
+            { field: 'label.prefix', operator: 'equals', value: 'b' },
+            { field: 'name', operator: 'equals', value: 'alpha' },
+          ],
+        },
+      ],
+      resolvers,
+    });
+    expect(
+      (await postgres.select().from(resolverItems).where(where)).map((row) => row.name).sort(),
+    ).toEqual(['alpha', 'beta']);
+  });
+
+  it('lets a resolver contribute nothing, as an empty in does on a column', () => {
+    expect(
+      buildFilterConditions({
+        table: resolverItems,
+        filter: [{ field: 'label.any', operator: 'in', value: [] }],
+        resolvers,
+      }),
+    ).toBeUndefined();
+  });
+
+  it('still refuses a name neither a resolver nor a column answers', () => {
+    expect(() =>
+      buildFilterConditions({
+        table: resolverItems,
+        filter: [{ field: 'label.other', operator: 'equals', value: 'a' }],
+        resolvers,
+      }),
+    ).toThrow(UnknownQueryField);
   });
 });
