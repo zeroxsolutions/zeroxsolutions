@@ -80,6 +80,14 @@ describe('permitsFor', () => {
     expect(() => p.sort(['openState'])).toThrow('openState');
   });
 
+  it('refuses a filter on a value no text can spell, at declaration', () => {
+    const p = permitsFor(z.object({ at: z.date(), big: z.bigint(), mark: z.symbol(), label: z.union([z.string(), z.null()]) }));
+    expect(() => p.filter('at', ['equals'])).toThrow('"at"');
+    expect(() => p.filter('big', ['equals'])).toThrow('"big"');
+    expect(() => p.filter('mark', ['equals'])).toThrow('"mark"');
+    expect(p.filter('label', ['equals']).label.type.parse('x')).toBe('x');
+  });
+
   it('refuses a required path the schema does not hold, at declaration', () => {
     expect(() => p.filter('name', ['equals'], { requires: ['costs.entry.currenc' as never] })).toThrow(
       'costs.entry.currenc',

@@ -78,8 +78,23 @@ function anyOf(options: readonly ZodType[]): ZodType {
   return options.length === 1 ? (options[0] as ZodType) : z.union(options as [ZodType, ZodType, ...ZodType[]]);
 }
 
-/** The schema a query-string value is read through: the wire is text, and the attribute's own type decides it. */
-function wireType(schema: ZodType): ZodType {
+/** The leaf types no query-string text can be read into. */
+const UNSPELLABLE = new Set(['date', 'bigint', 'symbol', 'undefined', 'null', 'void', 'never', 'nan', 'map', 'set', 'file']);
+
+/** Whether text can spell a value the schema holds: a union needs one option that can. */
+function readsText(schema: ZodType): boolean {
+  const leaf = unwrap(schema);
+  if (leaf instanceof z.ZodUnion) return (leaf.options as readonly ZodType[]).some(readsText);
+  return !UNSPELLABLE.has(leaf.def.type);
+}
+
+/**
+ * The schema a query-string value is read through: the wire is text, and the attribute's own type decides it.
+ *
+ * @throws Error on a leaf no text can spell, such as a date or a bigint, which no filter value could ever match
+ */
+function wireType(schema: ZodType, path: string): ZodType {
+  if (!readsText(schema)) throw new Error(`"${path}" holds a value no query-string text can spell.`);
   const leaf = unwrap(schema);
   switch (leaf.def.type) {
     case 'number':
@@ -89,7 +104,9 @@ function wireType(schema: ZodType): ZodType {
     case 'literal':
       return anyOf([...(leaf as z.ZodLiteral).values].map(literalText));
     case 'union':
-      return anyOf((leaf as z.ZodUnion).options.map((option) => wireType(option as ZodType)));
+      return anyOf(
+        ((leaf as z.ZodUnion).options as readonly ZodType[]).filter(readsText).map((option) => wireType(option, path)),
+      );
     default:
       return leaf;
   }
@@ -98,15 +115,18 @@ function wireType(schema: ZodType): ZodType {
 type SortEntry<P extends string> = P | { path: P; requires: readonly P[] };
 type SortName<E> = E extends { path: infer P extends string } ? P : E & string;
 
+/** The text the wire carries for a value at a path: an enum's own literals, any text for every other type. */
+type WireText<V> = V extends string ? V : string;
+
 /** One filter entry keyed by its path, its `type` reading wire text into the value that attribute holds. */
 type PathFilter<T, P extends string, Op extends string> = {
-  [K in P]: FilterableField<Op> & { type: ZodType<AttributeValue<T, P>, string> };
+  [K in P]: FilterableField<Op> & { type: ZodType<AttributeValue<T, P>, WireText<AttributeValue<T, P>>> };
 };
 
 /** The sort names and their requirements, spread beside the rest of a permit list. */
-interface PathSort<Name extends string> {
+interface PathSort<T, Name extends string> {
   sortable: Name[];
-  sortRequires: Partial<Record<Name, readonly string[]>>;
+  sortRequires: Partial<Record<Name, readonly AttributePath<T>[]>>;
 }
 
 /** The families `permitsFor` declares over the attributes `T`, each name a path into them. */
@@ -121,7 +141,7 @@ export interface AttributePermits<T> {
     options?: { requires?: readonly AttributePath<T>[] },
   ): PathFilter<T, P, Op>;
   /** The sortable paths, in order; an entry with `requires` names the filter paths that order needs in the root group. */
-  sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<SortName<E>>;
+  sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<T, SortName<E>>;
 }
 
 /**
@@ -129,7 +149,7 @@ export interface AttributePermits<T> {
  * path the client reads back and every filter value is one that attribute holds.
  *
  * @throws Error at declaration on a path, or a required path, that the schema does not hold or that lands on an object,
- *   before any request reaches it
+ *   or on a filter path whose value no query-string text can spell (a date, a bigint), before any request reaches it
  */
 export function permitsFor<S extends ZodObject>(schema: S): AttributePermits<z.output<S>> {
   type T = z.output<S>;
@@ -139,14 +159,14 @@ export function permitsFor<S extends ZodObject>(schema: S): AttributePermits<z.o
       operators: readonly Op[],
       options: { requires?: readonly AttributePath<T>[] } = {},
     ): PathFilter<T, P, Op> {
-      const entry: FilterableField<Op> = { operators, type: wireType(leafAt(schema, path)) };
+      const entry: FilterableField<Op> = { operators, type: wireType(leafAt(schema, path), path) };
       if (options.requires !== undefined) {
         for (const required of options.requires) leafAt(schema, required);
         entry.requires = options.requires;
       }
       return { [path]: entry } as PathFilter<T, P, Op>;
     },
-    sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<SortName<E>> {
+    sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<T, SortName<E>> {
       const sortable: string[] = [];
       const sortRequires: Record<string, readonly string[]> = {};
       for (const entry of entries) {
@@ -157,7 +177,7 @@ export function permitsFor<S extends ZodObject>(schema: S): AttributePermits<z.o
         for (const required of entry.requires) leafAt(schema, required);
         sortRequires[path] = entry.requires;
       }
-      return { sortable, sortRequires } as PathSort<SortName<E>>;
+      return { sortable, sortRequires } as PathSort<T, SortName<E>>;
     },
   };
 }

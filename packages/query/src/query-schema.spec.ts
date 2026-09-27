@@ -144,6 +144,11 @@ describe('the emitted parameters', () => {
   const named = (name: string): (typeof parameters)[number] | undefined =>
     parameters.find((parameter) => parameter.name === name);
 
+  it('publishes the page window as integers within its bounds', () => {
+    expect(named('page[limit]')?.schema).toMatchObject({ type: 'integer', minimum: 1, maximum: 100 });
+    expect(named('page[offset]')?.schema).toMatchObject({ type: 'integer', minimum: 0 });
+  });
+
   it('publishes sort as a list of tokens', () => {
     expect(named('sort')).toMatchObject({
       style: 'form',

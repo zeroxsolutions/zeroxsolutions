@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import type { ZodType } from 'zod';
-import type { ClientFieldsets, ClientInclude, EqualsPathOf, SortableOf, WireValueOf } from './client-query.js';
+import type {
+  ClientFieldsets,
+  ClientInclude,
+  EqualsPathOf,
+  FilterableOf,
+  SortableOf,
+  WireValueOf,
+} from './client-query.js';
 import {
   type GuardedCollectionQuery,
   type PermittedCollectionQuery,
@@ -15,12 +22,14 @@ const param = (description: string): z.ZodOptional<z.ZodString> => z.string().op
 
 /** A comma-separated list of `T`; only its first item is checked, since a template literal cannot repeat. */
 type CommaList<T extends string> = T | `${T},${string}`;
-/** The long form's keys, spelled as patterns because their labels are positional. */
-type LongFormKey =
-  | `filter[${string}][condition][${'path' | 'operator' | 'memberOf'}]`
-  | `filter[${string}][condition][value]`
-  | `filter[${string}][condition][value][${string}]`
-  | `filter[${string}][group][${'conjunction' | 'memberOf'}]`;
+/** The long form's keys, spelled as patterns because their labels are positional; none where nothing is filterable. */
+type LongFormKey<P> = [keyof FilterableOf<P>] extends [never]
+  ? never
+  :
+      | `filter[${string}][condition][${'path' | 'operator' | 'memberOf'}]`
+      | `filter[${string}][condition][value]`
+      | `filter[${string}][condition][value][${string}]`
+      | `filter[${string}][group][${'conjunction' | 'memberOf'}]`;
 type FieldsetKeys<P> = {
   [T in keyof ClientFieldsets<P> & string as `fields[${T}]`]?: '' | CommaList<NonNullable<ClientFieldsets<P>[T]>[number]>;
 };
@@ -33,7 +42,7 @@ export type CollectionQueryInput<P> = ResourceQueryInput<P> & {
   'page[offset]'?: string;
   'page[limit]'?: string;
   sort?: CommaList<SortableOf<P> | `-${SortableOf<P>}`>;
-} & { [F in EqualsPathOf<P> as `filter[${F}]`]?: WireValueOf<P, F> } & { [K in LongFormKey]?: string };
+} & { [F in EqualsPathOf<P> as `filter[${F}]`]?: WireValueOf<P, F> } & { [K in LongFormKey<P>]?: string };
 
 /**
  * The JSON Schema the document shows for a parameter the wire still carries as text. The runtime keeps a string, so
@@ -114,8 +123,10 @@ export function collectionQuerySchema(
 > {
   const { defaultLimit = 20, maxLimit = 100 } = permits;
   const shape: Record<string, z.ZodOptional<z.ZodString>> = {
-    'page[offset]': param('Zero-based record offset.'),
-    'page[limit]': param(`Page size (1-${maxLimit}, default ${defaultLimit}).`),
+    'page[offset]': param('Zero-based record offset.').meta(documentedAs(z.number().int().min(0))),
+    'page[limit]': param(`Page size (1-${maxLimit}, default ${defaultLimit}).`).meta(
+      documentedAs(z.number().int().min(1).max(maxLimit)),
+    ),
   };
 
   const sortable = permits.sortable ?? [];

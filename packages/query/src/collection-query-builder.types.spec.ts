@@ -26,10 +26,12 @@ renderCollectionQuery({
 
 declare const guarded: PermittedCollectionQuery<{ field: 'name'; operator: 'equals'; value: string }, typeof permits>;
 const forwarded = (): Record<string, string> => renderCollectionQuery<typeof permits>(guarded);
+// `P` is inferred here: a guarded collection query carries the permit list it was guarded under.
+const inferred = (): Record<string, string> => renderCollectionQuery(guarded);
 
 describe('collectionQuery', () => {
   it('renders what it was given', () => {
-    void [forwarded, permits];
+    void [forwarded, inferred, permits];
     expect(built).toEqual({ 'filter[name]': 'x' });
   });
 });

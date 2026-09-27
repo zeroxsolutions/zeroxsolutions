@@ -1,0 +1,40 @@
+import { z } from 'zod';
+import type { AttributePath } from './attribute-path.js';
+import { permitsFor } from './permits-for.js';
+import type { CollectionQueryPermits } from './query-permits.js';
+
+/**
+ * The permit list the design names as the headline: every family `permitsFor` answers spreads into one list that still
+ * satisfies the interface bound to the published paths. A regression turns the `satisfies` below into a compile error.
+ */
+
+const placeAttributes = z.object({
+  name: z.string(),
+  activities: z.array(z.enum(['beach', 'diving'])),
+  openState: z.object({ status: z.enum(['open', 'closed', 'unknown']) }),
+  costs: z.object({ entry: z.object({ amount: z.number(), currency: z.string() }).optional() }),
+});
+type PlaceAttributes = z.output<typeof placeAttributes>;
+
+type Operator = 'equals' | 'in' | 'lte' | 'gte' | 'between';
+const filterItem = z.object({ field: z.string(), operator: z.enum(['equals', 'in', 'lte', 'gte', 'between']) });
+
+const p = permitsFor(placeAttributes);
+
+const placeQueryPermits = {
+  filterItem,
+  filterable: {
+    ...p.filter('openState.status', ['equals', 'in']),
+    ...p.filter('activities', ['in']),
+    ...p.filter('costs.entry.amount', ['lte', 'gte', 'between'], { requires: ['costs.entry.currency'] }),
+    ...p.filter('costs.entry.currency', ['equals']),
+  },
+  ...p.sort(['name', { path: 'costs.entry.amount', requires: ['costs.entry.currency'] }]),
+} as const satisfies CollectionQueryPermits<typeof filterItem, AttributePath<PlaceAttributes>, Operator>;
+
+describe('a permit list declared through permitsFor', () => {
+  it('costs nothing at runtime', () => {
+    void placeQueryPermits;
+    expect(true).toBe(true);
+  });
+});

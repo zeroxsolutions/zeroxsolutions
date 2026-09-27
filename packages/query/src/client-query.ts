@@ -91,8 +91,9 @@ export type ClientInclude<P> = P extends { readonly include?: readonly (infer I 
 type ClientFilter<P> = DepthOf<P> extends 0 ? readonly never[] : readonly ClientFilterNode<P, DepthOf<P>>[];
 
 /**
- * The query a client writes against a permit list `P`, declared `as const`. A permit list that is not declared `as
- * const`, or that is annotated with the wide `CollectionQueryPermits`, gives no condition a client can write.
+ * The query a client writes against a permit list `P`, declared `as const`. A plain object literal not declared `as
+ * const` widens its operators to `string`, which gives a permissive condition: any operator compiles on its fields. A
+ * list annotated with the wide `CollectionQueryPermits` gives no condition a client can write.
  */
 export interface ClientCollectionQuery<P> {
   readonly filter?: ClientFilter<P>;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { input } from 'zod';
 import { collectionQuery } from './collection-query-builder.js';
+import { permitsFor } from './permits-for.js';
 import { collectionQuerySchema } from './query-schema.js';
 
 const permits = {
@@ -37,6 +38,19 @@ const badSort: In = { sort: 'province' };
 // @ts-expect-error - a fieldset for a type the permits do not name
 const badType: In = { 'fields[regions]': 'name' };
 
+const derivedSchema = collectionQuerySchema({
+  filterable: { ...permitsFor(z.object({ status: z.enum(['open', 'closed']) })).filter('status', ['equals']) },
+});
+type DerivedIn = input<typeof derivedSchema>;
+const derivedOk: DerivedIn = { 'filter[status]': 'open' };
+// @ts-expect-error - a value the enum a permitsFor entry reads does not hold
+const derivedBadValue: DerivedIn = { 'filter[status]': 'nope' };
+
+const sortOnly = collectionQuerySchema({ sortable: ['x'] });
+type SortOnlyIn = input<typeof sortOnly>;
+// @ts-expect-error - a long-form key where the permit list grants no filter
+const noLongForm: SortOnlyIn = { 'filter[f0][condition][path]': 'x' };
+
 // The builder's result is the route's own query input, so hono takes it uncast. Assignability alone pins nothing, since
 // a `Record<string, string>` is assignable to a map of optional keys; the exact type is checked below.
 const built = collectionQuery<typeof permits>({
@@ -49,7 +63,7 @@ const routed: In = built;
 
 describe('the schema input', () => {
   it('costs nothing at runtime', () => {
-    void [schema, ok, noEquals, typo, badValue, badSort, badType, routed];
+    void [schema, ok, noEquals, typo, badValue, badSort, badType, routed, derivedSchema, derivedOk, derivedBadValue, sortOnly, noLongForm];
     expect(true).toBe(true);
   });
 

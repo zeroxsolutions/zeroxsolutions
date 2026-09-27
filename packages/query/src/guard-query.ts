@@ -136,6 +136,8 @@ function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits
  * reveals it without ever reading the field.
  *
  * @throws {@link QueryNotPermitted} on anything outside the permit-list
+ * @throws {@link QueryNotPermitted} on a leaf whose `requires` names a path with no sibling condition in its own `and`
+ *   group, and on an order whose `sortRequires` names a path with no condition in the root group
  */
 export function guardCollectionQuery(
   parsed: ParsedCollectionQuery,

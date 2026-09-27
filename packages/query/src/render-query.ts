@@ -103,8 +103,10 @@ export function renderQueryParams(query: RenderableCollectionQuery<unknown>): Re
  * `memberOf` - and so does a second root `equals` on a field the shorthand already named.
  *
  * The query is one a client writes against the permit list `P`, or one the guard already answered under `P` and a
- * gateway forwards. Name `P` explicitly (`renderCollectionQuery<typeof permits>(...)`); it cannot be inferred from
- * the query, and without it no field, operator or value compiles.
+ * gateway forwards. A forwarded guarded collection query carries `P`, so `renderCollectionQuery(guarded)` infers it.
+ * Name `P` explicitly for a query a client writes as a literal, and for a forwarded guarded resource query
+ * (`renderCollectionQuery<typeof permits>(guardResourceQuery(query, permits))`): neither carries it, and without it no
+ * field, operator or value compiles.
  */
 export function renderCollectionQuery<P>(query: ClientCollectionQuery<P>): Record<string, string>;
 export function renderCollectionQuery<P extends ResourceQueryPermits, L = unknown>(
