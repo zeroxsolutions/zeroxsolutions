@@ -61,8 +61,9 @@ no primary key     [n asc]                    ->  ORDER BY n ASC
 - Both branches of each `findAll` take it: the relational `findMany` (`orderBy`) and the plain select.
 - `buildOrderBy` keeps its meaning. travel calls it one clause at a time to build the search order
   (`place-repository.ts:215`), and a key appended to each clause would interleave into that order.
-- The helper sits beside `buildOrderBy` in `utils/filter.ts` and is not exported from any entry, so the
-  published surface does not change.
+- The helper is `totalOrder` in its own module, `utils/total-order.ts`, which `utils/index.ts` does not
+  re-export. `utils/filter.ts` is re-exported with `export *`, so a helper placed there would publish
+  through `@zeroxsolutions/db/utils`.
 - There is no opt-out. Appending a key never changes an order a caller asked for, so no caller needs
   one.
 - `BaseViewRepository.findAll` orders nothing and a view has no primary key. It stays as it is.
@@ -80,7 +81,7 @@ The signature of `startDisposablePostgres` does not change.
 
 `packages/db`:
 
-- `utils/filter.spec.ts`: the helper against each row of the table above, on a pg table and a sqlite
+- `utils/total-order.spec.ts`: the helper against each row of the table above, on a pg table and a sqlite
   table, including a composite key declared with `primaryKey({ columns })` and a key column whose
   property key differs from its SQL name.
 - `base/postgres/repository.spec.ts`: rows tied on the sort column, inserted in reverse key order so the
@@ -98,8 +99,8 @@ in id order. It pins travel#278 at the consumer, where the defect was reported.
 ## Delivery
 
 1. zeroxsolutions, one PR: the tie-break, the notice handler, their tests, and `packages/db/README.md`:
-   the `sort` option under PostgreSQL and D1 says `findAll` appends the primary key, the `buildOrderBy`
-   entry under Utilities says it does not, and the Testing Seam says which notices print. Commits are `fix(db): ...`,
+   the `sort` line of FindAll Options says `findAll` appends the primary key, the Order Builder entry
+   under Utilities says `buildOrderBy` does not, and the Testing Seam says which notices print. Commits are `fix(db): ...`,
    so the release derives a patch. The number is read off the release run, not predicted here.
 2. travel, one PR after that release is on the registry:
    - `@zeroxsolutions/db` raised to the released version in the workspace catalog and the lockfile.
