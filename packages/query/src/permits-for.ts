@@ -115,8 +115,11 @@ function wireType(schema: ZodType, path: string): ZodType {
 type SortEntry<P extends string> = P | { path: P; requires: readonly P[] };
 type SortName<E> = E extends { path: infer P extends string } ? P : E & string;
 
-/** The text the wire carries for a value at a path: an enum's own literals, any text for every other type. */
-type WireText<V> = V extends string ? V : string;
+/**
+ * The text the wire carries for a value at a path: an enum's own literals, any text for every other type. A brand is
+ * what the read gives a value, never what a client sends, so a branded string takes plain text.
+ */
+type WireText<V> = V extends z.core.$brand<PropertyKey> ? string : V extends string ? V : string;
 
 /** One filter entry keyed by its path, its `type` reading wire text into the value that attribute holds. */
 type PathFilter<T, P extends string, Op extends string> = {

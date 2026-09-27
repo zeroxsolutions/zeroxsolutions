@@ -46,6 +46,13 @@ const derivedOk: DerivedIn = { 'filter[status]': 'open' };
 // @ts-expect-error - a value the enum a permitsFor entry reads does not hold
 const derivedBadValue: DerivedIn = { 'filter[status]': 'nope' };
 
+// A branded id reads plain text off the wire; the brand is what the read gives it, never what a client sends.
+const brandedSchema = collectionQuerySchema({
+  filterable: { ...permitsFor(z.object({ id: z.string().brand<'PlaceId'>() })).filter('id', ['equals']) },
+});
+type BrandedIn = input<typeof brandedSchema>;
+const brandedOk: BrandedIn = { 'filter[id]': 'abc' };
+
 const sortOnly = collectionQuerySchema({ sortable: ['x'] });
 type SortOnlyIn = input<typeof sortOnly>;
 // @ts-expect-error - a long-form key where the permit list grants no filter
@@ -63,7 +70,7 @@ const routed: In = built;
 
 describe('the schema input', () => {
   it('costs nothing at runtime', () => {
-    void [schema, ok, noEquals, typo, badValue, badSort, badType, routed, derivedSchema, derivedOk, derivedBadValue, sortOnly, noLongForm];
+    void [schema, ok, noEquals, typo, badValue, badSort, badType, routed, derivedSchema, derivedOk, derivedBadValue, brandedSchema, brandedOk, sortOnly, noLongForm];
     expect(true).toBe(true);
   });
 
