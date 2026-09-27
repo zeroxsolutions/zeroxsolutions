@@ -1,7 +1,7 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { type ClientFilterCondition, type SortField } from '@zeroxsolutions/query';
 import { collectionQuerySchema, renderCollectionQuery } from '@zeroxsolutions/query';
-import { inArray, sql, type SQL } from 'drizzle-orm';
+import { asc, inArray, sql, type SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
 import {
@@ -457,5 +457,13 @@ describe('resolvers', () => {
         resolvers,
       }),
     ).toThrow(UnknownQueryField);
+  });
+
+  it('orders by a resolved expression in the direction asked', async () => {
+    const orderBy = buildOrderBy(resolverItems, [{ field: 'label.length', direction: 'desc' }], {
+      resolvers: { 'label.length': () => sql`length(${resolverItems.name})` },
+    });
+    const rows = await postgres.select().from(resolverItems).orderBy(...orderBy, asc(resolverItems.name));
+    expect(rows[0]?.name).toBe('alpha');
   });
 });

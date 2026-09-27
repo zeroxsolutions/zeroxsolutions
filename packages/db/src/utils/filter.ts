@@ -295,8 +295,10 @@ export function buildFilterConditions<TTable extends FilterableTable>({
 /**
  * Builds the `order by` clauses for a parsed sort, in the order the clauses were given.
  *
+ * @param options.resolvers - an expression per sort path no column holds, tried before a column
  * @returns an empty array for an absent or empty `sort`, which orders nothing
- * @throws {@link UnknownQueryField} when a clause names a column the table does not hold
+ * @throws {@link UnknownQueryField} when a clause names a column the table does not hold and no
+ *   resolver answers it
  * @example
  * ```ts
  * const orderClauses = buildOrderBy(users, [{ field: 'createdAt', direction: 'desc' }]);
@@ -305,6 +307,7 @@ export function buildFilterConditions<TTable extends FilterableTable>({
 export function buildOrderBy<TTable extends PgTable<PgTableConfig> | SQLiteTable<SQLiteTableConfig>>(
   table: TTable,
   sort: SortField[] | undefined,
+  options: { resolvers?: Readonly<Record<string, () => SQL | Column>> } = {},
 ): SQL[] {
   if (!sort || sort.length === 0) return [];
 
@@ -312,12 +315,12 @@ export function buildOrderBy<TTable extends PgTable<PgTableConfig> | SQLiteTable
   const clauses: SQL[] = [];
 
   for (const item of sort) {
-    const column = columns[item.field];
+    const expression = options.resolvers?.[item.field]?.() ?? columns[item.field];
 
-    if (!column) throw new UnknownQueryField(item.field);
+    if (!expression) throw new UnknownQueryField(item.field);
 
-    if (item.direction === 'desc') clauses.push(desc(column));
-    else clauses.push(asc(column));
+    if (item.direction === 'desc') clauses.push(desc(expression));
+    else clauses.push(asc(expression));
   }
 
   return clauses;

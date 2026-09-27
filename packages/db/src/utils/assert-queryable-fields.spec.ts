@@ -110,4 +110,15 @@ describe('assertQueryableFields', () => {
       ),
     ).toThrow('Filtering by "accessCode" is not supported.');
   });
+
+  it('accepts a filter or a sort name a resolver answers', () => {
+    const query = {
+      filter: [{ field: 'label.prefix', operator: 'equals' as const, value: 'a' }],
+      sort: [{ field: 'label.length', direction: 'asc' as const }],
+    };
+    expect(() =>
+      assertQueryableFields(query, { filterable: [], sortable: [] }, { filterable: ['label.prefix'], sortable: ['label.length'] }),
+    ).not.toThrow();
+    expect(() => assertQueryableFields(query, { filterable: [], sortable: [] })).toThrow(InvalidQueryFilter);
+  });
 });

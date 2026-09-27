@@ -33,16 +33,20 @@ function assertFilterNodes(nodes: readonly FilterNode[], filterable: readonly st
  * building SQL.
  *
  * @param query - the parsed wire query, read for its `filter` / `sort` (a no-op when `undefined`)
- * @throws {@link InvalidQueryFilter} naming the first filtered field outside `allow.filterable`
- * @throws {@link InvalidQuerySort} naming the first sorted field outside `allow.sortable`
+ * @param resolved - the names a resolver answers, which no row key could list
+ * @throws {@link InvalidQueryFilter} naming the first filtered field outside `allow.filterable` and
+ *   `resolved.filterable`
+ * @throws {@link InvalidQuerySort} naming the first sorted field outside `allow.sortable` and
+ *   `resolved.sortable`
  */
 export function assertQueryableFields<TSelect>(
   query: Partial<Pick<GuardedCollectionQuery<FilterValue>, 'filter' | 'sort'>> | undefined,
   allow: QueryableFields<TSelect>,
+  resolved: { filterable?: readonly string[]; sortable?: readonly string[] } = {},
 ): void {
   // Widened to `string`: the membership check runs against client-supplied names, not keys of TSelect.
-  const filterable = allow.filterable as readonly string[];
-  const sortable = allow.sortable as readonly string[];
+  const filterable = [...(allow.filterable as readonly string[]), ...(resolved.filterable ?? [])];
+  const sortable = [...(allow.sortable as readonly string[]), ...(resolved.sortable ?? [])];
   assertFilterNodes(query?.filter ?? [], filterable);
   for (const order of query?.sort ?? []) {
     if (!sortable.includes(order.field)) {
