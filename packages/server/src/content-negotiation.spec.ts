@@ -1,7 +1,8 @@
+import { createRoute, OpenAPIHono, z, type RouteConfig } from '@hono/zod-openapi';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
-import { jsonApiContentNegotiation } from './content-negotiation.js';
+import { errorResponse, JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
+import { jsonApiContentNegotiation, NEGOTIATION_RESPONSES } from './content-negotiation.js';
 
 function appWithNegotiation(): Hono {
   const app = new Hono();
@@ -59,5 +60,50 @@ describe('jsonApiContentNegotiation', () => {
       headers: { Accept: `${JSON_API_MEDIA_TYPE}; profile="https://example.com/p"` },
     });
     expect(res.status).toBe(200);
+  });
+});
+
+describe('NEGOTIATION_RESPONSES', () => {
+  it('declares exactly the statuses the gate answers', async () => {
+    const app = appWithNegotiation();
+    const answered = [
+      (await app.request('/', { headers: { Accept: 'text/html' } })).status,
+      (await app.request(write('application/json'))).status,
+    ];
+
+    expect(answered.map(String)).toEqual(Object.keys(NEGOTIATION_RESPONSES));
+  });
+
+  it('spreads into a route the document then publishes, beside a Retry-After refusal', () => {
+    // This workspace resolves `response`'s zod to 4.3.6 and `@hono/zod-openapi`'s to 4.4.3, so the two
+    // `ZodObject` types disagree here; a consumer on one zod compiles the same spread without the cast.
+    const refusals = {
+      ...NEGOTIATION_RESPONSES,
+      429: errorResponse('Over the ceiling', { retryAfterSeconds: 10 }),
+    } as unknown as RouteConfig['responses'];
+    const route = createRoute({
+      method: 'get',
+      path: '/things',
+      responses: {
+        200: { description: 'The things', content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } } },
+        ...refusals,
+      },
+    });
+    const app = new OpenAPIHono().openapi(route, (c) => c.json({ ok: true }, 200));
+
+    const operation = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'test', version: '1' } }).paths?.[
+      '/things'
+    ]?.get;
+
+    expect(Object.keys(operation?.responses ?? {})).toEqual(['200', '406', '415', '429']);
+    expect(operation?.responses?.['429']).toMatchObject({
+      headers: {
+        'Retry-After': {
+          description: 'Seconds to wait before calling again: 10',
+          required: true,
+          schema: { type: 'integer', minimum: 1 },
+        },
+      },
+    });
   });
 });

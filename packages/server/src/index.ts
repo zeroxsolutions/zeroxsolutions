@@ -3,7 +3,7 @@
  */
 export { createEnvironment, type EnvironmentOptions } from './environment.js';
 export type { SurfaceVocabulary } from './surface-vocabulary.js';
-export { jsonApiContentNegotiation } from './content-negotiation.js';
+export { jsonApiContentNegotiation, NEGOTIATION_RESPONSES } from './content-negotiation.js';
 export { createErrorHandler, type ErrorHandlerOptions } from './error-handler.js';
 export { PermissionRefused } from './permission-refused.js';
 export { Unauthenticated } from './unauthenticated.js';

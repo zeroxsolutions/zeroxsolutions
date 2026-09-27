@@ -1,5 +1,5 @@
 import { negotiateJsonApi } from '@zeroxsolutions/jsonapi';
-import { JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
+import { errorResponse, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
 import type { MiddlewareHandler } from 'hono';
 import type { SurfaceVocabulary } from './surface-vocabulary.js';
 
@@ -25,3 +25,17 @@ export function jsonApiContentNegotiation(options: SurfaceVocabulary): Middlewar
     c.header('Content-Type', JSON_API_MEDIA_TYPE);
   };
 }
+
+/**
+ * The refusals {@link jsonApiContentNegotiation} answers with, for a route to spread into its declared
+ * responses, so a status the gate gains is declared wherever it is mounted.
+ *
+ * @example
+ * ```ts
+ * responses: { 200: okResponse('The place', placeResource), ...NEGOTIATION_RESPONSES, 500: errorResponse('An unhandled failure') }
+ * ```
+ */
+export const NEGOTIATION_RESPONSES = {
+  406: errorResponse('The Accept header names no type this surface answers in'),
+  415: errorResponse('The Content-Type header names a type this surface does not read'),
+} as const;
