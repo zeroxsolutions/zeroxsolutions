@@ -124,13 +124,18 @@ type FindAllOptions = {
   limit?: number;        // Default: 20; a larger value is clamped to 100, not rejected
   offset?: number;       // Default: 0
   softDeleted?: boolean; // Include soft-deleted records (default: false)
-  sort?: SortField[];    // [{ field: 'createdAt', direction: 'desc' }]
+  sort?: SortField[];    // [{ field: 'createdAt', direction: 'desc' }]; the primary key is appended
   fields?: { books?: readonly ('title' | 'author')[] }; // Fieldsets keyed by TABLE name: columns and relations
   include?: readonly ('author' | 'author.books')[];      // Relation paths, dot-separated (requires queryKey)
   columns?: { authorId?: boolean }; // Root columns added to the root fieldset; never narrows the row
   with?: { ... };        // Drizzle relational "with" clause, spelled out (requires queryKey)
 };
 ```
+
+`findAll` and `findAllAndCount` order by `sort` followed by each primary key column it does not
+already name, ascending, on both Postgres and D1. Rows that tie on `sort` have no order of their own,
+so without the key two pages could be cut from two orders of the same rows, repeating one row and
+skipping another. With no `sort`, a page is ordered by the key alone.
 
 `fields` and `include` are `TableQuery<typeof schema, '<export name>'>`, the shape `@zeroxsolutions/query` guards, so
 a guarded query spreads straight into the options:
@@ -367,6 +372,9 @@ const clauses = buildOrderBy(users, [
 ]);
 ```
 
+`buildOrderBy` translates exactly the clauses it is given and appends no key, so it can build part of
+an order one clause at a time. A read that pages over its result owes itself a unique last clause.
+
 ### Field Whitelist Guard
 
 Reject a `filter`/`sort` on any field outside a listable entity's whitelist **before** building SQL, so a
@@ -482,7 +490,7 @@ typecheck failure rather than a suite that quietly passed on a major you do not 
 
 | Export | What it is |
 | ------ | ---------- |
-| `startDisposablePostgres(schema, image)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it, the `connectionString` it dialled, and the `stop()` that tears it down |
+| `startDisposablePostgres(schema, image)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it, the `connectionString` it dialled, and the `stop()` that tears it down. A server `WARNING` prints as one line on `console.warn`; lower severities are dropped |
 | `CONTAINER_TIMEOUT_MS` | 180s, for the hook that starts a container: an image pull on a cold machine outruns vitest's 5s default |
 | `fakeUuidV7` | Random bits in a v7 layout: it passes a v7 check, and is not time-ordered like a minted id |
 
