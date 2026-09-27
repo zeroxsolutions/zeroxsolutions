@@ -1,5 +1,5 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { type SortField } from '@zeroxsolutions/query';
+import { type ClientFilterCondition, type SortField } from '@zeroxsolutions/query';
 import { collectionQuerySchema, renderCollectionQuery } from '@zeroxsolutions/query';
 import type { SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
@@ -292,16 +292,19 @@ describe('buildFilterConditions', () => {
 });
 
 describe('a parsed wire query is the finder options', () => {
-  const parser = collectionQuerySchema({
+  const permits = {
     sortable: ['name', 'price'],
     filterable: { name: { operators: ['equals'] } },
     include: ['author'],
     filterItem: filterValueSchema,
-  });
+  } as const;
+  const parser = collectionQuerySchema(permits);
 
   it('reaches the filter builder with no renaming at the call site', async () => {
     // Rendered rather than hand-spelled: render and parse are inverses, so a change to either is caught here.
-    const parsed = parser.parse(renderCollectionQuery({ filter: [{ field: 'name', operator: 'equals', value: 'Turbo' }] }));
+    const parsed = parser.parse(
+      renderCollectionQuery<typeof permits>({ filter: [{ field: 'name', operator: 'equals', value: 'Turbo' }] }),
+    );
     // Spread, never destructure: the parse result IS the options object. A call site that renames
     // members by hand type-checks whether it got them right or wrong, which is the whole defect.
     const ids = await postgres
@@ -322,7 +325,7 @@ describe('a parsed wire query is the finder options', () => {
     // Both dialects, because wiring one and forgetting the other is a change that passes every
     // test written against the one that was wired.
     const parsed = parser.parse(
-      renderCollectionQuery({ sort: [{ field: 'price', direction: 'desc' }], include: ['author'] }),
+      renderCollectionQuery<typeof permits>({ sort: [{ field: 'price', direction: 'desc' }], include: ['author'] }),
     );
     const forPostgres: PgFindAllOptions = parsed;
     const forD1: D1FindAllOptions = parsed;
@@ -335,7 +338,7 @@ describe('a parsed wire query is the finder options', () => {
 describe('the wire spelling carries every operator shape this vocabulary defines', () => {
   // A spelling that only ever moved scalars passes every test above and drops `in` and `between` on
   // the first real query, so all four value shapes are asserted here.
-  const parser = collectionQuerySchema({
+  const permits = {
     filterable: {
       name: { operators: ['equals', 'contains'] },
       price: { operators: ['in', 'between', 'gt'], type: z.coerce.number() },
@@ -343,26 +346,30 @@ describe('the wire spelling carries every operator shape this vocabulary defines
     },
     include: ['author'],
     filterItem: filterValueSchema,
-  });
+  } as const;
+  const parser = collectionQuerySchema(permits);
 
-  const only = (condition: unknown): ReturnType<typeof parser.parse>['filter'][number] =>
-    parser.parse(renderCollectionQuery({ filter: [condition] })).filter[0];
+  type Condition = ClientFilterCondition<typeof permits>;
+  const only = (condition: Condition): ReturnType<typeof parser.parse>['filter'][number] =>
+    parser.parse(renderCollectionQuery<typeof permits>({ filter: [condition] })).filter[0];
 
-  it.each([
+  it.each<[string, Condition, unknown]>([
     ['a scalar', { field: 'name', operator: 'contains', value: 'Tur' }, { field: 'name', operator: 'contains', value: 'Tur' }],
-    ['a list', { field: 'price', operator: 'in', value: ['1', '2'] }, { field: 'price', operator: 'in', value: [1, 2] }],
-    ['a range', { field: 'price', operator: 'between', value: { from: '1', to: '9' } }, { field: 'price', operator: 'between', value: { from: 1, to: 9 } }],
+    ['a list', { field: 'price', operator: 'in', value: [1, 2] }, { field: 'price', operator: 'in', value: [1, 2] }],
+    ['a range', { field: 'price', operator: 'between', value: { from: 1, to: 9 } }, { field: 'price', operator: 'between', value: { from: 1, to: 9 } }],
     ['no value at all', { field: 'deletedAt', operator: 'isNull' }, { field: 'deletedAt', operator: 'isNull' }],
   ])('carries %s, typed by the field that declared it', (_shape, sent, expected) => {
     expect(only(sent)).toEqual(expected);
   });
 
   it('carries `include` through to the finder options', () => {
-    expect(parser.parse(renderCollectionQuery({ include: ['author'] })).include).toEqual(['author']);
+    expect(parser.parse(renderCollectionQuery<typeof permits>({ include: ['author'] })).include).toEqual(['author']);
   });
 
   it('builds SQL from a list filter the wire spelling delivered', async () => {
-    const parsed = parser.parse(renderCollectionQuery({ filter: [{ field: 'name', operator: 'equals', value: 'Turbo' }] }));
+    const parsed = parser.parse(
+      renderCollectionQuery<typeof permits>({ filter: [{ field: 'name', operator: 'equals', value: 'Turbo' }] }),
+    );
     const ids = await postgres
       .select()
       .from(pgItems)
