@@ -156,6 +156,12 @@ importers:
         specifier: ^2.3.0
         version: 2.8.1
     devDependencies:
+      '@hono/zod-openapi':
+        specifier: ^1.4.0
+        version: 1.6.0(hono@4.12.27)(zod@4.3.6)
+      hono:
+        specifier: ^4.12.27
+        version: 4.12.27
       zod:
         specifier: ^4.3.6
         version: 4.3.6
@@ -6279,6 +6285,11 @@ snapshots:
 
   '@asamuzakjp/nwsapi@2.3.9': {}
 
+  '@asteasolutions/zod-to-openapi@9.1.0(zod@4.3.6)':
+    dependencies:
+      openapi3-ts: 4.6.1
+      zod: 4.3.6
+
   '@asteasolutions/zod-to-openapi@9.1.0(zod@4.4.3)':
     dependencies:
       openapi3-ts: 4.6.1
@@ -7510,6 +7521,14 @@ snapshots:
       protobufjs: 7.6.6
       yargs: 17.7.2
 
+  '@hono/zod-openapi@1.6.0(hono@4.12.27)(zod@4.3.6)':
+    dependencies:
+      '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.3.6)
+      '@hono/zod-validator': 0.9.0(hono@4.12.27)(zod@4.3.6)
+      hono: 4.12.27
+      openapi3-ts: 4.6.1
+      zod: 4.3.6
+
   '@hono/zod-openapi@1.6.0(hono@4.12.27)(zod@4.4.3)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.4.3)
@@ -7517,6 +7536,11 @@ snapshots:
       hono: 4.12.27
       openapi3-ts: 4.6.1
       zod: 4.4.3
+
+  '@hono/zod-validator@0.9.0(hono@4.12.27)(zod@4.3.6)':
+    dependencies:
+      hono: 4.12.27
+      zod: 4.3.6
 
   '@hono/zod-validator@0.9.0(hono@4.12.27)(zod@4.4.3)':
     dependencies:
