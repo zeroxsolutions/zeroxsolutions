@@ -1,7 +1,13 @@
 /**
  * The response half of the HTTP contract, in the one wire spelling this house answers: a JSON:API document.
  */
-export { errorResponse, listResponse, okResponse, type JsonApiResponse } from './api-response.js';
+export {
+  errorResponse,
+  listResponse,
+  okResponse,
+  type JsonApiResponse,
+  type RetryAfterHeader,
+} from './api-response.js';
 export type { CollectionDocument, Relationship, ResourceDocument, ResourceObject } from './document.js';
 export { declaredDocumentShape, type DeclaredDocumentShape } from './document-shape.js';
 export {
