@@ -17,6 +17,7 @@ import type { SQLiteColumn, SQLiteInsertValue, SQLiteTable, TableConfig } from '
 import type { SortField } from '@zeroxsolutions/query';
 import { resolveRelationalRead, selectedColumns, type TableQuery } from '../../utils/index.js';
 import { buildOrderBy, DEFAULT_OFFSET, DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../utils/index.js';
+import { totalOrder } from '../../utils/total-order.js';
 
 /** Tables and their relations extracted from a full drizzle schema, used to type relational (`with`) queries. */
 export type RelationalSchema<TSchema extends Record<string, unknown>> = ExtractTablesWithRelations<TSchema>;
@@ -197,6 +198,9 @@ export abstract class BaseRepository<
     if (!options?.softDeleted && columns.deletedAt) _where = and(where, isNull(columns.deletedAt));
     const executor = this.getExecutor(options?.tx);
     const read = resolveRelationalRead(executor, this.queryKey, this.table, options);
+    // The key after the caller's sort: rows that tie on it have no order of their own, and two pages
+    // cut from two orders of the same rows repeat one and skip another.
+    const orderClauses = buildOrderBy(this.table, totalOrder(this.table, options?.sort));
     if (read.with) {
       if (!this.queryKey) throw new Error('queryKey must be provided to use the "with" option.');
       type QueryDelegate = {
@@ -219,7 +223,7 @@ export abstract class BaseRepository<
         offset,
         columns: read.columns,
         with: read.with,
-        orderBy: buildOrderBy(this.table, options?.sort),
+        orderBy: orderClauses,
       });
     }
     const rows = await executor
@@ -228,7 +232,7 @@ export abstract class BaseRepository<
       .limit(limit)
       .offset(offset)
       .where(_where)
-      .orderBy(...buildOrderBy(this.table, options?.sort));
+      .orderBy(...orderClauses);
     return rows as unknown as R[];
   }
 
