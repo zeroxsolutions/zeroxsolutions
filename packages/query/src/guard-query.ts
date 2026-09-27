@@ -43,6 +43,31 @@ function assertBounds(nodes: readonly FilterTree<RawFilterCondition>[], bounds: 
   walk(nodes, 1, { total: 0 });
 }
 
+/**
+ * Refuses a leaf whose `requires` has no sibling in its own `and` group. A sibling in an enclosing group does not
+ * count, and neither does one across an `or`: either lets the leaf match on its own, which is the comparison
+ * `requires` exists to rule out.
+ */
+function assertRequires(
+  nodes: readonly FilterTree<RawFilterCondition>[],
+  conjunction: 'and' | 'or',
+  filterable: NonNullable<CollectionQueryPermits['filterable']>,
+): void {
+  const present =
+    conjunction === 'and'
+      ? new Set(nodes.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field))
+      : new Set<string>();
+  for (const node of nodes) {
+    if (isGroup(node)) {
+      assertRequires(node.children, node.conjunction, filterable);
+      continue;
+    }
+    for (const needed of filterable[node.field]?.requires ?? []) {
+      if (!present.has(needed)) throw refuse('filter', `"${node.field}" needs "${needed}" beside it in the same and group.`);
+    }
+  }
+}
+
 /** Reads a value in the type its field declares, member by member - `in` carries a list and `between` a pair. */
 function typeValue(type: ZodType | undefined, value: unknown, field: string): unknown {
   if (type === undefined || value === undefined) return value;
@@ -125,6 +150,13 @@ export function guardCollectionQuery(
     }
   }
 
+  const rootFields = new Set(parsed.filter.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field));
+  for (const order of parsed.sort) {
+    for (const needed of permits.sortRequires?.[order.field] ?? []) {
+      if (!rootFields.has(needed)) throw refuse('sort', `Sorting by "${order.field}" needs "${needed}" in the filter.`);
+    }
+  }
+
   const guardCondition = (condition: RawFilterCondition): unknown => {
     const declared = filterable[condition.field];
     if (!declared) {
@@ -151,6 +183,7 @@ export function guardCollectionQuery(
     );
 
   assertBounds(parsed.filter, permits);
+  assertRequires(parsed.filter, 'and', filterable);
   const filter = guardTree(parsed.filter);
 
   return { ...parsed, filter, ...guardDocumentShape(parsed, permits) };

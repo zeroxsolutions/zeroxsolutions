@@ -106,3 +106,47 @@ describe('guardResourceQuery', () => {
     expect(() => guardResourceQuery({ fields: {}, include: ['subject'] })).toThrow(QueryNotPermitted);
   });
 });
+
+describe('requires', () => {
+  const permits = {
+    filterable: {
+      amount: { operators: ['lte'], requires: ['currency'] },
+      currency: { operators: ['equals'] },
+      name: { operators: ['equals'] },
+    },
+    sortable: ['amount'],
+    sortRequires: { amount: ['currency'] },
+  } as const;
+  const base = { offset: 0, limit: 20, sort: [], fields: {} };
+  const amount = { field: 'amount', operator: 'lte', value: '100' };
+  const currency = { field: 'currency', operator: 'equals', value: 'VND' };
+
+  it('passes a leaf whose required sibling stands beside it in the root', () => {
+    expect(() => guardCollectionQuery({ ...base, filter: [amount, currency] }, permits)).not.toThrow();
+  });
+
+  it('passes it inside a nested and group holding both', () => {
+    const filter = [{ conjunction: 'and' as const, children: [amount, currency] }];
+    expect(() => guardCollectionQuery({ ...base, filter }, permits)).not.toThrow();
+  });
+
+  it('refuses it alone', () => {
+    expect(() => guardCollectionQuery({ ...base, filter: [amount] }, permits)).toThrow(QueryNotPermitted);
+  });
+
+  it('refuses it when the sibling sits in an enclosing group only', () => {
+    const filter = [currency, { conjunction: 'or' as const, children: [amount, { field: 'name', operator: 'equals', value: 'x' }] }];
+    expect(() => guardCollectionQuery({ ...base, filter }, permits)).toThrow('"amount" needs "currency"');
+  });
+
+  it('refuses it when the sibling sits in a neighbouring branch', () => {
+    const filter = [{ conjunction: 'or' as const, children: [amount, currency] }];
+    expect(() => guardCollectionQuery({ ...base, filter }, permits)).toThrow('"amount" needs "currency"');
+  });
+
+  it('refuses an order whose required leaf is not in the root', () => {
+    const sort = [{ field: 'amount', direction: 'asc' as const }];
+    expect(() => guardCollectionQuery({ ...base, sort, filter: [] }, permits)).toThrow('Sorting by "amount" needs "currency"');
+    expect(() => guardCollectionQuery({ ...base, sort, filter: [currency] }, permits)).not.toThrow();
+  });
+});
