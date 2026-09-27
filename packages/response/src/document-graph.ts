@@ -25,6 +25,9 @@ type IsWide<X> = string extends TypeOf<X> ? true : false;
 /**
  * Every dotted relationship path from `R`, at most `Depth` relationships long. A path never revisits a type,
  * which is the rule `declaredDocumentShape` walks by, and a wide edge contributes its own name and nothing below.
+ *
+ * It names a resource's relationship paths, not the drizzle relation paths `@zeroxsolutions/db` exports under the same
+ * name `IncludePath`; a module importing both must alias one.
  */
 export type IncludePath<R, Depth extends number = 3, Seen extends string = TypeOf<R>> = Depth extends 0
   ? never

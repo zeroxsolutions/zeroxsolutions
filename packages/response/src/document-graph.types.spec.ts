@@ -68,6 +68,8 @@ const books = jsonApiResource('books', z.object({ title: z.string() }), {
   },
 });
 const cyclePaths: IncludePath<typeof books>[] = ['author', 'author.books'];
+// @ts-expect-error - the wide edge contributes its own name and nothing below it
+const pastWideEdge: IncludePath<typeof books> = 'author.books.author';
 // @ts-expect-error - the wide edge does not widen the fieldsets to any type name
 const wideFieldset: Fieldsets<typeof books> = { anything: ['x'] };
 
@@ -87,6 +89,7 @@ describe('document graph types', () => {
       noSuchField,
       unreachable,
       cyclePaths,
+      pastWideEdge,
       wideFieldset,
       wideRootPaths,
     ];
