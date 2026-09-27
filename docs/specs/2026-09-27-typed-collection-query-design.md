@@ -63,7 +63,7 @@ export const placeQueryPermits = {
     ...p.filter('costs.entry.amount', ['lte', 'gte', 'between'], { requires: ['costs.entry.currency'] }),
     ...p.filter('costs.entry.currency', ['equals']),
   },
-  sortable: p.sort(['name', { path: 'costs.entry.amount', requires: ['costs.entry.currency'] }]),
+  ...p.sort(['name', { path: 'costs.entry.amount', requires: ['costs.entry.currency'] }]),
   ...declaredDocumentShape(placeResource),
 } as const satisfies CollectionQueryPermits<typeof filterValueSchema, AttributePath<PlaceAttributes>, FilterOperator>;
 ```
@@ -71,7 +71,8 @@ export const placeQueryPermits = {
 - `p.filter(path, operators)` reads the zod type at `path` at runtime and wraps it in the coercion a query
   string needs (number, boolean, enum from text), so a filter value is always one the attribute holds. A
   path the schema lacks does not compile.
-- `p.sort` takes scalar leaf paths only.
+- `p.sort` takes scalar leaf paths only, and answers `{ sortable, sortRequires }`: `sortable` the names,
+  `sortRequires` the `requires` of each entry that declared one.
 - `requires` names filter paths that must stand as siblings in the same `and` group, the implicit root
   included; on a sort they must stand in the root. The guard refuses a leaf or an order missing one with
   `QueryNotPermitted`. A currency in an enclosing or a neighbouring group does not count, because an `or`
@@ -105,8 +106,12 @@ The renderer writes a root-level `equals` condition in the shorthand and everyth
 ## 3. The document graph keeps its literals (`response`)
 
 `jsonApiResource(type, attributes, { relationships })`, `toOne` and `toMany` keep the type name, the
-attribute keys and each relationship's related resource as types. Off that graph, with the runtime's rule
-that a path never revisits a type:
+attribute keys and each relationship's related resource as types. `toOne` and `toMany` infer the loader's
+context from the loader and from the related resource rather than from an explicit type argument: an
+explicit `toOne<Ctx>(...)` stops TypeScript inferring the related resource, which widens it and drops every
+literal below it. An edge declared against the wide `RelatedResource`, which a pair of resources naming each
+other still needs on one side, contributes its own name to the paths and nothing below it. Off that graph,
+with the runtime's rule that a path never revisits a type:
 
 - `IncludePath<R, Depth = 3>`: every dotted relationship path from `R`.
 - `ReachableType<R, Depth>`: the types those paths reach, `R` included.
