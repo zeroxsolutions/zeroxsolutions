@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { GuardedCollectionQuery } from './collection-query.js';
+import { permitsFor } from './permits-for.js';
 import { parseCollectionQuery } from './query-parser.js';
 import { renderCollectionQuery } from './render-query.js';
 
@@ -93,5 +94,72 @@ describe('renderCollectionQuery', () => {
       };
       expect(roundTrip(query).filter).toEqual(query.filter);
     });
+  });
+});
+
+describe('the shorthand', () => {
+  const permits = {
+    filterable: {
+      'openState.status': { operators: ['equals', 'in'] },
+      name: { operators: ['equals', 'contains'] },
+    },
+    maxDepth: 2,
+  } as const;
+
+  it('writes a root equals condition as filter[path]', () => {
+    expect(renderCollectionQuery({ filter: [{ field: 'openState.status', operator: 'equals', value: 'open' }] })).toEqual({
+      'filter[openState.status]': 'open',
+    });
+  });
+
+  it('keeps the long form for any other operator and for a condition inside a group', () => {
+    const rendered = renderCollectionQuery({
+      filter: [
+        { field: 'name', operator: 'contains', value: 'hoi' },
+        { conjunction: 'or', children: [{ field: 'name', operator: 'equals', value: 'x' }] },
+      ],
+    });
+    expect(rendered['filter[f0][condition][operator]']).toBe('contains');
+    expect(rendered['filter[f2][condition][path]']).toBe('name');
+    expect(rendered['filter[f2][condition][memberOf]']).toBe('f1');
+  });
+
+  it('parses back to the query it rendered, a dotted path and a comma-holding value included', () => {
+    const filter = [
+      { field: 'openState.status', operator: 'equals', value: 'open' },
+      { field: 'name', operator: 'equals', value: 'a,b [c]' },
+      { field: 'openState.status', operator: 'in', value: ['open', 'closed'] },
+    ] as const;
+    const parsed = parseCollectionQuery(renderCollectionQuery({ filter }), permits);
+    expect(parsed.filter).toEqual(filter);
+  });
+
+  it('writes a number and a boolean equals in the shorthand and reads both back through the type permitsFor derived', () => {
+    const attributes = z.object({ rating: z.number(), visible: z.boolean() });
+    const declared = permitsFor(attributes);
+    const numeric = {
+      filterable: { ...declared.filter('rating', ['equals']), ...declared.filter('visible', ['equals']) },
+    } as const;
+    const filter = [
+      { field: 'rating', operator: 'equals', value: 5 },
+      { field: 'visible', operator: 'equals', value: false },
+    ] as const;
+
+    const rendered = renderCollectionQuery({ filter });
+    expect(rendered).toEqual({ 'filter[rating]': '5', 'filter[visible]': 'false' });
+    expect(parseCollectionQuery(rendered, numeric).filter).toEqual(filter);
+  });
+
+  it('keeps the long form for a second root equals naming a field the shorthand already claimed', () => {
+    const filter = [
+      { field: 'name', operator: 'equals', value: 'x' },
+      { field: 'name', operator: 'equals', value: 'y' },
+    ] as const;
+
+    const rendered = renderCollectionQuery({ filter });
+    expect(rendered['filter[name]']).toBe('x');
+    expect(rendered['filter[f0][condition][path]']).toBe('name');
+    expect(rendered['filter[f0][condition][value]']).toBe('y');
+    expect(parseCollectionQuery(rendered, permits).filter).toEqual(filter);
   });
 });

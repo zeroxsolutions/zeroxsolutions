@@ -1,3 +1,4 @@
+import type { ClientCollectionQuery } from './client-query.js';
 import type { RenderableCollectionQuery } from './collection-query.js';
 import type { FilterTree, FilterTreeGroup } from './filter.js';
 
@@ -31,13 +32,34 @@ function renderNodes(
   parent: string | undefined,
   into: Record<string, string>,
   counter: { next: number },
+  shorthanded: Set<string>,
 ): void {
   for (const node of nodes) {
+    if (!isGroup(node)) {
+      const condition = node as RenderableCondition;
+      const key = `filter[${condition.field}]`;
+      // A root `equals` whose value is a scalar takes the shorthand: the long form hands the same wire string to
+      // the field's declared type, so neither form reads a number, a boolean or null back any differently.
+      const scalar = condition.value === null || typeof condition.value !== 'object';
+      // A field already spoken for by an earlier root `equals` falls back to the long form: a second
+      // `filter[<field>]` would overwrite the first one's value rather than add a second condition.
+      if (
+        parent === undefined &&
+        condition.operator === 'equals' &&
+        scalar &&
+        condition.value !== undefined &&
+        !shorthanded.has(key)
+      ) {
+        into[key] = String(condition.value);
+        shorthanded.add(key);
+        continue;
+      }
+    }
     const label = `f${counter.next++}`;
     if (isGroup(node)) {
       into[`filter[${label}][group][conjunction]`] = node.conjunction;
       if (parent !== undefined) into[`filter[${label}][group][memberOf]`] = parent;
-      renderNodes(node.children, label, into, counter);
+      renderNodes(node.children, label, into, counter, shorthanded);
       continue;
     }
     const condition = node as RenderableCondition;
@@ -49,11 +71,12 @@ function renderNodes(
 }
 
 /**
- * Renders a query object into the flat parameter map a caller must send, so a service-to-service caller composes a
- * query as data rather than as a string. The long form renders every condition, including ones the shorthand could
- * express, because the shorthand carries neither an operator nor a `memberOf`.
+ * Renders a query object into the flat parameter map a caller must send, so a caller composes a query as data rather
+ * than as a string. A root `equals` condition whose value is a scalar takes the shorthand `filter[path]=value`, the
+ * form JSON:API recommends; every other condition takes the long form, which alone carries an operator and a
+ * `memberOf` - and so does a second root `equals` on a field the shorthand already named.
  */
-export function renderCollectionQuery<Leaf>(query: RenderableCollectionQuery<Leaf>): Record<string, string> {
+export function renderCollectionQuery<P>(query: ClientCollectionQuery<P> | RenderableCollectionQuery): Record<string, string> {
   const rendered: Record<string, string> = {};
 
   if (query.offset !== undefined) rendered['page[offset]'] = String(query.offset);
@@ -63,7 +86,7 @@ export function renderCollectionQuery<Leaf>(query: RenderableCollectionQuery<Lea
     rendered['sort'] = query.sort.map(({ field, direction }) => (direction === 'desc' ? `-${field}` : field)).join(',');
   }
 
-  if (query.filter?.length) renderNodes(query.filter, undefined, rendered, { next: 0 });
+  if (query.filter?.length) renderNodes(query.filter, undefined, rendered, { next: 0 }, new Set());
 
   for (const [type, names] of Object.entries(query.fields ?? {})) {
     rendered[`fields[${type}]`] = names.join(',');
