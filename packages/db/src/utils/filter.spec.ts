@@ -2,7 +2,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { type ClientFilterCondition, type SortField } from '@zeroxsolutions/query';
 import { collectionQuerySchema, renderCollectionQuery } from '@zeroxsolutions/query';
 import { asc, inArray, sql, type SQL } from 'drizzle-orm';
-import { integer as pgInteger, pgTable, text as pgText } from 'drizzle-orm/pg-core';
+import { integer as pgInteger, pgTable, text as pgText, timestamp as pgTimestamp } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
 import {
   integer as sqliteInteger,
@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import postgresJs from 'postgres';
 import { z } from 'zod';
 import type { FindAllOptions as D1FindAllOptions } from '../base/d1/repository.js';
-import type { FindAllOptions as PgFindAllOptions } from '../base/postgres/repository.js';
+import { BaseRepository, type FindAllOptions as PgFindAllOptions } from '../base/postgres/repository.js';
 import { POSTGRES_IMAGE } from '../testing/postgres-image.js';
 import {
   buildFilterConditions,
@@ -465,5 +465,80 @@ describe('resolvers', () => {
     });
     const rows = await postgres.select().from(resolverItems).orderBy(...orderBy, asc(resolverItems.name));
     expect(rows[0]?.name).toBe('alpha');
+  });
+
+  it('reads no resolver off the prototype for a name such as constructor', () => {
+    expect(() =>
+      buildFilterConditions({
+        table: resolverItems,
+        filter: [{ field: 'constructor', operator: 'equals', value: 'a' }],
+        resolvers,
+      }),
+    ).toThrow(UnknownQueryField);
+  });
+
+  it('orders by no resolver off the prototype for a name such as constructor', () => {
+    expect(() =>
+      buildOrderBy(resolverItems, [{ field: 'constructor', direction: 'asc' }], {
+        resolvers: { 'label.length': () => sql`length(${resolverItems.name})` },
+      }),
+    ).toThrow(UnknownQueryField);
+  });
+
+  describe('a compound resolved condition stays one condition', () => {
+    const scopedItems = pgTable('scoped_items', {
+      id: pgText('id').primaryKey(),
+      name: pgText('name'),
+      deletedAt: pgTimestamp('deleted_at', { withTimezone: true }),
+    });
+
+    class ScopedItemRepository extends BaseRepository<typeof scopedItems> {}
+
+    // An `or` written as raw SQL, as a resolver over a jsonb path or a subquery would be: nothing
+    // around it binds it tighter than the `and` a sibling or a soft-delete scope joins it by.
+    const either: Readonly<Record<string, FilterResolver>> = {
+      'label.either': () => sql`${scopedItems.name} = 'alpha' or ${scopedItems.name} = 'beta'`,
+    };
+
+    beforeAll(async () => {
+      await client.unsafe('create table scoped_items (id text primary key, name text, deleted_at timestamptz)');
+      await client.unsafe("insert into scoped_items values ('1', 'alpha', now()), ('2', 'beta', null), ('3', 'gamma', null)");
+    });
+
+    it('groups the resolved condition in the SQL it renders', () => {
+      const where = buildFilterConditions({
+        table: scopedItems,
+        filter: [
+          { field: 'label.either', operator: 'equals', value: 'x' },
+          { field: 'name', operator: 'notEquals', value: 'alpha' },
+        ],
+        resolvers: either,
+      });
+      expect(postgres.select().from(scopedItems).where(where).toSQL().sql).toContain(
+        `("scoped_items"."name" = 'alpha' or "scoped_items"."name" = 'beta')`,
+      );
+    });
+
+    it('joins a sibling leaf to the whole resolved condition', async () => {
+      const where = buildFilterConditions({
+        table: scopedItems,
+        filter: [
+          { field: 'label.either', operator: 'equals', value: 'x' },
+          { field: 'name', operator: 'notEquals', value: 'alpha' },
+        ],
+        resolvers: either,
+      });
+      expect((await postgres.select().from(scopedItems).where(where)).map((row) => row.name)).toEqual(['beta']);
+    });
+
+    it('leaves a soft-deleted row out through the repository scope', async () => {
+      const repository = new ScopedItemRepository(postgres, scopedItems);
+      const where = buildFilterConditions({
+        table: scopedItems,
+        filter: [{ field: 'label.either', operator: 'equals', value: 'x' }],
+        resolvers: either,
+      });
+      expect((await repository.findAll(where)).map((row) => row.name)).toEqual(['beta']);
+    });
   });
 });

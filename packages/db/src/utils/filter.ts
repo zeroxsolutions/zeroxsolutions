@@ -155,7 +155,7 @@ export type FilterResolvers<TTable extends FilterableTable, P> = {
   readonly [F in Exclude<keyof FilterableOf<P> & string, keyof TTable['_']['columns'] & string>]: FilterResolver;
 };
 
-/** What a filter may reach: the table to resolve fields against, and the paths no column holds. */
+/** What a filter may reach: the table to resolve fields against, the tree to build, and the paths no column holds. */
 export interface FilterQuery<TTable extends FilterableTable = FilterableTable> {
   table: TTable;
   filter?: FilterNode[] | undefined;
@@ -193,10 +193,15 @@ function textMatch(context: BuildContext, column: Column, pattern: string): SQL 
 }
 
 function buildCondition(context: BuildContext, filter: FilterValue): SQL | undefined {
-  const resolve = context.resolvers[filter.field];
-  if (resolve !== undefined) return resolve(filter);
+  // Parenthesized because a resolver may return a bare `a or b`, and `and()` joins its operands without
+  // grouping them: beside a sibling or a soft-delete scope it would read `a or (b and deleted_at is null)`.
+  if (Object.hasOwn(context.resolvers, filter.field)) {
+    const expression = context.resolvers[filter.field]?.(filter);
+    return expression === undefined ? undefined : sql`(${expression})`;
+  }
 
-  const column = context.columns[filter.field];
+  // Own keys only: the field is client-written, and `constructor` would otherwise answer from Object.prototype.
+  const column = Object.hasOwn(context.columns, filter.field) ? context.columns[filter.field] : undefined;
   if (!column) throw new UnknownQueryField(filter.field);
 
   switch (filter.operator) {
@@ -315,7 +320,12 @@ export function buildOrderBy<TTable extends PgTable<PgTableConfig> | SQLiteTable
   const clauses: SQL[] = [];
 
   for (const item of sort) {
-    const expression = options.resolvers?.[item.field]?.() ?? columns[item.field];
+    const resolvers = options.resolvers ?? {};
+    const expression = Object.hasOwn(resolvers, item.field)
+      ? resolvers[item.field]?.()
+      : Object.hasOwn(columns, item.field)
+        ? columns[item.field]
+        : undefined;
 
     if (!expression) throw new UnknownQueryField(item.field);
 
