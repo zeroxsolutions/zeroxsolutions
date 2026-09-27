@@ -135,10 +135,23 @@ describe('createErrorHandler', () => {
     void handler(new Error('boom'), c);
 
     expect(calls[0].status).toBe(500);
-    expect(JSON.parse(calls[0].data).errors[0]).toMatchObject({
+    expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
       status: '500',
       code: 'test.internal_server_error',
       title: 'Internal Server Error',
+    });
+  });
+
+  it('omits the detail of an HTTPException whose message only repeats its title', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const { c, calls } = fakeContext();
+
+    void handler(new HTTPException(404, { message: 'Not Found' }), c);
+
+    expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
+      status: '404',
+      code: 'test.not_found',
+      title: 'Not Found',
     });
   });
 

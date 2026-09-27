@@ -41,7 +41,7 @@ interface ClaimedError {
 // Projects a failure hono raised - or one nothing claimed - onto a JSON:API error object by HTTP status.
 function errorObjectByStatus(err: Error, status: number, namespace: string): ErrorObject {
   const meta = META_BY_STATUS.get(status) ?? { code: 'error', title: 'Error' };
-  const detail = err instanceof HTTPException ? err.message : 'Internal server error';
+  const detail = err instanceof HTTPException ? err.message : undefined;
   return {
     status: String(status),
     code: `${namespace}.${meta.code}`,
