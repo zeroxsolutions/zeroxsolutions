@@ -20,10 +20,14 @@ import {
   type Row,
 } from './serialize.js';
 
+/** The context every loader in a relationship map runs under. */
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- never and unknown both broke every relationship's own context here; any is this covariant match's wildcard. */
+type ContextOfRelationships<R> = R[keyof R] extends RelationshipDef<infer C, any> ? C : unknown;
+
 /** Per-entity overrides for a resource declaration. */
-export interface ResourceOptions<C> {
+export interface ResourceOptions<R> {
   /** Relationships this resource declares, keyed by the member name they take in `relationships`. */
-  relationships?: Readonly<Record<string, RelationshipDef<C>>>;
+  relationships?: R;
 }
 
 /**
@@ -37,8 +41,16 @@ export interface ResourceOptions<C> {
  * `C` is the context its loaders are called with, inferred from the relationships it declares and from
  * the resources they point at, so every resource in one document's graph loads under one context.
  */
-export interface JsonApiResource<A extends ZodObject, C = unknown> extends RelatedResource<C> {
+export interface JsonApiResource<
+  A extends ZodObject,
+  C = unknown,
+  T extends string = string,
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- R and C are independent parameters here; never/unknown fail to satisfy RelatedResource<C> for an unresolved C. */
+  R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, RelationshipDef<C>>>,
+> extends RelatedResource<C> {
+  readonly type: T;
   readonly attributes: A;
+  readonly relationships: R;
   /** The single-resource document schema - `{ data, included?, links?, meta?, jsonapi? }`. */
   readonly document: ZodType<ResourceDocument<output<A>>>;
   /** The collection document schema - the same members with `data` an array. */
@@ -79,12 +91,16 @@ function shapeKey(requested: RequestedDocumentShape | undefined): string {
 }
 
 /** Declares a JSON:API resource type - its `type`, the schema of its `attributes`, and its relationships. */
-export function jsonApiResource<A extends ZodObject, C = unknown>(
-  type: string,
-  attributes: A,
-  options: ResourceOptions<C> = {},
-): JsonApiResource<A, C> {
-  const relationships = options.relationships ?? {};
+export function jsonApiResource<
+  const T extends string,
+  A extends ZodObject,
+  /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- same bound as JsonApiResource's own R; never/unknown fail it there for the same reason. */
+  const R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, never>>,
+  C = ContextOfRelationships<R>,
+>(type: T, attributes: A, options: ResourceOptions<R> = {}): JsonApiResource<A, C, T, R> {
+  // Safe: when `relationships` is omitted, R is inferred as its own empty-relationships default above,
+  // which `{}` already satisfies.
+  const relationships = (options.relationships ?? {}) as R;
   // The attribute keys ARE the projection, so a row member the schema does not declare never reaches the wire.
   const projection = Object.fromEntries(Object.keys(attributes.shape).map((name) => [name, 1] as const));
   const serializers = new Map<string, ResourceSerializer>();
@@ -92,7 +108,7 @@ export function jsonApiResource<A extends ZodObject, C = unknown>(
   let one: ZodType<ResourceDocument<output<A>>> | undefined;
   let many: ZodType<CollectionDocument<output<A>>> | undefined;
 
-  const resource: JsonApiResource<A, C> = {
+  const resource: JsonApiResource<A, C, T, R> = {
     type,
     attributes,
     relationships,

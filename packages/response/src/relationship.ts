@@ -55,32 +55,40 @@ export interface RelatedResource<C = unknown> {
   serializerFor(requested?: RequestedDocumentShape, loaded?: LoadedRows): ResourceSerializer;
 }
 
+/** The context a related resource's loaders run under, read off the resource so a caller never spells it. */
+export type ContextOf<R> = R extends RelatedResource<infer C> ? C : unknown;
+
 /** A relationship: the resource it points at, how many, how to read it off a row, and who loads it. */
-export interface RelationshipDef<C = unknown> {
+export interface RelationshipDef<C = unknown, R extends RelatedResource<never> = RelatedResource<C>> {
   readonly cardinality: 'one' | 'many';
   /** A thunk, so two resources may name each other without a module-evaluation cycle. */
-  readonly related: () => RelatedResource<C>;
+  readonly related: () => R;
   /** Reads the related row(s) off the primary row, or the related id(s) where a loader is declared. */
   readonly read: (row: Row) => unknown;
   /** Absent where the primary row already carries the related rows. */
   readonly load?: RelationshipLoader<C>;
 }
 
-/** Declares a to-one relationship - its `data` is a single identifier, or null. */
-export function toOne<C = unknown>(
-  related: () => RelatedResource<C>,
+/**
+ * Declares a to-one relationship - its `data` is a single identifier, or null.
+ *
+ * The context is inferred from the loader and from the related resource. An explicit `toOne<Ctx>(...)`
+ * would stop TypeScript inferring the related resource, which then widens and drops every literal below it.
+ */
+export function toOne<const R extends RelatedResource<never>, C = ContextOf<R>>(
+  related: () => R,
   read: (row: Row) => unknown,
   options?: RelationshipOptions<C>,
-): RelationshipDef<C> {
+): RelationshipDef<NoInfer<C>, R> {
   return { cardinality: 'one', related, read, load: options?.load };
 }
 
-/** Declares a to-many relationship - its `data` is an array of identifiers. */
-export function toMany<C = unknown>(
-  related: () => RelatedResource<C>,
+/** Declares a to-many relationship - its `data` is an array of identifiers. The context is inferred as for `toOne`. */
+export function toMany<const R extends RelatedResource<never>, C = ContextOf<R>>(
+  related: () => R,
   read: (row: Row) => unknown,
   options?: RelationshipOptions<C>,
-): RelationshipDef<C> {
+): RelationshipDef<NoInfer<C>, R> {
   return { cardinality: 'many', related, read, load: options?.load };
 }
 
