@@ -1,5 +1,5 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { relations } from 'drizzle-orm';
+import { eq, relations } from 'drizzle-orm';
 import { integer, pgMaterializedView, pgTable, text } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -8,6 +8,10 @@ import { MAX_PAGE_SIZE } from '../../utils/constants.js';
 import { BaseRepository, BaseViewRepository } from './repository.js';
 
 const rows = pgTable('rows', { id: text('id').primaryKey(), n: integer('n') });
+
+// Three rows that tie on `rank`, inserted in reverse key order, so the table's own order and the key
+// order differ and a read that orders by `rank` alone answers the first.
+const tiedRows = pgTable('tied_rows', { id: text('id').primaryKey(), rank: integer('rank') });
 
 // The export names deliberately differ from the table names, which is what the nested include below
 // catches: a relation names its target by TABLE name, the schema is keyed by EXPORT name.
@@ -27,6 +31,7 @@ const bookTitleView = pgMaterializedView('book_titles').as((qb) =>
 );
 
 class RowRepository extends BaseRepository<typeof rows> {}
+class TiedRowRepository extends BaseRepository<typeof tiedRows> {}
 class BookRepository extends BaseRepository<typeof bookTable, typeof schema, 'bookTable'> {}
 class BookTitleRepository extends BaseViewRepository<typeof bookTitleView> {}
 
@@ -34,6 +39,7 @@ class BookTitleRepository extends BaseViewRepository<typeof bookTitleView> {}
 type BookWith<T> = typeof bookTable.$inferSelect & T;
 
 let repository: RowRepository;
+let tied: TiedRowRepository;
 let books: BookRepository;
 let bookTitles: BookTitleRepository;
 let container: StartedPostgreSqlContainer;
@@ -51,11 +57,16 @@ beforeAll(async () => {
   await client.unsafe("insert into authors values ('a1', 'Le Guin')");
   await client.unsafe("insert into books values ('b1', 'a1', 'A Wizard of Earthsea')");
   await client.unsafe("insert into books values ('b2', 'a1', 'The Dispossessed')");
+  await client.unsafe('create table tied_rows (id text primary key, rank integer)');
+  await client.unsafe("insert into tied_rows values ('c', 1), ('b', 1), ('a', 1)");
+  // Two books that tie on title, inserted in reverse key order, for the relational branch.
+  await client.unsafe("insert into books values ('b4', null, 'Tied'), ('b3', null, 'Tied')");
   await client.unsafe('create materialized view book_titles as select id, title, author_id from books');
 
   repository = new RowRepository(drizzle(client), rows);
   books = new BookRepository(drizzle(client, { schema }), bookTable, 'bookTable');
   bookTitles = new BookTitleRepository(drizzle(client), bookTitleView);
+  tied = new TiedRowRepository(drizzle(client), tiedRows);
 });
 
 afterAll(async () => {
@@ -83,6 +94,42 @@ describe('the page window the repository actually serves', () => {
       sort: [{ field: 'n', direction: 'desc' }],
     });
     expect(page.map((row) => row.n)).toEqual([149, 148, 147]);
+  });
+});
+
+/** Every row a read answers, fetched one row per statement, the way a client walks pages. */
+async function walk<R>(read: (offset: number) => Promise<R[]>, rows: number): Promise<R[]> {
+  const walked: R[] = [];
+  for (let offset = 0; offset < rows; offset++) walked.push(...(await read(offset)));
+  return walked;
+}
+
+describe('rows that tie on the sort hold one order across every page', () => {
+  it('breaks the tie with the primary key, so a walk repeats no row and skips none', async () => {
+    const walked = await walk(
+      (offset) => tied.findAll(undefined, { limit: 1, offset, sort: [{ field: 'rank', direction: 'asc' }] }),
+      3,
+    );
+    expect(walked.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('orders a read given no sort by the primary key rather than by nothing', async () => {
+    const walked = await walk((offset) => tied.findAll(undefined, { limit: 1, offset }), 3);
+    expect(walked.map((row) => row.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('breaks the tie on the relational branch an include takes too', async () => {
+    const walked = await walk(
+      (offset) =>
+        books.findAll(eq(bookTable.title, 'Tied'), {
+          include: ['author'],
+          limit: 1,
+          offset,
+          sort: [{ field: 'title', direction: 'asc' }],
+        }),
+      2,
+    );
+    expect(walked.map((book) => book.id)).toEqual(['b3', 'b4']);
   });
 });
 
