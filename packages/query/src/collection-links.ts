@@ -1,4 +1,4 @@
-import { renderCollectionQuery } from './render-query.js';
+import { renderQueryParams } from './render-query.js';
 import type { RenderableCollectionQuery } from './collection-query.js';
 
 /** The `links` one page of a collection carries; a page that does not exist is null, never the current page. */
@@ -53,7 +53,7 @@ export function collectionLinks<Leaf>(
   const offset = query.offset ?? 0;
   const limit = query.limit ?? total;
   const at = (page: number): string => {
-    const params = new URLSearchParams(renderCollectionQuery({ ...query, offset: page, limit }));
+    const params = new URLSearchParams(renderQueryParams({ ...query, offset: page, limit }));
     const rendered = params.toString();
     return rendered === '' ? path : `${path}?${rendered}`;
   };

@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import type { ClientCollectionQuery } from './client-query.js';
 import { QueryNotPermitted } from './query-error.js';
 import { type CollectionQueryPermits, type ResourceQueryPermits } from './query-permits.js';
 import { collectionQuerySchema, resourceQuerySchema } from './query-schema.js';
 import { renderCollectionQuery } from './render-query.js';
 
-const PERMITS: CollectionQueryPermits = {
+const PERMITS = {
   maxLimit: 50,
   sortable: ['name', 'createdAt'],
   filterable: {
@@ -13,7 +14,7 @@ const PERMITS: CollectionQueryPermits = {
   },
   fields: { links: ['shortUrl', 'createdAt'] },
   include: ['owner'],
-};
+} as const satisfies CollectionQueryPermits;
 
 /** What a document generator sees - the shape a route hands `request.query`. */
 const documented = (
@@ -49,15 +50,15 @@ describe('collectionQuerySchema', () => {
 
   it('reads back what `renderCollectionQuery` wrote, positional filter labels included', () => {
     // The one that decides the shape: a strict input object drops the filter family silently, and that is every row.
-    const query = {
+    const query: ClientCollectionQuery<typeof PERMITS> = {
       offset: 10,
       limit: 5,
-      sort: [{ field: 'createdAt' as const, direction: 'desc' as const }],
+      sort: [{ field: 'createdAt', direction: 'desc' }],
       filter: [{ field: 'price', operator: 'gt', value: 10 }],
       fields: { links: ['shortUrl'] },
       include: ['owner'],
     };
-    const rendered = renderCollectionQuery(query);
+    const rendered = renderCollectionQuery<typeof PERMITS>(query);
 
     expect(Object.keys(rendered)).toContain('filter[f0][condition][path]');
     expect(collectionQuerySchema(PERMITS).parse(rendered)).toEqual(query);

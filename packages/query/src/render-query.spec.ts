@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ClientCollectionQuery } from './client-query.js';
 import type { GuardedCollectionQuery } from './collection-query.js';
 import { permitsFor } from './permits-for.js';
 import { parseCollectionQuery } from './query-parser.js';
@@ -13,12 +14,12 @@ const permits = {
   },
   fields: { links: ['shortUrl', 'createdAt'] },
   include: ['owner'],
-};
+} as const;
 
 describe('renderCollectionQuery', () => {
   it('renders the page window and sort into the standard names', () => {
     expect(
-      renderCollectionQuery({
+      renderCollectionQuery<typeof permits>({
         offset: 10,
         limit: 5,
         sort: [
@@ -30,23 +31,24 @@ describe('renderCollectionQuery', () => {
   });
 
   it('renders sparse fieldsets, an empty one included', () => {
-    expect(renderCollectionQuery({ fields: { links: ['shortUrl'], orders: [] } })).toEqual({
+    type Fieldsets = { readonly fields: { readonly links: readonly ['shortUrl']; readonly orders: readonly ['total'] } };
+    expect(renderCollectionQuery<Fieldsets>({ fields: { links: ['shortUrl'], orders: [] } })).toEqual({
       'fields[links]': 'shortUrl',
       'fields[orders]': '',
     });
   });
 
   it('omits what the query does not carry', () => {
-    expect(renderCollectionQuery({})).toEqual({});
+    expect(renderCollectionQuery<typeof permits>({})).toEqual({});
   });
 
   describe('round trip', () => {
-    const roundTrip = (
-      query: Parameters<typeof renderCollectionQuery>[0],
-    ): GuardedCollectionQuery<unknown> => parseCollectionQuery(renderCollectionQuery(query), permits);
+    type Query = ClientCollectionQuery<typeof permits>;
+    const roundTrip = (query: Query): GuardedCollectionQuery<unknown> =>
+      parseCollectionQuery(renderCollectionQuery<typeof permits>(query), permits);
 
     it('carries a page window, sort clauses and a group of alternatives back unchanged', () => {
-      const query = {
+      const query: Query = {
         offset: 20,
         limit: 10,
         sort: [{ field: 'name', direction: 'asc' as const }],
@@ -67,19 +69,19 @@ describe('renderCollectionQuery', () => {
     });
 
     it('carries a compound value back in its declared type', () => {
-      const query = {
+      const query: Query = {
         filter: [{ field: 'price', operator: 'between', value: { from: 1, to: 9 } }],
       };
       expect(roundTrip(query).filter).toEqual(query.filter);
     });
 
     it('carries a list value back as a list', () => {
-      const query = { filter: [{ field: 'tag', operator: 'in', value: ['a', 'b'] }] };
+      const query: Query = { filter: [{ field: 'tag', operator: 'in', value: ['a', 'b'] }] };
       expect(roundTrip(query).filter).toEqual(query.filter);
     });
 
     it('carries a group nested in a group', () => {
-      const query = {
+      const query: Query = {
         filter: [
           {
             conjunction: 'or' as const,
@@ -107,13 +109,13 @@ describe('the shorthand', () => {
   } as const;
 
   it('writes a root equals condition as filter[path]', () => {
-    expect(renderCollectionQuery({ filter: [{ field: 'openState.status', operator: 'equals', value: 'open' }] })).toEqual({
+    expect(renderCollectionQuery<typeof permits>({ filter: [{ field: 'openState.status', operator: 'equals', value: 'open' }] })).toEqual({
       'filter[openState.status]': 'open',
     });
   });
 
   it('keeps the long form for any other operator and for a condition inside a group', () => {
-    const rendered = renderCollectionQuery({
+    const rendered = renderCollectionQuery<typeof permits>({
       filter: [
         { field: 'name', operator: 'contains', value: 'hoi' },
         { conjunction: 'or', children: [{ field: 'name', operator: 'equals', value: 'x' }] },
@@ -130,7 +132,7 @@ describe('the shorthand', () => {
       { field: 'name', operator: 'equals', value: 'a,b [c]' },
       { field: 'openState.status', operator: 'in', value: ['open', 'closed'] },
     ] as const;
-    const parsed = parseCollectionQuery(renderCollectionQuery({ filter }), permits);
+    const parsed = parseCollectionQuery(renderCollectionQuery<typeof permits>({ filter }), permits);
     expect(parsed.filter).toEqual(filter);
   });
 
@@ -145,7 +147,7 @@ describe('the shorthand', () => {
       { field: 'visible', operator: 'equals', value: false },
     ] as const;
 
-    const rendered = renderCollectionQuery({ filter });
+    const rendered = renderCollectionQuery<typeof numeric>({ filter });
     expect(rendered).toEqual({ 'filter[rating]': '5', 'filter[visible]': 'false' });
     expect(parseCollectionQuery(rendered, numeric).filter).toEqual(filter);
   });
@@ -156,7 +158,7 @@ describe('the shorthand', () => {
       { field: 'name', operator: 'equals', value: 'y' },
     ] as const;
 
-    const rendered = renderCollectionQuery({ filter });
+    const rendered = renderCollectionQuery<typeof permits>({ filter });
     expect(rendered['filter[name]']).toBe('x');
     expect(rendered['filter[f0][condition][path]']).toBe('name');
     expect(rendered['filter[f0][condition][value]']).toBe('y');

@@ -1,6 +1,7 @@
 import type { ClientCollectionQuery } from './client-query.js';
-import type { RenderableCollectionQuery } from './collection-query.js';
+import type { PermittedCollectionQuery, RenderableCollectionQuery } from './collection-query.js';
 import type { FilterTree, FilterTreeGroup } from './filter.js';
+import type { ResourceQueryPermits } from './query-permits.js';
 
 /** A condition as far as rendering cares: a field, an operator, and whatever value it carries. */
 interface RenderableCondition {
@@ -71,12 +72,10 @@ function renderNodes(
 }
 
 /**
- * Renders a query object into the flat parameter map a caller must send, so a caller composes a query as data rather
- * than as a string. A root `equals` condition whose value is a scalar takes the shorthand `filter[path]=value`, the
- * form JSON:API recommends; every other condition takes the long form, which alone carries an operator and a
- * `memberOf` - and so does a second root `equals` on a field the shorthand already named.
+ * The flat parameter map for a query of any shape. Exported for `collectionLinks` within this package only; the
+ * package index re-exports `renderCollectionQuery` by name, so no caller outside it can render bare strings.
  */
-export function renderCollectionQuery<P>(query: ClientCollectionQuery<P> | RenderableCollectionQuery): Record<string, string> {
+export function renderQueryParams(query: RenderableCollectionQuery<unknown>): Record<string, string> {
   const rendered: Record<string, string> = {};
 
   if (query.offset !== undefined) rendered['page[offset]'] = String(query.offset);
@@ -95,4 +94,24 @@ export function renderCollectionQuery<P>(query: ClientCollectionQuery<P> | Rende
   if (query.include?.length) rendered['include'] = query.include.join(',');
 
   return rendered;
+}
+
+/**
+ * Renders a query object into the flat parameter map a caller must send, so a caller composes a query as data rather
+ * than as a string. A root `equals` condition whose value is a scalar takes the shorthand `filter[path]=value`, the
+ * form JSON:API recommends; every other condition takes the long form, which alone carries an operator and a
+ * `memberOf` - and so does a second root `equals` on a field the shorthand already named.
+ *
+ * The query is one a client writes against the permit list `P`, or one the guard already answered under `P` and a
+ * gateway forwards. Name `P` explicitly (`renderCollectionQuery<typeof permits>(...)`); it cannot be inferred from
+ * the query, and without it no field, operator or value compiles.
+ */
+export function renderCollectionQuery<P>(query: ClientCollectionQuery<P>): Record<string, string>;
+export function renderCollectionQuery<P extends ResourceQueryPermits, L = unknown>(
+  // A `P` left to inference falls back to the wide constraint, under which this shape takes any name as text.
+  query: ResourceQueryPermits extends P ? never : PermittedCollectionQuery<L, P>,
+): Record<string, string>;
+export function renderCollectionQuery(query: object): Record<string, string> {
+  // Both overloads are conditional types over an unresolved `P`, which the checker cannot show to be renderable.
+  return renderQueryParams(query as RenderableCollectionQuery<unknown>);
 }
