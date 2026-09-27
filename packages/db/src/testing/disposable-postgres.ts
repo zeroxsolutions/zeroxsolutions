@@ -31,7 +31,7 @@ export async function startDisposablePostgres<TSchema extends Record<string, unk
 ): Promise<DisposablePostgres<TSchema>> {
   const container = await new PostgreSqlContainer(image).start();
   const connectionString = container.getConnectionUri();
-  const client = postgres(connectionString);
+  const client = postgres(connectionString, { onnotice: reportNotice });
   // Applied statement by statement rather than through drizzle-kit's pushSchema, which swallows its
   // failure into a spinner and calls process.exit(1) (drizzle-kit@0.31.10).
   for (const statement of await generateMigration(generateDrizzleJson({}), generateDrizzleJson(schema))) {
@@ -45,4 +45,13 @@ export async function startDisposablePostgres<TSchema extends Record<string, unk
       await container.stop();
     },
   };
+}
+
+/**
+ * Prints a server WARNING as one line and drops every lower severity. Left to its default, postgres.js
+ * prints each notice as a raw object, and a full-text search for a stop word alone raises two per
+ * statement, so a suite's real failure scrolls past between them.
+ */
+function reportNotice(notice: postgres.Notice): void {
+  if (notice.severity === 'WARNING') console.warn(`postgres ${notice.code}: ${notice.message}`);
 }

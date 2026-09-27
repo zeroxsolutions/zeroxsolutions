@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import postgres from 'postgres';
 import {
@@ -81,5 +81,29 @@ describe('the identifier the seam mints for a row', () => {
     // of twenty lands within a day of now unless the layout stopped being fake.
     const timestamps = ids.map((id) => Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16));
     expect(timestamps.some((ms) => Math.abs(ms - Date.now()) < 86_400_000)).toBe(false);
+  });
+});
+
+describe('the notices the server raises', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('drops a NOTICE, which a search for a stop word alone raises twice per statement', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await database.db.execute(sql`do $$ begin raise notice 'text-search query contains only stop words'; end $$`);
+
+    expect(log).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('prints a WARNING as one line naming its code and message', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    await database.db.execute(sql`do $$ begin raise warning 'disk nearly full'; end $$`);
+
+    expect(warn.mock.calls).toEqual([['postgres 01000: disk nearly full']]);
   });
 });
