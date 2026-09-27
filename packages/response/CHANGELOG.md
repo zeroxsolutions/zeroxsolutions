@@ -1,3 +1,16 @@
+## 0.12.2 (2026-09-27)
+
+### 🚀 Features
+
+- **response:** declare a refusal's Retry-After off errorResponse ([53cc8d1](https://github.com/zeroxsolutions/zeroxsolutions/commit/53cc8d1))
+- **response:** add the status a refused burst answers with ([910c52d](https://github.com/zeroxsolutions/zeroxsolutions/commit/910c52d))
+
+### ❤️ Thank You
+
+- Claude Opus 5 (1M context)
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.12.1 (2026-09-18)
 
 ### 🚀 Features

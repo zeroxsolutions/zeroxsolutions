@@ -1,3 +1,18 @@
+## 0.3.4 (2026-09-27)
+
+### 🚀 Features
+
+- **server:** declare the refusals content negotiation answers ([b137598](https://github.com/zeroxsolutions/zeroxsolutions/commit/b137598))
+
+### 🩹 Fixes
+
+- **server:** stop repeating an unclaimed 500's title as its detail ([64c67d9](https://github.com/zeroxsolutions/zeroxsolutions/commit/64c67d9))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 # @zeroxsolutions/server@0.3.3 (2026-09-18)
 
 ### 🚀 Features
