@@ -134,6 +134,7 @@ app.onError(
     namespace: 'academics',   // every code THESE handlers mint carries it, so one surface has one vocabulary
     category: ['academics', 'http'],
     resolve: createDomainErrorResolver(academicsErrors),
+    authenticationChallenge: 'Bearer',
   }),
 );
 ```
