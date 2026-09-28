@@ -108,3 +108,13 @@ export interface ClientCollectionQuery<P> {
 export type EqualsPathOf<P> = {
   [F in keyof FilterableOf<P> & string]: 'equals' extends OperatorsOf<P, F> ? F : never;
 }[keyof FilterableOf<P> & string];
+
+/** The paths a shorthand `filter[path]=...` may name: those granting `equals` or `in`. */
+export type ShorthandPathOf<P> = {
+  [F in keyof FilterableOf<P> & string]: [Extract<OperatorsOf<P, F>, 'equals' | 'in'>] extends [never] ? never : F;
+}[keyof FilterableOf<P> & string];
+
+/** What a shorthand key carries: one wire value, or a comma list of them where `in` is granted. */
+export type ShorthandValueOf<P, F extends keyof FilterableOf<P>> = 'in' extends OperatorsOf<P, F>
+  ? WireValueOf<P, F> | `${WireValueOf<P, F>},${string}`
+  : WireValueOf<P, F>;

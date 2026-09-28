@@ -88,6 +88,21 @@ describe('collectionQuerySchema', () => {
   });
 });
 
+describe('the shorthand key of an in-only name', () => {
+  const permitsWithInOnly = {
+    filterable: { activities: { operators: ['in'], type: z.enum(['beach', 'diving']) } },
+  } as const;
+  const { properties } = z.toJSONSchema(collectionQuerySchema(permitsWithInOnly), { io: 'input' }) as {
+    properties: Record<string, { type?: string; param?: { style?: string; explode?: boolean } }>;
+  };
+  // Read the parameter the way the file's existing `named(...)` helper does: look it up by name.
+  const named = (name: string): (typeof properties)[string] | undefined => properties[name];
+
+  it('declares the shorthand key of an in-only name as a comma list in the document', () => {
+    expect(named('filter[activities]')).toMatchObject({ type: 'array', param: { style: 'form', explode: false } });
+  });
+});
+
 describe('resourceQuerySchema', () => {
   const PERMITS: ResourceQueryPermits = { fields: { links: ['shortUrl'] }, include: ['owner'] };
   const resource = resourceQuerySchema(PERMITS);
