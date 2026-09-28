@@ -47,7 +47,14 @@ const bookWindowRoute = createRoute({
 const app = new OpenAPIHono({ defaultHook: createValidationHook({ namespace: 'test' }) })
   .openapi(createClassRoute, (c) => c.json({}, 201))
   .openapi(bookWindowRoute, (c) => c.json({}, 201));
-app.onError(createErrorHandler({ namespace: 'test', category: ['test', 'http'], requestId: () => 'request-1' }));
+app.onError(
+  createErrorHandler({
+    namespace: 'test',
+    category: ['test', 'http'],
+    authenticationChallenge: 'Bearer',
+    requestId: () => 'request-1',
+  }),
+);
 
 function post(path: string, json: unknown): Response | Promise<Response> {
   return app.request(path, {

@@ -37,6 +37,8 @@ interface ClaimedError {
   resolved: ResolvedError;
   /** What the claiming step knows and the answer withholds, such as the permissions a guard refused. */
   logged?: Record<string, unknown>;
+  /** Headers the render adds beside `Content-Type`, such as `WWW-Authenticate` or a kept `Retry-After`. */
+  headers?: Record<string, string>;
 }
 
 // Projects a failure hono raised - or one nothing claimed - onto a JSON:API error object by HTTP status.
@@ -63,6 +65,11 @@ export interface ErrorHandlerOptions extends SurfaceVocabulary {
   resolve?: (err: Error, c: Context) => ResolvedError | undefined;
   /** A request id stamped onto each error object's `id` when it carries none, so a client can correlate. */
   requestId?: (c: Context) => string | undefined | null;
+  /**
+   * The challenge every 401 names in `WWW-Authenticate`, for example `Bearer`. Required: RFC 9110 makes a 401 without
+   * one a malformed answer, and a client then cannot tell which scheme to retry with.
+   */
+  authenticationChallenge: string;
 }
 
 // Asks each step of the dispatch in turn: a query the permit-list refused, `resolve`, a guard's refusal, a request
@@ -84,7 +91,11 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
   }
   if (err instanceof Unauthenticated) {
     const error = { status: '401', code: `${options.namespace}.unauthenticated`, title: 'Unauthenticated' };
-    return { claimedBy: 'auth', resolved: { status: 401, errors: [error] } };
+    return {
+      claimedBy: 'auth',
+      resolved: { status: 401, errors: [error] },
+      headers: { 'WWW-Authenticate': options.authenticationChallenge },
+    };
   }
   if (err instanceof PermissionRefused) {
     const error = { status: '403', code: `${options.namespace}.forbidden`, title: 'Forbidden' };
@@ -97,7 +108,17 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
     return { claimedBy: 'jsonapi', resolved: { status: err.status, errors: [toErrorObject(err)] } };
   }
   const status = err instanceof HTTPException ? err.status : 500;
-  return { claimedBy: 'status', resolved: { status, errors: [errorObjectByStatus(err, status, options.namespace)] } };
+  // A thrown HTTPException can carry its own Response (e.g. a rate limiter's Retry-After); content-type and
+  // content-length are this render's own to set, not the thrown response's.
+  const kept =
+    err instanceof HTTPException && err.res
+      ? Object.fromEntries([...err.res.headers].filter(([name]) => name !== 'content-type' && name !== 'content-length'))
+      : undefined;
+  return {
+    claimedBy: 'status',
+    resolved: { status, errors: [errorObjectByStatus(err, status, options.namespace)] },
+    headers: kept,
+  };
 }
 
 /**
@@ -117,7 +138,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
     const requestId = options.requestId?.(c);
     const stamp = (e: ErrorObject): ErrorObject => (requestId && !e.id ? { ...e, id: requestId } : e);
 
-    const { claimedBy, resolved, logged } = claimError(err, c, options);
+    const { claimedBy, resolved, logged, headers } = claimError(err, c, options);
 
     const line = {
       // First, so a step's own facts can never take the place of the ones every line carries.
@@ -140,6 +161,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
 
     const doc = toErrorDocument(resolved.errors.map(stamp));
     return c.body(JSON.stringify(doc), resolved.status as ContentfulStatusCode, {
+      ...headers,
       'Content-Type': JSON_API_MEDIA_TYPE,
     });
   };
