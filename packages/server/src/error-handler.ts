@@ -2,6 +2,7 @@ import { getLogger } from '@logtape/logtape';
 import type { Context, ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { QueryNotPermitted } from '@zeroxsolutions/query';
 import {
   BASE_ERROR_CODES,
   JsonApiError,
@@ -28,7 +29,7 @@ for (const [name, meta] of Object.entries(BASE_ERROR_CODES)) {
 const ANSWERED_LINE = 'http.error.answered {method} {path} {status} {claimedBy}';
 
 /** The step of the handler's dispatch that answered a failure. */
-type ClaimingStep = 'resolve' | 'auth' | 'validation' | 'jsonapi' | 'status';
+type ClaimingStep = 'query' | 'resolve' | 'auth' | 'validation' | 'jsonapi' | 'status';
 
 /** A failure's answer, the step that claimed it, and what only the log is told. */
 interface ClaimedError {
@@ -64,9 +65,19 @@ export interface ErrorHandlerOptions extends SurfaceVocabulary {
   requestId?: (c: Context) => string | undefined | null;
 }
 
-// Asks each step of the dispatch in turn: `resolve`, a guard's refusal, a request the validation hook rejected, a
-// `JsonApiError` as thrown, the HTTP status alone.
+// Asks each step of the dispatch in turn: a query the permit-list refused, `resolve`, a guard's refusal, a request
+// the validation hook rejected, a `JsonApiError` as thrown, the HTTP status alone.
 function claimError(err: Error, c: Context, options: ErrorHandlerOptions): ClaimedError {
+  if (err instanceof QueryNotPermitted) {
+    const error = {
+      status: '400',
+      code: `${options.namespace}.query_not_permitted`,
+      title: BASE_ERROR_CODES.BAD_REQUEST.title,
+      detail: err.message,
+      source: { parameter: err.parameter },
+    };
+    return { claimedBy: 'query', resolved: { status: 400, errors: [error] } };
+  }
   const resolved = options.resolve?.(err, c);
   if (resolved) {
     return { claimedBy: 'resolve', resolved };
@@ -91,8 +102,9 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
 
 /**
  * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
- * `errors[]` document. It asks, in order: `resolve`, then a guard's own refusal, then a request the validation
- * hook rejected, then a {@link JsonApiError} as thrown, then the HTTP status alone.
+ * `errors[]` document. It asks, in order: a query the permit-list refused, then `resolve`, then a guard's own
+ * refusal, then a request the validation hook rejected, then a {@link JsonApiError} as thrown, then the HTTP
+ * status alone.
  *
  * Every answer is written to the log before it goes out, at the level its status class decides: a 5xx at error,
  * because this side went wrong, anything else at warn, because the request was refused. Without the line, a

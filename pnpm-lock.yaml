@@ -247,6 +247,9 @@ importers:
       '@zeroxsolutions/jsonapi':
         specifier: workspace:*
         version: link:../jsonapi
+      '@zeroxsolutions/query':
+        specifier: workspace:*
+        version: link:../query
       '@zeroxsolutions/response':
         specifier: workspace:*
         version: link:../response

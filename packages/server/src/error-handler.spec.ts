@@ -1,6 +1,7 @@
 import { configureSync, resetSync, type LogRecord } from '@logtape/logtape';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { QueryNotPermitted } from '@zeroxsolutions/query';
 import { JsonApiError } from '@zeroxsolutions/response';
 import { createErrorHandler } from './error-handler.js';
 import { PermissionRefused } from './permission-refused.js';
@@ -66,6 +67,24 @@ describe('createErrorHandler', () => {
       code: 'student_not_found',
       title: 'Not Found',
       detail: 'no',
+    });
+  });
+
+  it('answers a refused query 400, naming the parameter, before resolve sees it', () => {
+    const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, resolve });
+    const { c, calls } = fakeContext();
+
+    void handler(new QueryNotPermitted('filter[secret]', 'Filtering by "secret" is not supported.'), c);
+
+    expect(resolve).not.toHaveBeenCalled();
+    expect(calls[0].status).toBe(400);
+    expect(JSON.parse(calls[0].data).errors[0]).toEqual({
+      status: '400',
+      code: 'test.query_not_permitted',
+      title: 'Bad Request',
+      detail: 'Filtering by "secret" is not supported.',
+      source: { parameter: 'filter[secret]' },
     });
   });
 
