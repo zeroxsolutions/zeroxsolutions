@@ -106,12 +106,21 @@ type FieldNamespace<A extends ZodObject, R> = [
   ? unknown
   : never;
 
-/** Steps past the wrappers that change presence, not shape, as a declaration's schemas nest. */
+/**
+ * Steps past the wrappers that change presence or transport, not shape, as a declaration's schemas nest:
+ * optional/nullable/default, an array's element, a union's members, and a pipe's `in` - which is what a
+ * `.transform()` or `.pipe()` compiles to, so a nested object behind either is still checked.
+ *
+ * A `z.record()` and a `z.lazy()` schema are left unwalked on purpose: a record's keys are the caller's
+ * own data, not members this declaration names, and a lazy schema resolves its inner type only on use,
+ * which is past the point this walk runs.
+ */
 function membersOf(schema: ZodType): ZodType[] {
-  const def = schema.def as { type: string; innerType?: ZodType; element?: ZodType; options?: ZodType[] };
+  const def = schema.def as { type: string; innerType?: ZodType; element?: ZodType; options?: ZodType[]; in?: ZodType };
   if (def.innerType) return membersOf(def.innerType);
   if (def.type === 'array' && def.element) return membersOf(def.element);
   if (def.type === 'union' && def.options) return def.options.flatMap(membersOf);
+  if (def.type === 'pipe' && def.in) return membersOf(def.in);
   return [schema];
 }
 

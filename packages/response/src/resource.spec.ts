@@ -159,6 +159,15 @@ describe('a declaration the standard does not allow', () => {
     expect(() => jsonApiResource('things', z.object({ outer: z.object({ [name]: z.string() }) }))).toThrow();
   });
 
+  it('throws on a nested member name behind a transform', () => {
+    expect(() =>
+      jsonApiResource(
+        'things',
+        z.object({ outer: z.object({ 'a.b': z.string() }).transform((x) => x) }),
+      ),
+    ).toThrow();
+  });
+
   it('throws on a type that is not a member name', () => {
     expect(() => jsonApiResource('bad.type', z.object({}))).toThrow('bad.type');
   });
