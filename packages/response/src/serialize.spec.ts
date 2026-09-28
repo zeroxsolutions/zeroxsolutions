@@ -1,4 +1,7 @@
 import { Relator } from 'ts-japi';
+import { z } from 'zod';
+import { toOne } from './relationship.js';
+import { jsonApiResource, type JsonApiResource } from './resource.js';
 import { createSerializer, serializeResource } from './serialize.js';
 
 /** What the document actually carried, which is the only thing a client sees. */
@@ -130,5 +133,22 @@ describe('a declared include produces a compound document', () => {
       row,
     );
     expect(doc.included).toBeUndefined();
+  });
+
+  it('drops from included a resource that is already primary data', async () => {
+    // Self-referential, so tsc cannot infer `people`'s own type from an initializer that names it (TS7022).
+    const peopleAttributes = z.object({ name: z.string() });
+    const people: JsonApiResource<typeof peopleAttributes> = jsonApiResource('people', peopleAttributes, {
+      relationships: { friend: toOne(() => people, (row) => row.friend) },
+    });
+    const doc = await people.serializeMany(
+      [
+        { id: 'p1', name: 'A', friend: { id: 'p2', name: 'B' } },
+        { id: 'p2', name: 'B', friend: { id: 'p1', name: 'A' } },
+      ],
+      undefined,
+      { include: ['friend'] },
+    );
+    expect(JSON.parse(JSON.stringify(doc)).included ?? []).toEqual([]);
   });
 });

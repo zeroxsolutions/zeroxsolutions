@@ -123,6 +123,20 @@ function includedAsLoaded(
   };
 }
 
+/** The `type` and `id` pair a resource object is identified by. */
+const identity = (resource: { type: string; id: string }): string => JSON.stringify([resource.type, resource.id]);
+
+/**
+ * Drops from `included` every resource already present as primary data. A compound document carries one resource
+ * object per type and id, and a client indexing both members by that pair reads the second as a conflict.
+ */
+function withoutPrimary(document: Partial<DataDocument<Row>>): Partial<DataDocument<Row>> {
+  if (document.included === undefined || document.data == null) return document;
+  const data = Array.isArray(document.data) ? document.data : [document.data];
+  const primary = new Set(data.map(identity));
+  return { ...document, included: document.included.filter((resource) => !primary.has(identity(resource))) };
+}
+
 /**
  * Serializes one row into a single-resource document.
  *
@@ -134,7 +148,7 @@ export async function serializeResource(
   data: Row,
   loaded?: LoadedRows,
 ): Promise<Row> {
-  return stamped(includedAsLoaded(await serializer.serialize(data), loaded) as Row);
+  return stamped(withoutPrimary(includedAsLoaded(await serializer.serialize(data), loaded)) as Row);
 }
 
 /** Serializes a list of rows into a collection document, merging in the pagination `links` and `meta`. */
@@ -145,7 +159,7 @@ export async function serializeCollection(
   loaded?: LoadedRows,
 ): Promise<Row> {
   return {
-    ...stamped(includedAsLoaded(await serializer.serialize(items), loaded) as Row),
+    ...stamped(withoutPrimary(includedAsLoaded(await serializer.serialize(items), loaded)) as Row),
     ...(extras.links ? { links: extras.links } : {}),
     ...(extras.meta ? { meta: extras.meta } : {}),
   };
