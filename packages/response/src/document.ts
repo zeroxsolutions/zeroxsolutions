@@ -65,6 +65,16 @@ export type CollectionDocument<A, M = never, L = never> = {
   CollectionMember<'meta', M, Meta>;
 
 /**
+ * The collection document `serializeMany` answers for `extras`: each member it was handed is present and
+ * typed as handed, which is what a route's declared members are checked against.
+ */
+export type CollectionDocumentFor<A, X> = CollectionDocument<
+  A,
+  X extends { meta: infer M } ? M : never,
+  X extends { links: infer L } ? L : never
+>;
+
+/**
  * Wraps `attributes` into a resource object - `{ type, id, attributes?, relationships?, links?, meta? }`.
  *
  * `attributes` parses as absent here, unlike {@link ResourceObject}'s own required member: this schema

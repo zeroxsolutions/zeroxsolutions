@@ -6,6 +6,7 @@ import {
   resourceDocumentSchema,
   resourceObjectSchema,
   type CollectionDocument,
+  type CollectionDocumentFor,
   type ResourceDocument,
 } from './document.js';
 import { loadedRelated, loadIncludedRows } from './document-load.js';
@@ -70,13 +71,18 @@ export interface JsonApiResource<
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
   ): Promise<ResourceDocument<output<A>>>;
-  /** Serializes rows into a collection document, merging in pagination `links` and `meta`. */
-  serializeMany(
+  /**
+   * Serializes rows into a collection document, merging in pagination `links` and `meta`.
+   *
+   * Typed off `extras`: a member passed is a member present, so the result checks against what the route
+   * declared with `listResponse`.
+   */
+  serializeMany<X extends CollectionExtras = Record<never, never>>(
     rows: Row[],
-    extras?: CollectionExtras,
+    extras?: X,
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
-  ): Promise<CollectionDocument<output<A>>>;
+  ): Promise<CollectionDocumentFor<output<A>, X>>;
 }
 
 /**
@@ -232,12 +238,12 @@ export function jsonApiResource<
         ResourceDocument<output<A>>
       >;
     },
-    async serializeMany(
+    async serializeMany<X extends CollectionExtras = Record<never, never>>(
       rows: Row[],
-      extras?: CollectionExtras,
+      extras?: X,
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
-    ): Promise<CollectionDocument<output<A>>> {
+    ): Promise<CollectionDocumentFor<output<A>, X>> {
       for (const row of rows) assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, rows, requested, loadContext(context));
       return serializeCollection(
@@ -245,7 +251,7 @@ export function jsonApiResource<
         rows,
         extras,
         loaded,
-      ) as unknown as Promise<CollectionDocument<output<A>>>;
+      ) as unknown as Promise<CollectionDocumentFor<output<A>, X>>;
     },
   };
   return resource;
