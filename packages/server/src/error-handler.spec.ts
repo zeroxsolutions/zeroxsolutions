@@ -139,6 +139,40 @@ describe('createErrorHandler', () => {
     expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
   });
 
+  it('names the challenge on a 401 resolve answers', () => {
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer realm="api"',
+      resolve: () => ({ status: 401, errors: [{ status: '401', code: 'test.token_expired', title: 'Unauthorized' }] }),
+    });
+    const { c, calls } = fakeContext();
+    void handler(new Error('expired'), c);
+    expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
+  });
+
+  it('names the challenge on a 401 JsonApiError', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const { c, calls } = fakeContext();
+    void handler(new JsonApiError({ code: 'test.unauthenticated', status: 401, title: 'Unauthorized' }), c);
+    expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
+  });
+
+  it('names the challenge on a bare 401 HTTPException', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const { c, calls } = fakeContext();
+    void handler(new HTTPException(401, { message: 'nope' }), c);
+    expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
+  });
+
+  it("keeps a 401 HTTPException's own WWW-Authenticate rather than naming a second challenge", () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const { c, calls } = fakeContext();
+    const res = new Response(null, { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="legacy"' } });
+    void handler(new HTTPException(401, { res }), c);
+    expect(calls[0].headers['www-authenticate']).toBe('Basic realm="legacy"');
+  });
+
   it('keeps the headers of an HTTPException carrying a response', () => {
     const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();

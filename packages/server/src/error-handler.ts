@@ -91,11 +91,7 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
   }
   if (err instanceof Unauthenticated) {
     const error = { status: '401', code: `${options.namespace}.unauthenticated`, title: 'Unauthenticated' };
-    return {
-      claimedBy: 'auth',
-      resolved: { status: 401, errors: [error] },
-      headers: { 'WWW-Authenticate': options.authenticationChallenge },
-    };
+    return { claimedBy: 'auth', resolved: { status: 401, errors: [error] } };
   }
   if (err instanceof PermissionRefused) {
     const error = { status: '403', code: `${options.namespace}.forbidden`, title: 'Forbidden' };
@@ -121,6 +117,16 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
   };
 }
 
+// Names the challenge on a 401 whichever step claimed it, since a step answers its own status rather than the
+// header RFC 9110 requires beside it. A kept HTTPException header already naming one is left alone: naming a
+// second challenge would tell the client to retry with THIS scheme, which may not be the one the response chose.
+function withChallenge(claimed: ClaimedError, authenticationChallenge: string): ClaimedError {
+  if (claimed.resolved.status !== 401) return claimed;
+  const named = Object.keys(claimed.headers ?? {}).some((name) => name.toLowerCase() === 'www-authenticate');
+  if (named) return claimed;
+  return { ...claimed, headers: { ...claimed.headers, 'WWW-Authenticate': authenticationChallenge } };
+}
+
 /**
  * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
  * `errors[]` document. It asks, in order: a query the permit-list refused, then `resolve`, then a guard's own
@@ -130,6 +136,9 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
  * Every answer is written to the log before it goes out, at the level its status class decides: a 5xx at error,
  * because this side went wrong, anything else at warn, because the request was refused. Without the line, a
  * mapped 500 and a guard's 401 reach the client leaving no trace that the request arrived.
+ *
+ * Whichever step answers a 401, the response carries `WWW-Authenticate: {@link ErrorHandlerOptions.authenticationChallenge}`
+ * - unless a kept `HTTPException` response already names one, which is left as the more specific answer.
  */
 export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
   const logger = getLogger(options.category);
@@ -138,7 +147,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
     const requestId = options.requestId?.(c);
     const stamp = (e: ErrorObject): ErrorObject => (requestId && !e.id ? { ...e, id: requestId } : e);
 
-    const { claimedBy, resolved, logged, headers } = claimError(err, c, options);
+    const { claimedBy, resolved, logged, headers } = withChallenge(claimError(err, c, options), options.authenticationChallenge);
 
     const line = {
       // First, so a step's own facts can never take the place of the ones every line carries.
