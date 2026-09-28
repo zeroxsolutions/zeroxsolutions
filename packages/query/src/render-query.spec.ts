@@ -3,7 +3,7 @@ import type { ClientCollectionQuery } from './client-query.js';
 import type { GuardedCollectionQuery } from './collection-query.js';
 import { permitsFor } from './permits-for.js';
 import { parseCollectionQuery } from './query-parser.js';
-import { renderCollectionQuery } from './render-query.js';
+import { renderCollectionQuery, renderQueryParams } from './render-query.js';
 
 const permits = {
   sortable: ['name', 'createdAt'],
@@ -127,12 +127,10 @@ describe('the shorthand', () => {
   });
 
   it('parses back to the query it rendered, a dotted path and a comma-holding value included', () => {
-    // A comma inside a root `equals` value takes the long form now that the shorthand reads a comma list as `in`
-    // (Q4): a first `name` equals claims the shorthand, so the comma-holding one renders and reads back as a
-    // labelled condition rather than a `filter[name]` the parser would split.
+    // A comma inside a root `equals` value takes the long form on its own (Q4): the renderer never writes a
+    // literal comma into the shorthand, since the parser would split it into an `in` list instead.
     const filter = [
       { field: 'openState.status', operator: 'equals', value: 'open' },
-      { field: 'name', operator: 'equals', value: 'x' },
       { field: 'name', operator: 'equals', value: 'a,b [c]' },
       { field: 'openState.status', operator: 'in', value: ['open', 'closed'] },
     ] as const;
@@ -167,5 +165,52 @@ describe('the shorthand', () => {
     expect(rendered['filter[f0][condition][path]']).toBe('name');
     expect(rendered['filter[f0][condition][value]']).toBe('y');
     expect(parseCollectionQuery(rendered, permits).filter).toEqual(filter);
+  });
+});
+
+describe('the shorthand the renderer writes', () => {
+  it('writes a root in of two comma-free items as a comma list', () => {
+    expect(renderQueryParams({ filter: [{ field: 'status', operator: 'in', value: ['open', 'closed'] }] })).toEqual({
+      'filter[status]': 'open,closed',
+    });
+  });
+
+  it('writes a root in of one item in the long form, since one shorthand value reads as equals', () => {
+    expect(renderQueryParams({ filter: [{ field: 'status', operator: 'in', value: ['open'] }] })).toHaveProperty(
+      'filter[f0][condition][operator]',
+      'in',
+    );
+  });
+
+  it('writes an equals whose value holds a comma in the long form', () => {
+    expect(renderQueryParams({ filter: [{ field: 'name', operator: 'equals', value: 'a,b' }] })).toEqual({
+      'filter[f0][condition][path]': 'name',
+      'filter[f0][condition][operator]': 'equals',
+      'filter[f0][condition][value]': 'a,b',
+    });
+  });
+
+  it('writes an in whose item holds a comma in the long form', () => {
+    expect(renderQueryParams({ filter: [{ field: 'name', operator: 'in', value: ['a,b', 'c'] }] })).toHaveProperty(
+      'filter[f0][condition][value][0]',
+      'a,b',
+    );
+  });
+
+  it('gives each name one shorthand key, and every later root condition on it the long form', () => {
+    const rendered = renderQueryParams({
+      filter: [
+        { field: 'status', operator: 'in', value: ['open', 'closed'] },
+        { field: 'status', operator: 'equals', value: 'open' },
+      ],
+    });
+    expect(rendered['filter[status]']).toBe('open,closed');
+    expect(rendered['filter[f0][condition][operator]']).toBe('equals');
+  });
+
+  it('parses back to the query it rendered', () => {
+    const filter = [{ field: 'status', operator: 'in', value: ['open', 'closed'] }] as const;
+    const permits = { filterable: { status: { operators: ['equals', 'in'] } } } as const;
+    expect(parseCollectionQuery(renderQueryParams({ filter }), permits).filter).toEqual(filter);
   });
 });

@@ -27,6 +27,28 @@ function renderValue(prefix: string, value: unknown, into: Record<string, string
   into[prefix] = String(value);
 }
 
+/** A value the shorthand can carry: text, a number or a boolean holding no comma, since a comma splits a list. */
+const commaFree = (value: unknown): boolean =>
+  value !== null && typeof value !== 'object' && value !== undefined && !String(value).includes(',');
+
+/**
+ * The shorthand text for a root condition, or `undefined` where only the long form says it: an `equals` on one
+ * comma-free value, or an `in` of two or more comma-free items. One `in` item stays long, because one shorthand value
+ * reads back as `equals`.
+ */
+function shorthandValue(condition: RenderableCondition): string | undefined {
+  if (condition.operator === 'equals' && commaFree(condition.value)) return String(condition.value);
+  if (
+    condition.operator === 'in' &&
+    Array.isArray(condition.value) &&
+    condition.value.length > 1 &&
+    condition.value.every(commaFree)
+  ) {
+    return condition.value.map(String).join(',');
+  }
+  return undefined;
+}
+
 /** Depth-first, so a child follows the group it names - labels are positional and parsing resolves them away. */
 function renderNodes(
   nodes: readonly FilterTree<unknown>[],
@@ -36,22 +58,12 @@ function renderNodes(
   shorthanded: Set<string>,
 ): void {
   for (const node of nodes) {
-    if (!isGroup(node)) {
+    if (!isGroup(node) && parent === undefined && !shorthanded.has(`filter[${(node as RenderableCondition).field}]`)) {
       const condition = node as RenderableCondition;
       const key = `filter[${condition.field}]`;
-      // A root `equals` whose value is a scalar takes the shorthand: the long form hands the same wire string to
-      // the field's declared type, so neither form reads a number, a boolean or null back any differently.
-      const scalar = condition.value === null || typeof condition.value !== 'object';
-      // A field already spoken for by an earlier root `equals` falls back to the long form: a second
-      // `filter[<field>]` would overwrite the first one's value rather than add a second condition.
-      if (
-        parent === undefined &&
-        condition.operator === 'equals' &&
-        scalar &&
-        condition.value !== undefined &&
-        !shorthanded.has(key)
-      ) {
-        into[key] = String(condition.value);
+      const shorthand = shorthandValue(condition);
+      if (shorthand !== undefined) {
+        into[key] = shorthand;
         shorthanded.add(key);
         continue;
       }
@@ -98,9 +110,12 @@ export function renderQueryParams(query: RenderableCollectionQuery<unknown>): Re
 
 /**
  * Renders a query object into the flat parameter map a caller must send, so a caller composes a query as data rather
- * than as a string. A root `equals` condition whose value is a scalar takes the shorthand `filter[path]=value`, the
- * form JSON:API recommends; every other condition takes the long form, which alone carries an operator and a
- * `memberOf` - and so does a second root `equals` on a field the shorthand already named.
+ * than as a string. A root condition takes the shorthand `filter[path]=value`, the form JSON:API recommends, in three
+ * cases: an `equals` on one comma-free value, or an `in` of two or more comma-free items written as a comma list -
+ * one `in` item stays long, since a lone shorthand value reads back as `equals`. Every other condition takes the long
+ * form, which alone carries an operator and a `memberOf` - and so does a later root condition on a field the
+ * shorthand already named, and any condition whose value holds a literal comma, which the shorthand would otherwise
+ * split.
  *
  * The query is one a client writes against the permit list `P`, or one the guard already answered under `P` and a
  * gateway forwards. A forwarded guarded collection query carries `P`, so `renderCollectionQuery(guarded)` infers it.
