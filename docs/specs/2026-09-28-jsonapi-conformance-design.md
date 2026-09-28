@@ -115,7 +115,8 @@ Where the standard leaves a choice to the server, this house takes the Recommend
     no longer compiles there.
   - `guardCollectionQuery` and `parseCollectionQuery` keep accepting the wide `CollectionQueryPermits`.
     They are runtime entry points, called with a permit list that some schema has already typed.
-  - The 34 hand-written `filterable` literals in the query and db specs move to `permitsFor`.
+  - Every hand-written `filterable` literal in the query and db specs that this stops compiling moves to
+    `permitsFor`. A literal passed only to `guardCollectionQuery` or `parseCollectionQuery` stays.
 - Change, db: a relationship name is not a column, so `FilterResolvers` requires a resolver for it. `db`
   exports `columnResolver(column)`, which answers `equals` and `in` on a foreign-key column.
   `{ region: columnResolver(places.regionId) }` is then the whole declaration.
@@ -199,8 +200,10 @@ Where the standard leaves a choice to the server, this house takes the Recommend
 - The same section binds the two together: "If the resource object returned by the response contains a
   self key in its links member and a Location header is provided, the value of the self member MUST
   match the value of the Location header."
-- Change: `response` exports `createdResponse(c, document, location)`. It answers 201 with that document
-  and `Location: <location>`, and throws when `data.links.self` is present and differs from `location`.
+- Change: `response` exports `createdResponse(document, location)`, which returns the arguments of
+  `c.json` for a 201: the document, `201`, and `{ Location: location }`. A route writes
+  `c.json(...createdResponse(document, location))`, so `response` still imports nothing from hono. It throws
+  when `data.links.self` is present and differs from `location`.
 - This is S10 in the audit. It lives in `response` because the document is what it sends.
 
 ## HTTP (`@zeroxsolutions/jsonapi` negotiation, `@zeroxsolutions/server`)
@@ -245,7 +248,7 @@ Where the standard leaves a choice to the server, this house takes the Recommend
   - The header is set on a response that has a body and either no Content-Type or `application/json`.
     That second case is the one `c.json()` writes, which is how every house document is sent today.
   - A text body, a 204 and any other media type keep their own header.
-  - `server` exports `jsonApiNotFound(namespace)`, a `notFound` handler that answers 404 with an error
+  - `server` exports `jsonApiNotFound({ namespace })`, a `notFound` handler that answers 404 with an error
     document. A consumer installs it with `app.notFound(...)`, and spec 3 does so in travel.
 
 **S5. A 401 names its challenge.**
@@ -283,7 +286,7 @@ Where the standard leaves a choice to the server, this house takes the Recommend
 
 **S9. A route's query schema refuses what it does not read.**
 - Under the Q1 MUST, a route whose query is a plain `z.object` drops unknown keys unseen.
-- The hook in `@hono/zod-validator` 0.9.1 receives the result and the context, not the schema, so it
+- The hook in `@hono/zod-validator` 0.9.0 receives the result and the context, not the schema, so it
   cannot read a shape.
 - Change:
   - A route's query schema is either a house query schema, which already refuses its own unknown keys, or
@@ -324,7 +327,7 @@ audit probed. The gate is the whole repository cold: `lint typecheck build test`
 The travel adoption spec (spec 3) takes these releases. It then:
 - removes `QueryNotPermitted` from every error map, and renames the code the gateways translate to
   `<namespace>.query_not_permitted`;
-- installs `jsonApiNotFound`;
+- installs `jsonApiNotFound({ namespace })`;
 - sets `authenticationChallenge`;
 - answers 201 through `createdResponse`;
 - converts every plain `z.object` query schema to `z.strictObject`;
