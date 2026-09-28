@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { toMany, toOne } from './relationship.js';
+import { toMany, toOne, type RelationshipLoader } from './relationship.js';
 import { jsonApiResource } from './resource.js';
 import type { Row } from './serialize.js';
 
@@ -249,5 +249,29 @@ describe('a relationship whose rows another service holds', () => {
     const doc = await trips.serialize(trip('tr_1', 'pl_1'), { include: ['place'] }, context);
 
     expect(includedOf(doc).map((resource) => resource.id)).toEqual(['pl_1']);
+  });
+
+  it('throws on a foreign key that is not a string, rather than answering data: null', async () => {
+    await expect(
+      trips.serialize(
+        { id: 'tr_1', title: 'Central coast', placeId: 5 },
+        { include: ['place'] },
+        { places: placeReader(...PLACES) },
+      ),
+    ).rejects.toThrow(TypeError);
+  });
+
+  it('throws on a loaded row whose id is not a string', async () => {
+    // A loader answering { id: 5 } for the id it was asked.
+    const loadBadPlace: RelationshipLoader<TripContext> = async () => [{ id: 5 } as never];
+    const tripsWithBadLoad = jsonApiResource('trips', z.object({ title: z.string() }), {
+      relationships: {
+        place: toOne(() => places, (row) => row.placeId, { load: loadBadPlace }),
+      },
+    });
+
+    await expect(
+      tripsWithBadLoad.serialize(trip('tr_1', 'pl_1'), { include: ['place'] }, { places: placeReader(...PLACES) }),
+    ).rejects.toThrow(TypeError);
   });
 });

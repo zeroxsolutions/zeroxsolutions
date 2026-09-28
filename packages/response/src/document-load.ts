@@ -4,7 +4,7 @@
  * relationship declares belongs to `relationship.ts`.
  */
 import type { RelatedResource, RelationshipDef } from './relationship.js';
-import type { LoadedRows, RequestedDocumentShape, Row } from './serialize.js';
+import { assertRowId, type LoadedRows, type RequestedDocumentShape, type Row } from './serialize.js';
 
 /** One node of the include tree: a resource, and the rows the next segment is read off. */
 interface IncludeNode<C> {
@@ -18,10 +18,19 @@ interface ReachedRelationship<C> {
   readonly def: RelationshipDef<C>;
 }
 
-/** The ids one row carries for a loaded relationship. A null or absent key asks for nothing. */
-function readIds(value: unknown): string[] {
+/**
+ * The ids one row carries for a loaded relationship. A null or absent key asks for nothing; any other
+ * non-string is refused rather than silently dropped, naming the relationship's own related `type`.
+ */
+function readIds(value: unknown, type: string): string[] {
   const values: unknown[] = Array.isArray(value) ? value : [value];
-  return values.filter((one): one is string => typeof one === 'string');
+  const ids: string[] = [];
+  for (const one of values) {
+    if (one === null || one === undefined) continue;
+    assertRowId(type, { id: one });
+    ids.push(one as string);
+  }
+  return ids;
 }
 
 /** The rows one row already carries for a relationship that declares no loader. */
@@ -42,8 +51,9 @@ export function loadedRelated<C>(
   row: Row,
   loaded: LoadedRows | undefined,
 ): Row | Row[] | null {
-  const answered = loaded?.get(def.related().type);
-  const rows = readIds(def.read(row)).map((id) => answered?.get(id) ?? { id });
+  const type = def.related().type;
+  const answered = loaded?.get(type);
+  const rows = readIds(def.read(row), type).map((id) => answered?.get(id) ?? { id });
   return def.cardinality === 'many' ? rows : (rows.at(0) ?? null);
 }
 
@@ -62,11 +72,12 @@ async function loadRelated<C>(
   const answered = loaded.get(type) ?? new Map<string, Row>();
   loaded.set(type, answered);
 
-  const ids = [...new Set(rows.flatMap((row) => readIds(def.read(row))))];
+  const ids = [...new Set(rows.flatMap((row) => readIds(def.read(row), type)))];
   if (ids.length === 0) return [];
   const related = await load(ids, context);
   for (const row of related) {
-    if (typeof row.id === 'string') answered.set(row.id, row);
+    assertRowId(type, row);
+    answered.set(row.id, row);
   }
   return related;
 }

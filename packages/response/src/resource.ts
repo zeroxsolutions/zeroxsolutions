@@ -10,6 +10,7 @@ import {
 import { loadedRelated, loadIncludedRows } from './document-load.js';
 import { loadContext, type LoadContextArguments, type RelatedResource, type RelationshipDef } from './relationship.js';
 import {
+  assertRowId,
   createSerializer,
   serializeCollection,
   serializeResource,
@@ -129,8 +130,15 @@ export function jsonApiResource<
         Object.entries(relationships).map(([name, def]) => [
           name,
           new Relator<Row>(
-            async (row): Promise<Row | Row[] | null> =>
-              def.load === undefined ? (def.read(row) as Row | Row[] | null) : loadedRelated(def, row, loaded),
+            async (row): Promise<Row | Row[] | null> => {
+              const related =
+                def.load === undefined ? (def.read(row) as Row | Row[] | null) : loadedRelated(def, row, loaded);
+              // A relationship absent on the row reads back `undefined`, not the `null` its own type promises.
+              for (const one of Array.isArray(related) ? related : related == null ? [] : [related]) {
+                assertRowId(def.related().type, one);
+              }
+              return related;
+            },
             // The lazy overload, so a pair of resources naming each other resolves on use, not on construction.
             () => def.related().serializerFor(requested, loaded),
             { relatedName: name },
@@ -147,6 +155,7 @@ export function jsonApiResource<
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
     ): Promise<ResourceDocument<output<A>>> {
+      assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, [row], requested, loadContext(context));
       // ts-japi hands back an untyped object; the declared attributes are this resource's own schema.
       return serializeResource(resource.serializerFor(requested, loaded), row, loaded) as unknown as Promise<
@@ -159,6 +168,7 @@ export function jsonApiResource<
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
     ): Promise<CollectionDocument<output<A>>> {
+      for (const row of rows) assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, rows, requested, loadContext(context));
       return serializeCollection(
         resource.serializerFor(requested, loaded),

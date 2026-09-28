@@ -2,8 +2,24 @@ import { Relator, Serializer, type DataDocument, type SerializerOptions } from '
 import { JSON_API_VERSION } from './media-type.js';
 import type { PaginationLinks } from './primitives.js';
 
-/** One row as a serializer hands it over - the shape ts-japi works in. */
-export type Row = Record<string, unknown>;
+/** One row as a serializer hands it over. Its `id` is the resource id, which the standard makes a string. */
+export interface Row {
+  id: string;
+  [member: string]: unknown;
+}
+
+/**
+ * Refuses a row whose id is not a string at runtime. The type is the defence that matters: on a create this fires
+ * after the write committed, so it only stops a wrong document from going out.
+ *
+ * @throws TypeError naming the resource type
+ */
+export function assertRowId(type: string, row: unknown): void {
+  const id = (row as { id?: unknown } | null)?.id;
+  if (typeof id !== 'string') {
+    throw new TypeError(`A "${type}" row carries a ${typeof id} id; a JSON:API id is a string.`);
+  }
+}
 
 /**
  * The rows one document's relationship loaders answered, keyed by related type and then by id.
@@ -99,9 +115,13 @@ export interface CollectionExtras {
   meta?: Record<string, unknown>;
 }
 
-/** Raises the `jsonapi` member to {@link JSON_API_VERSION}, keeping whatever else ts-japi put there. */
-function stamped(doc: Row): Row {
-  const existing = (doc.jsonapi ?? {}) as Row;
+/**
+ * Raises the `jsonapi` member to {@link JSON_API_VERSION}, keeping whatever else ts-japi put there.
+ *
+ * Typed over a document, not a {@link Row}: a document carries no `id` of its own, unlike the row serialized into it.
+ */
+function stamped(doc: Record<string, unknown>): Record<string, unknown> {
+  const existing = (doc.jsonapi ?? {}) as Record<string, unknown>;
   return { ...doc, jsonapi: { ...existing, version: JSON_API_VERSION } };
 }
 
@@ -113,9 +133,9 @@ function stamped(doc: Row): Row {
  * carrying it under `included` would publish a resource object with no attributes.
  */
 function includedAsLoaded(
-  document: Partial<DataDocument<Row>>,
+  document: Partial<DataDocument<Record<string, unknown>>>,
   loaded: LoadedRows | undefined,
-): Partial<DataDocument<Row>> {
+): Partial<DataDocument<Record<string, unknown>>> {
   if (loaded === undefined || document.included === undefined) return document;
   return {
     ...document,
@@ -130,7 +150,9 @@ const identity = (resource: { type: string; id: string }): string => JSON.string
  * Drops from `included` every resource already present as primary data. A compound document carries one resource
  * object per type and id, and a client indexing both members by that pair reads the second as a conflict.
  */
-function withoutPrimary(document: Partial<DataDocument<Row>>): Partial<DataDocument<Row>> {
+function withoutPrimary(
+  document: Partial<DataDocument<Record<string, unknown>>>,
+): Partial<DataDocument<Record<string, unknown>>> {
   if (document.included === undefined || document.data == null) return document;
   const data = Array.isArray(document.data) ? document.data : [document.data];
   const primary = new Set(data.map(identity));
@@ -147,8 +169,8 @@ export async function serializeResource(
   serializer: ResourceSerializer,
   data: Row,
   loaded?: LoadedRows,
-): Promise<Row> {
-  return stamped(withoutPrimary(includedAsLoaded(await serializer.serialize(data), loaded)) as Row);
+): Promise<Record<string, unknown>> {
+  return stamped(withoutPrimary(includedAsLoaded(await serializer.serialize(data), loaded)));
 }
 
 /** Serializes a list of rows into a collection document, merging in the pagination `links` and `meta`. */
@@ -157,9 +179,9 @@ export async function serializeCollection(
   items: Row[],
   extras: CollectionExtras = {},
   loaded?: LoadedRows,
-): Promise<Row> {
+): Promise<Record<string, unknown>> {
   return {
-    ...stamped(withoutPrimary(includedAsLoaded(await serializer.serialize(items), loaded)) as Row),
+    ...stamped(withoutPrimary(includedAsLoaded(await serializer.serialize(items), loaded))),
     ...(extras.links ? { links: extras.links } : {}),
     ...(extras.meta ? { meta: extras.meta } : {}),
   };

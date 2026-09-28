@@ -91,6 +91,20 @@ describe('the serializers a resource keeps', () => {
   });
 });
 
+describe('a row id that is not a string', () => {
+  it('throws naming the resource type, rather than publishing a numeric id', async () => {
+    await expect(orgs.serialize({ id: 7, name: 'A' } as never)).rejects.toThrow(TypeError);
+    await expect(orgs.serialize({ id: 7, name: 'A' } as never)).rejects.toThrow('orgs');
+  });
+
+  it('throws on an embedded related row whose id is not a string', async () => {
+    const withOrg = jsonApiResource('members', z.object({}), {
+      relationships: { org: toOne(() => orgs, () => ({ id: 1, name: 'A' })) },
+    });
+    await expect(withOrg.serialize({ id: 'm1' })).rejects.toThrow(TypeError);
+  });
+});
+
 describe('two resources naming each other', () => {
   // One side of the pair carries an explicit type: tsc infers neither from the other (TS7022).
   const classAttributes = z.object({ name: z.string() });

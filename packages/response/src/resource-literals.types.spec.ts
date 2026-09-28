@@ -61,6 +61,10 @@ const mixed = jsonApiResource('mixed', z.object({ name: z.string() }), {
 const checkMixed: IsExact<ContextOf<typeof mixed>, MixedContext> = true;
 const mixedType: 'mixed' = mixed.type;
 
+const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
+// @ts-expect-error a row's id is a string
+void orgs.serialize({ id: 1, name: 'A' }).catch(() => undefined);
+
 describe('resource literals', () => {
   it('keeps the runtime values', () => {
     void [wrongType, checkChained, checkMixed];
