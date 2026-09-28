@@ -1,6 +1,6 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { type ClientFilterCondition, type SortField } from '@zeroxsolutions/query';
-import { collectionQuerySchema, renderCollectionQuery } from '@zeroxsolutions/query';
+import { collectionQuerySchema, permitsFor, renderCollectionQuery } from '@zeroxsolutions/query';
 import { asc, inArray, sql, type SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText, timestamp as pgTimestamp } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
@@ -294,10 +294,14 @@ describe('buildFilterConditions', () => {
   });
 });
 
+/** The attributes an item publishes, which is what a permit list declares its filters off. */
+const itemAttributes = z.object({ name: z.string(), price: z.number(), deletedAt: z.string().nullable() });
+const item = permitsFor(itemAttributes);
+
 describe('a parsed wire query is the finder options', () => {
   const permits = {
     sortable: ['name', 'price'],
-    filterable: { name: { operators: ['equals'] } },
+    filterable: { ...item.filter('name', ['equals']) },
     include: ['author'],
     filterItem: filterValueSchema,
   } as const;
@@ -343,9 +347,9 @@ describe('the wire spelling carries every operator shape this vocabulary defines
   // the first real query, so all four value shapes are asserted here.
   const permits = {
     filterable: {
-      name: { operators: ['equals', 'contains'] },
-      price: { operators: ['in', 'between', 'gt'], type: z.coerce.number() },
-      deletedAt: { operators: ['isNull', 'isNotNull'] },
+      ...item.filter('name', ['equals', 'contains']),
+      ...item.filter('price', ['in', 'between', 'gt']),
+      ...item.filter('deletedAt', ['isNull', 'isNotNull']),
     },
     include: ['author'],
     filterItem: filterValueSchema,
