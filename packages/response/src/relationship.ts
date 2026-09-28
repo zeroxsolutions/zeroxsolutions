@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { ZodObject, ZodType } from 'zod';
-import { metaSchema, resourceIdentifierSchema, resourceLinksSchema } from './primitives.js';
+import { metaSchema, relationshipLinksSchema, resourceIdentifierSchema } from './primitives.js';
 import type { LoadedRows, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
 
 /**
@@ -95,11 +95,15 @@ export function toMany<const R extends RelatedResource<never>, C = ContextOf<R>>
 /** The linkage schema for one relationship, pinned to the related `type` so a wrong type fails the parse. */
 export function relationshipSchema<C>(def: RelationshipDef<C>): ZodType {
   const identifier = resourceIdentifierSchema.extend({ type: z.literal(def.related().type) });
-  return z.object({
-    data: (def.cardinality === 'one' ? identifier.nullable() : z.array(identifier)).optional(),
-    links: resourceLinksSchema.optional(),
-    meta: metaSchema.optional(),
-  });
+  return z
+    .object({
+      data: (def.cardinality === 'one' ? identifier.nullable() : z.array(identifier)).optional(),
+      links: relationshipLinksSchema.optional(),
+      meta: metaSchema.optional(),
+    })
+    .refine((relationship) => Object.keys(relationship).length > 0, {
+      message: 'A relationship object carries links, data or meta.',
+    });
 }
 
 /** The `relationships` member for a whole resource - one key per declaration, absent when it declares none. */

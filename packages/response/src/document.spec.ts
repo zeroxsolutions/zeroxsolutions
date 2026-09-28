@@ -110,3 +110,43 @@ describe('two resources naming each other', () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe('the document schemas read the standard as written', () => {
+  const one = { type: 'students', id: 's1', attributes: { displayName: 'A', gradeLevel: 1 } };
+  const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
+  const withRelationship = jsonApiResource('members', z.object({ name: z.string() }), {
+    relationships: { org: toOne(() => orgs, (row) => row.org) },
+  });
+  const memberRow = { type: 'members', id: 'm1', attributes: { name: 'A' } };
+
+  it('refuses a data document that also carries errors', () => {
+    expect(students.document.safeParse({ data: one, errors: [{ code: 'x' }] }).success).toBe(false);
+  });
+
+  it('reads a resource object with no attributes member', () => {
+    expect(students.document.safeParse({ data: { type: 'students', id: 's1' } }).success).toBe(true);
+  });
+
+  it('reads jsonapi.ext and jsonapi.profile', () => {
+    const jsonapi = { version: '1.1', ext: ['https://example.com/e'], profile: ['https://example.com/p'] };
+    expect(students.document.parse({ data: one, jsonapi }).jsonapi).toEqual(jsonapi);
+  });
+
+  it('reads a top-level describedby link', () => {
+    const links = { self: '/s/s1', describedby: '/openapi.json' };
+    expect(students.document.parse({ data: one, links }).links).toEqual(links);
+  });
+
+  it('reads pagination links on a relationship', () => {
+    const relationship = { links: { related: '/s/s1/org', next: '/s/s1/org?page[offset]=20' } };
+    expect(
+      withRelationship.resourceObject.safeParse({ ...memberRow, relationships: { org: relationship } }).success,
+    ).toBe(true);
+  });
+
+  it('refuses a relationship object that carries none of links, data and meta', () => {
+    expect(withRelationship.resourceObject.safeParse({ ...memberRow, relationships: { org: {} } }).success).toBe(
+      false,
+    );
+  });
+});

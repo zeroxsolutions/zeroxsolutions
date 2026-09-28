@@ -27,6 +27,10 @@ describe('errorDocumentSchema', () => {
 
     expect(errorDocumentSchema.parse(document)).toStrictEqual(document);
   });
+
+  it('refuses an error document that also carries data', () => {
+    expect(errorDocumentSchema.safeParse({ errors: [{ code: 'x' }], data: null }).success).toBe(false);
+  });
 });
 
 describe('an error object', () => {

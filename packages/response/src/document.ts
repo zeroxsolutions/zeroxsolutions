@@ -5,6 +5,7 @@ import {
   metaSchema,
   paginationLinksSchema,
   resourceLinksSchema,
+  topLevelLinksSchema,
   type JsonApiObject,
   type Meta,
   type PaginationLinks,
@@ -58,7 +59,7 @@ export function resourceObjectSchema<C>(
   return z.object({
     type: z.literal(type),
     id: z.string(),
-    attributes,
+    attributes: attributes.optional(),
     ...(linkage ? { relationships: linkage.optional() } : {}),
     links: resourceLinksSchema.optional(),
     meta: metaSchema.optional(),
@@ -85,24 +86,31 @@ function includedSchema<C>(root: RelatedResource<C>): ZodType {
  * `A` is asserted rather than inferred: the schema is assembled from a relationship graph reached
  * through thunks, so nothing static carries the attribute type, and a client typing a route off this
  * schema would otherwise read every member as `unknown`.
+ *
+ * Strict at the top level: the standard forbids any top-level member beyond these (extension members
+ * aside), which is what refuses a `data` document that also carries `errors`.
  */
 export function resourceDocumentSchema<A = unknown, C = unknown>(
   root: RelatedResource<C>,
 ): ZodType<ResourceDocument<A>> {
-  return z.object({
+  return z.strictObject({
     data: root.resourceObject,
     included: includedSchema(root).optional(),
-    links: resourceLinksSchema.optional(),
+    links: topLevelLinksSchema.optional(),
     meta: metaSchema.optional(),
     jsonapi: jsonApiObjectSchema.optional(),
   }) as unknown as ZodType<ResourceDocument<A>>;
 }
 
-/** The document for a COLLECTION - the same members, with `data` an array and paginated `links`. */
+/**
+ * The document for a COLLECTION - the same members, with `data` an array and paginated `links`.
+ *
+ * Strict at the top level for the same reason as {@link resourceDocumentSchema}.
+ */
 export function collectionDocumentSchema<A = unknown, C = unknown>(
   root: RelatedResource<C>,
 ): ZodType<CollectionDocument<A>> {
-  return z.object({
+  return z.strictObject({
     data: z.array(root.resourceObject),
     included: includedSchema(root).optional(),
     links: paginationLinksSchema.optional(),
