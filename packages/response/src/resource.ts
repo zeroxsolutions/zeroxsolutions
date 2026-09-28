@@ -1,4 +1,5 @@
 import { Relator } from 'ts-japi';
+import { z } from 'zod';
 import type { output, ZodObject, ZodType } from 'zod';
 import {
   collectionDocumentSchema,
@@ -8,6 +9,7 @@ import {
   type ResourceDocument,
 } from './document.js';
 import { loadedRelated, loadIncludedRows } from './document-load.js';
+import { isMemberName } from './member-name.js';
 import { loadContext, type LoadContextArguments, type RelatedResource, type RelationshipDef } from './relationship.js';
 import {
   assertRowId,
@@ -91,6 +93,64 @@ function shapeKey(requested: RequestedDocumentShape | undefined): string {
   return JSON.stringify([requested?.fields ?? null, requested?.include ?? null]);
 }
 
+/** A relationship map's own names, and none where the map is the empty default. */
+type RelationshipName<R> = string extends keyof R ? never : keyof R & string;
+
+/**
+ * `never` where a name breaks the standard's one field namespace (an attribute or relationship named `type` or `id`,
+ * or a name that is both), which turns the declaring call into a compile error.
+ */
+type FieldNamespace<A extends ZodObject, R> = [
+  (keyof A['shape'] & string & ('type' | 'id' | RelationshipName<R>)) | (RelationshipName<R> & ('type' | 'id')),
+] extends [never]
+  ? unknown
+  : never;
+
+/** Steps past the wrappers that change presence, not shape, as a declaration's schemas nest. */
+function membersOf(schema: ZodType): ZodType[] {
+  const def = schema.def as { type: string; innerType?: ZodType; element?: ZodType; options?: ZodType[] };
+  if (def.innerType) return membersOf(def.innerType);
+  if (def.type === 'array' && def.element) return membersOf(def.element);
+  if (def.type === 'union' && def.options) return def.options.flatMap(membersOf);
+  return [schema];
+}
+
+/** Every member name an attribute schema declares, at every depth. */
+function memberNames(schema: ZodType): string[] {
+  return membersOf(schema).flatMap((member) =>
+    member instanceof z.ZodObject
+      ? Object.entries(member.shape as Record<string, ZodType>).flatMap(([name, inner]) => [name, ...memberNames(inner)])
+      : [],
+  );
+}
+
+/**
+ * @throws Error on a type or member name the standard does not allow, a name outside the one field namespace, or an
+ *   attribute that republishes a relationship's own reference as a foreign key
+ */
+function assertDeclaration(
+  type: string,
+  attributes: ZodObject,
+  // Only `cardinality` is read here; the full `RelationshipDef<C, R>` is contravariant in `C` through its
+  // optional `load`, which makes a map typed with concrete C/R fail against one typed `any`/`any`.
+  relationships: Readonly<Record<string, Pick<RelationshipDef<never, never>, 'cardinality'>>>,
+): void {
+  if (!isMemberName(type)) throw new Error(`"${type}" is not a legal JSON:API type.`);
+  const attributeNames = Object.keys(attributes.shape);
+  for (const name of [...memberNames(attributes), ...Object.keys(relationships)]) {
+    if (!isMemberName(name)) throw new Error(`"${name}" is not a legal JSON:API member name on "${type}".`);
+  }
+  for (const name of [...attributeNames, ...Object.keys(relationships)]) {
+    if (name === 'type' || name === 'id') throw new Error(`"${type}" cannot declare a field named "${name}".`);
+  }
+  for (const [name, def] of Object.entries(relationships)) {
+    if (attributeNames.includes(name)) throw new Error(`"${type}" declares "${name}" as an attribute and a relationship.`);
+    const keys = def.cardinality === 'one' ? [`${name}Id`, `${name}_id`] : [`${name}Ids`, `${name}_ids`];
+    const foreignKey = keys.find((key) => attributeNames.includes(key));
+    if (foreignKey) throw new Error(`"${type}" publishes "${foreignKey}"; the "${name}" relationship already carries it.`);
+  }
+}
+
 /** Declares a JSON:API resource type - its `type`, the schema of its `attributes`, and its relationships. */
 export function jsonApiResource<
   const T extends string,
@@ -98,10 +158,11 @@ export function jsonApiResource<
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- same bound as JsonApiResource's own R; never/unknown fail it there for the same reason. */
   const R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, never>>,
   C = ContextOfRelationships<R>,
->(type: T, attributes: A, options: ResourceOptions<R> = {}): JsonApiResource<A, C, T, R> {
+>(type: T, attributes: A & FieldNamespace<A, R>, options: ResourceOptions<R> = {}): JsonApiResource<A, C, T, R> {
   // Safe: when `relationships` is omitted, R is inferred as its own empty-relationships default above,
   // which `{}` already satisfies.
   const relationships = (options.relationships ?? {}) as R;
+  assertDeclaration(type, attributes, relationships);
   // The attribute keys ARE the projection, so a row member the schema does not declare never reaches the wire.
   const projection = Object.fromEntries(Object.keys(attributes.shape).map((name) => [name, 1] as const));
   const serializers = new Map<string, ResourceSerializer>();

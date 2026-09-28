@@ -131,3 +131,55 @@ describe('two resources naming each other', () => {
     expect(classes.document.safeParse(doc).success).toBe(true);
   });
 });
+
+describe('a declaration the standard does not allow', () => {
+  const orgsRef = (): typeof orgs => orgs;
+
+  // A name built from a runtime variable types as a wide index signature, which the field-namespace guard
+  // (rightly) cannot prove safe at compile time; `as never` reaches the runtime check these cases exercise.
+  it.each(['type', 'id'])('throws on an attribute named %p', (name) => {
+    expect(() => jsonApiResource('things', z.object({ [name]: z.string() }) as never)).toThrow(name);
+  });
+
+  it('throws on a relationship named id', () => {
+    expect(() =>
+      jsonApiResource('things', z.object({}) as never, { relationships: { id: toOne(orgsRef, () => null) } }),
+    ).toThrow('id');
+  });
+
+  it('throws on an attribute and a relationship sharing a name', () => {
+    expect(() =>
+      jsonApiResource('things', z.object({ org: z.string() }) as never, {
+        relationships: { org: toOne(orgsRef, () => null) },
+      }),
+    ).toThrow('org');
+  });
+
+  it.each(['a.b', '-a', 'a-', '', 'a/b'])('throws on the member name %p at any depth', (name) => {
+    expect(() => jsonApiResource('things', z.object({ outer: z.object({ [name]: z.string() }) }))).toThrow();
+  });
+
+  it('throws on a type that is not a member name', () => {
+    expect(() => jsonApiResource('bad.type', z.object({}))).toThrow('bad.type');
+  });
+
+  it.each([
+    ['orgId', 'one'],
+    ['org_id', 'one'],
+    ['orgIds', 'many'],
+    ['org_ids', 'many'],
+  ] as const)('throws on the foreign-key attribute %p beside its relationship', (attribute, cardinality) => {
+    const relationship = cardinality === 'one' ? toOne(orgsRef, () => null) : toMany(orgsRef, () => []);
+    expect(() =>
+      jsonApiResource('things', z.object({ [attribute]: z.string() }) as never, {
+        relationships: { org: relationship },
+      }),
+    ).toThrow(attribute);
+  });
+
+  it('accepts a space, a hyphen and an underscore inside a name', () => {
+    expect(() =>
+      jsonApiResource('things', z.object({ 'a b': z.string(), 'a-b': z.string(), a_b: z.string() })),
+    ).not.toThrow();
+  });
+});
