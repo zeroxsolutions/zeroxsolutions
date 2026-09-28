@@ -8,6 +8,7 @@ export {
   type JsonApiResponse,
   type RetryAfterHeader,
 } from './api-response.js';
+export { createdResponse } from './created-response.js';
 export type { CollectionDocument, Relationship, ResourceDocument, ResourceObject } from './document.js';
 export * from './document-graph.js';
 export { declaredDocumentShape } from './document-shape.js';
