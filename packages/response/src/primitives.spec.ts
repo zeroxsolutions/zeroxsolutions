@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { linkSchema, paginationLinksSchema } from './primitives.js';
+import {
+  countedCollectionMetaSchema,
+  linkSchema,
+  offsetPaginationLinksSchema,
+  paginationLinksSchema,
+} from './primitives.js';
 
 /**
  * The three forms JSON:API v1.1 permits a link value to take, and every member its link object may carry.
@@ -60,5 +65,35 @@ describe('paginationLinksSchema', () => {
     const links = { self: '/c?p=1', first: '/c?p=0', prev: '/c?p=0', next: '/c?p=2', last: '/c?p=9' };
 
     expect(paginationLinksSchema.parse(links)).toEqual(links);
+  });
+});
+
+describe('countedCollectionMetaSchema', () => {
+  it('accepts a count of zero', () => {
+    expect(countedCollectionMetaSchema.safeParse({ total: 0 }).success).toBe(true);
+  });
+
+  it.each([-1, 1.5, '3'])('refuses %s as a total', (total) => {
+    expect(countedCollectionMetaSchema.safeParse({ total }).success).toBe(false);
+  });
+});
+
+describe('offsetPaginationLinksSchema', () => {
+  // The literal shape `collectionLinks` (@zeroxsolutions/query) returns for a single page.
+  const singlePage = { self: '/v1/places', first: '/v1/places', prev: null, next: null, last: '/v1/places' };
+
+  it('accepts a single page, whose prev and next are null', () => {
+    expect(offsetPaginationLinksSchema.safeParse(singlePage).success).toBe(true);
+  });
+
+  it('refuses a link object where a string is declared', () => {
+    expect(
+      offsetPaginationLinksSchema.safeParse({ ...singlePage, next: { href: '/v1/places?page[offset]=20' } }).success,
+    ).toBe(false);
+  });
+
+  it('refuses a page with no last link, which offset paging always knows', () => {
+    const { last: _last, ...withoutLast } = singlePage;
+    expect(offsetPaginationLinksSchema.safeParse(withoutLast).success).toBe(false);
   });
 });

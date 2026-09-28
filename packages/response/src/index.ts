@@ -35,6 +35,7 @@ export {
   type ResolvedError,
 } from './errors/index.js';
 export { JSON_API_MEDIA_TYPE } from './media-type.js';
+export { countedCollectionMetaSchema, offsetPaginationLinksSchema } from './primitives.js';
 export type {
   JsonApiObject,
   Link,
