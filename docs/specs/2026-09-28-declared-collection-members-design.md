@@ -44,7 +44,7 @@ second copy of what this package builds.
 
 ```ts
 // src/api-response.ts
-export function listResponse<A extends ZodObject, C, M extends ZodObject = never, L extends ZodObject = never>(
+export function listResponse<A extends ZodObject, C, M extends ZodType<Meta> = never, L extends ZodType<PaginationLinks> = never>(
   description: string,
   resource: JsonApiResource<A, C>,
   members?: { meta?: M; links?: L },
@@ -57,8 +57,8 @@ The `...` stands for the declared members' output types. The plan writes out the
   declared stays as it is today (`metaSchema.optional()`, `paginationLinksSchema.optional()`). Every
   existing call therefore compiles and publishes the same thing it did before, so the change is
   additive.
-- **`meta` must be a `ZodObject` whose output is assignable to `Meta`, and `links` one whose output is
-  assignable to `PaginationLinks`.** A `links` schema with a key the standard does not define, such as
+- **`meta` must be a zod schema whose output is assignable to `Meta`, and `links` one whose output is
+  assignable to `PaginationLinks`** (`ZodType<Meta>`, `ZodType<PaginationLinks>`). A `links` schema with a key the standard does not define, such as
   `nextPage`, fails to compile at the call.
 - **`meta` is not made strict.** The schema the route passes lists the members that route promises to
   send. `listResponse` adds no rule of its own on top of it.
