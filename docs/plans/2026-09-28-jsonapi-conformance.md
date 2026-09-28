@@ -276,7 +276,7 @@ drop an empty relationship object from `relationships` in `serialize.ts`'s `stam
 - [ ] **Step 5: Commit**
 
 Paths: the four source files and the two spec files. Message:
-`fix(response)!: read the document members the standard defines, and only those`, with the trailer
+`fix(response)!: read only the document members the standard defines`, with the trailer
 `BREAKING CHANGE: a data document carrying errors, an error document carrying data, and an empty relationship object are refused.`
 
 ### Task 3: A primary resource never repeats in `included` (R1)
@@ -1475,7 +1475,7 @@ object for its attributes where the spec has none. A literal passed only to `gua
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Message:
-  `feat(query)!: declare relationship filters from the resource, and every schema filter through permitsFor`,
+  `feat(query)!: declare relationship and schema filters via permitsFor`,
   trailer
   `BREAKING CHANGE: collectionQuerySchema no longer compiles over a hand-written filterable; declare it with permitsFor(...).filter or .relationship.`
 
@@ -1656,7 +1656,7 @@ body sent without one, an extension outside the supported set is a 415 or 406, a
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Message:
-  `fix(jsonapi)!: negotiate extensions, weights, wildcards and Content-Type as JSON:API states`, trailer
+  `fix(jsonapi)!: negotiate ext, q, wildcards and content-type per spec`, trailer
   `BREAKING CHANGE: a Content-Type wildcard or a missing Content-Type is 415; an unsupported ext is 415 or 406; a wildcard no longer hides modified JSON:API Accept members; q=0 refuses a member.`
 
 ## Package `db`
@@ -1844,7 +1844,7 @@ const kept = err instanceof HTTPException && err.res
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS. Task 19's case now passes too.
 
 - [ ] **Step 5: Commit Task 19**, then this task. Paths for this one: `error-handler.ts` and the spec, whose Task 19
-  hunk is already committed. Message: `feat(server)!: name the challenge on a 401 and keep a thrown response's headers`,
+  hunk is already committed. Message: `feat(server)!: challenge a 401 and keep a thrown response's headers`,
   trailer `BREAKING CHANGE: createErrorHandler requires authenticationChallenge.`
 
 ### Task 21: Only a JSON:API body is labelled JSON:API, a body without Content-Type is 415, and an unmatched route answers an error document (S4, S8)
@@ -1969,7 +1969,7 @@ Export `errorObjectByStatus` from `error-handler.ts` (not from the index), and a
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Message:
-  `fix(server)!: label only a JSON:API body, refuse a body without a type, answer unmatched routes`, trailer
+  `fix(server)!: label only json:api bodies and answer unmatched routes`, trailer
   `BREAKING CHANGE: a body with no Content-Type is 415, and a response of another media type keeps its own header.`
 
 ### Task 22: An error source points at something that exists, and an unknown query key is its own 400 (S7, S9)
@@ -2067,7 +2067,7 @@ Update the hook's doc comment: a pointer names what exists, and a route's query 
 - [ ] **Step 4: Run the package, both targets.** Existing cases asserting pointer `/name` for a missing `name` now
   contradict the spec. They change to the parent pointer.
 
-- [ ] **Step 5: Commit.** Message: `fix(server)!: point an error source at what exists, and name each unknown query key`,
+- [ ] **Step 5: Commit.** Message: `fix(server)!: point error sources at what exists, name unknown keys`,
   trailer
   `BREAKING CHANGE: a missing member points at its parent; a whole-target issue carries pointer "" for a body and no source otherwise; an unrecognized query key is its own 400.`
 
