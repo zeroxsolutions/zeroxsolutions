@@ -17,8 +17,8 @@ const LIMIT = /^[1-9]\d*$/u;
 
 /**
  * Reads `page[offset]` (a decimal integer from 0) and `page[limit]` (from 1). Any other text is refused rather than
- * read as the default, which would answer a page the client did not ask for. A `limit` past `maxLimit` is clamped,
- * and the document's `meta.page` states the one used.
+ * read as the default, which would answer a page the client did not ask for. A `limit` past `maxLimit` is clamped to
+ * it without an error, and `collectionLinks` steps its links by the limit used.
  *
  * @throws {@link QueryNotPermitted} naming the member that is not such an integer
  */
