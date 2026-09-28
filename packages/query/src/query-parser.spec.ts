@@ -267,6 +267,20 @@ describe('parseCollectionQuery', () => {
     expect(refusal({ 'fields[links][x]': 'a' }).parameter).toBe('fields[links][x]');
   });
 
+  describe('a family the endpoint does not support', () => {
+    it.each([{ include: '' }, { include: 'owner' }])('refuses include %p where nothing is includable', (raw) => {
+      expect(() => parseCollectionQuery(raw, { ...permits, include: [] })).toThrow(QueryNotPermitted);
+    });
+
+    it.each([{ sort: '' }, { sort: 'name' }])('refuses sort %p where nothing is sortable', (raw) => {
+      expect(() => parseCollectionQuery(raw, { ...permits, sortable: [] })).toThrow(QueryNotPermitted);
+    });
+
+    it('keeps an empty include as a request for a compound document where include is supported', () => {
+      expect(parse({ include: '' }).include).toEqual([]);
+    });
+  });
+
   it('validates each condition against a caller-supplied vocabulary when one is given', () => {
     const strictPermits = {
       filterable: { name: { operators: ['equals'] } },

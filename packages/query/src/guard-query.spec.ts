@@ -5,13 +5,15 @@ import type { FilterTree, RawFilterCondition } from './filter.js';
 
 const condition = (field: string): RawFilterCondition => ({ field, operator: 'equals', value: 'x' });
 
+// `include` stays absent: these bounds cases exercise the filter tree, not the include family, and a permit-list
+// that never mentions `include` now refuses one that is merely present (Q3) - `undefined` is what an unsent
+// parameter reads as.
 const parsed = (filter: FilterTree<RawFilterCondition>[]): ParsedCollectionQuery => ({
   offset: 0,
   limit: 20,
   sort: [],
   filter,
   fields: {},
-  include: [],
 });
 
 const group = (
@@ -104,6 +106,10 @@ describe('guardResourceQuery', () => {
 
   it('permits nothing when the permit-list is omitted', () => {
     expect(() => guardResourceQuery({ fields: {}, include: ['subject'] })).toThrow(QueryNotPermitted);
+  });
+
+  it('refuses an include on a read-one that permits none', () => {
+    expect(() => guardResourceQuery({ fields: {}, include: [] }, {})).toThrow(QueryNotPermitted);
   });
 });
 

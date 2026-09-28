@@ -119,6 +119,10 @@ function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits
     fields[type] ??= [...names];
   }
 
+  if (parsed.include !== undefined && include.length === 0) {
+    throw refuse('include', 'This endpoint does not support include.');
+  }
+
   for (const path of parsed.include ?? []) {
     if (!include.includes(path)) {
       throw refuse('include', `Including "${path}" is not supported.`);

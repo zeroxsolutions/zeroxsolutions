@@ -113,6 +113,10 @@ export function parseCollectionQuery(
         throw new QueryNotPermitted(first, `The query parameter "${first}" cannot be processed.`);
     }
 
+    if (raw['sort'] !== undefined && (permits.sortable ?? []).length === 0) {
+      throw new QueryNotPermitted('sort', 'This endpoint does not support sort.');
+    }
+
     let filter;
     try {
         filter = parseFilterTree(raw);
