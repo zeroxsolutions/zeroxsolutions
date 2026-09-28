@@ -38,14 +38,14 @@ const { offset, limit, sort, filter } = c.req.valid('query'); // already narrowe
 The schema pipes through the guard, so there is no second call to remember and no way to read the
 query while skipping the permit-list.
 
-`collectionLinks` answers the same query back as the five links a page carries, each the caller's own
-query at a different offset - so the filter, sort and fieldset that produced the page ride along, and
-the page a collection has none of is `null` rather than a link to itself.
+`collectionLinks` repeats the request as the client sent it, each of the five links the same request
+with only `page[offset]` changed - so a filter, sort, fieldset or computed field the client asked for
+rides along unchanged, and the page a collection has none of is `null` rather than a link to itself.
 
 ```ts
 import { collectionLinks } from '@zeroxsolutions/query';
 
-const links = collectionLinks(c.req.path, query, total); // { self, first, prev, next, last }
+const links = collectionLinks(c.req.path, c.req.query(), { offset: query.offset, limit: query.limit }, total); // { self, first, prev, next, last }
 ```
 
 A read-one has no page to walk and no ordering over one row, so `resourceQuerySchema` declares the
