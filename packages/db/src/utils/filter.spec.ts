@@ -1,7 +1,7 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { type ClientFilterCondition, type SortField } from '@zeroxsolutions/query';
 import { collectionQuerySchema, permitsFor, renderCollectionQuery } from '@zeroxsolutions/query';
-import { asc, inArray, sql, type SQL } from 'drizzle-orm';
+import { asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText, timestamp as pgTimestamp } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
 import {
@@ -19,6 +19,7 @@ import { POSTGRES_IMAGE } from '../testing/postgres-image.js';
 import {
   buildFilterConditions,
   buildOrderBy,
+  columnResolver,
   filterValueSchema,
   UnknownQueryField,
   type FilterNode,
@@ -544,5 +545,36 @@ describe('resolvers', () => {
       });
       expect((await repository.findAll(where)).map((row) => row.name)).toEqual(['beta']);
     });
+  });
+});
+
+describe('columnResolver', () => {
+  // `tag` stands in for a foreign-key column: `pgItems` holds no relationship, but the resolver only
+  // ever compares a column to an id, which any text column exercises the same way.
+  const resolve = columnResolver(pgItems.tag);
+
+  /**
+   * What a condition compiles to against a real dialect - `toEqual` on the `SQL` drizzle returns compares
+   * private query-builder state, which two conditions built the same way do not share.
+   */
+  function rendered(condition: SQL | undefined): { sql: string; params: unknown[] } | undefined {
+    return condition && postgres.select().from(pgItems).where(condition).toSQL();
+  }
+
+  it('answers equals on the column', () => {
+    expect(rendered(resolve({ field: 'tag', operator: 'equals', value: 'a' }))).toEqual(
+      rendered(eq(pgItems.tag, 'a')),
+    );
+  });
+
+  it('answers in on the column, and no condition for an empty list', () => {
+    expect(rendered(resolve({ field: 'tag', operator: 'in', value: ['a', 'b'] }))).toEqual(
+      rendered(inArray(pgItems.tag, ['a', 'b'])),
+    );
+    expect(resolve({ field: 'tag', operator: 'in', value: [] })).toBeUndefined();
+  });
+
+  it('throws on any other operator, which no relationship filter grants', () => {
+    expect(() => resolve({ field: 'tag', operator: 'gt', value: 'a' })).toThrow('gt');
   });
 });
