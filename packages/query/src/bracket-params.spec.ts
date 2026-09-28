@@ -91,6 +91,12 @@ describe('unprocessableQueryParams in the page family', () => {
   });
 });
 
+describe('unprocessableQueryParams and a malformed fieldset key', () => {
+  it.each(['fields', 'fields[]', 'fields[a][b]', 'fields[a.b]'])('names the malformed fieldset key %p', (name) => {
+    expect(unprocessableQueryParams([name])).toEqual([name]);
+  });
+});
+
 describe('parseBracketFamily', () => {
   it('decomposes one segment', () => {
     expect(parseBracketFamily({ 'filter[status]': 'active' }, 'filter')).toEqual({

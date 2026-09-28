@@ -263,6 +263,10 @@ describe('parseCollectionQuery', () => {
     });
   });
 
+  it('refuses a malformed fieldset key', () => {
+    expect(refusal({ 'fields[links][x]': 'a' }).parameter).toBe('fields[links][x]');
+  });
+
   it('validates each condition against a caller-supplied vocabulary when one is given', () => {
     const strictPermits = {
       filterable: { name: { operators: ['equals'] } },
