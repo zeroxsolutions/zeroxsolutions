@@ -1,3 +1,40 @@
+## 0.14.0 (2026-09-28)
+
+### 🚀 Features
+
+- **response:** answer a created resource with its location ([e9c0086](https://github.com/zeroxsolutions/zeroxsolutions/commit/e9c0086))
+- ⚠️  **response:** refuse a declaration the standard's field rules forbid ([30e6b77](https://github.com/zeroxsolutions/zeroxsolutions/commit/30e6b77))
+
+### 🩹 Fixes
+
+- ⚠️  **response:** walk a pipe's input when checking member names ([0949d22](https://github.com/zeroxsolutions/zeroxsolutions/commit/0949d22))
+- **response:** match link types to their schemas ([0f7c79b](https://github.com/zeroxsolutions/zeroxsolutions/commit/0f7c79b))
+- ⚠️  **response:** refuse a resource id that is not a string ([57f60ab](https://github.com/zeroxsolutions/zeroxsolutions/commit/57f60ab))
+- **response:** keep a primary resource out of included ([c38859f](https://github.com/zeroxsolutions/zeroxsolutions/commit/c38859f))
+- ⚠️  **response:** read only the document members the standard defines ([fc5c51a](https://github.com/zeroxsolutions/zeroxsolutions/commit/fc5c51a))
+- ⚠️  **response:** refuse an error object that carries no member ([7d888ed](https://github.com/zeroxsolutions/zeroxsolutions/commit/7d888ed))
+
+### ⚠️  Breaking Changes
+
+- **response:** walk a pipe's input when checking member names  ([0949d22](https://github.com/zeroxsolutions/zeroxsolutions/commit/0949d22))
+  a nested attribute member name that breaks the
+  standard's member-name rule, and sits behind a .transform() or
+  .pipe(), now throws at jsonApiResource's own declaration where it
+  previously passed unchecked.
+- **response:** refuse a declaration the standard's field rules forbid  ([30e6b77](https://github.com/zeroxsolutions/zeroxsolutions/commit/30e6b77))
+  jsonApiResource throws, and fails to compile, on a field named type or id, a name shared by an attribute and a relationship, an illegal member name, or a foreign-key attribute beside its relationship.
+- **response:** refuse a resource id that is not a string  ([57f60ab](https://github.com/zeroxsolutions/zeroxsolutions/commit/57f60ab))
+  Row['id'] is typed string, and serializing a row, embedded row or foreign key whose id is not a string throws TypeError.
+- **response:** read only the document members the standard defines  ([fc5c51a](https://github.com/zeroxsolutions/zeroxsolutions/commit/fc5c51a))
+  a data document carrying errors, an error document carrying data, and an empty relationship object are refused.
+- **response:** refuse an error object that carries no member  ([7d888ed](https://github.com/zeroxsolutions/zeroxsolutions/commit/7d888ed))
+  toErrorDocument throws on an empty error object.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.13.0 (2026-09-27)
 
 ### 🚀 Features

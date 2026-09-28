@@ -1,3 +1,35 @@
+## 0.4.0 (2026-09-28)
+
+### 🚀 Features
+
+- ⚠️  **server:** challenge a 401 and keep a thrown response's headers ([e252634](https://github.com/zeroxsolutions/zeroxsolutions/commit/e252634))
+- ⚠️  **server:** answer a refused query as 400 with its parameter ([61ffe94](https://github.com/zeroxsolutions/zeroxsolutions/commit/61ffe94))
+
+### 🩹 Fixes
+
+- **server:** name the challenge on every 401 ([0a0b2af](https://github.com/zeroxsolutions/zeroxsolutions/commit/0a0b2af))
+- ⚠️  **server:** point error sources at what exists, name unknown keys ([44d2116](https://github.com/zeroxsolutions/zeroxsolutions/commit/44d2116))
+- ⚠️  **server:** label only json:api bodies and answer unmatched routes ([a6d3a08](https://github.com/zeroxsolutions/zeroxsolutions/commit/a6d3a08))
+
+### ⚠️  Breaking Changes
+
+- **server:** point error sources at what exists, name unknown keys  ([44d2116](https://github.com/zeroxsolutions/zeroxsolutions/commit/44d2116))
+  a missing member points at its parent; a whole-target
+  issue carries pointer "" for a body and no source otherwise; an
+  unrecognized query key is its own 400.
+- **server:** label only json:api bodies and answer unmatched routes  ([a6d3a08](https://github.com/zeroxsolutions/zeroxsolutions/commit/a6d3a08))
+  a body with no Content-Type is 415, and a response of
+  another media type keeps its own header.
+- **server:** challenge a 401 and keep a thrown response's headers  ([e252634](https://github.com/zeroxsolutions/zeroxsolutions/commit/e252634))
+  createErrorHandler requires authenticationChallenge.
+- **server:** answer a refused query as 400 with its parameter  ([61ffe94](https://github.com/zeroxsolutions/zeroxsolutions/commit/61ffe94))
+  QueryNotPermitted is answered by the library before resolve, as <namespace>.query_not_permitted.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.3.5 (2026-09-27)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.

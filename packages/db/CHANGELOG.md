@@ -1,3 +1,14 @@
+## 9.2.0 (2026-09-28)
+
+### 🚀 Features
+
+- **db:** resolve a relationship filter against its foreign-key column ([32903ba](https://github.com/zeroxsolutions/zeroxsolutions/commit/32903ba))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 9.1.0 (2026-09-27)
 
 ### 🚀 Features
