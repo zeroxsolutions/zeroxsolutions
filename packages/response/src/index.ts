@@ -35,7 +35,16 @@ export {
   type ResolvedError,
 } from './errors/index.js';
 export { JSON_API_MEDIA_TYPE } from './media-type.js';
-export type { JsonApiObject, Link, Meta, PaginationLinks, ResourceIdentifier, ResourceLinks } from './primitives.js';
+export type {
+  JsonApiObject,
+  Link,
+  Meta,
+  PaginationLinks,
+  RelationshipLinks,
+  ResourceIdentifier,
+  ResourceLinks,
+  TopLevelLinks,
+} from './primitives.js';
 export {
   toMany,
   toOne,

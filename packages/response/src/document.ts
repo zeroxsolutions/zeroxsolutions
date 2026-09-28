@@ -9,15 +9,17 @@ import {
   type JsonApiObject,
   type Meta,
   type PaginationLinks,
+  type RelationshipLinks,
   type ResourceIdentifier,
   type ResourceLinks,
+  type TopLevelLinks,
 } from './primitives.js';
 import { relationshipsSchema, reachableResources, type RelatedResource, type RelationshipDef } from './relationship.js';
 
 /** One relationship as a document carries it - the linkage, plus its own links and meta. */
 export interface Relationship {
   data?: ResourceIdentifier | ResourceIdentifier[] | null;
-  links?: ResourceLinks;
+  links?: RelationshipLinks;
   meta?: Meta;
 }
 
@@ -25,6 +27,8 @@ export interface Relationship {
 export interface ResourceObject<A> {
   type: string;
   id: string;
+  // Required here though {@link resourceObjectSchema} parses it absent: every document THIS house
+  // serializes carries it, and an absent `attributes` is only for a document read off another server.
   attributes: A;
   relationships?: Record<string, Relationship>;
   links?: ResourceLinks;
@@ -35,7 +39,7 @@ export interface ResourceObject<A> {
 export interface ResourceDocument<A> {
   data: ResourceObject<A>;
   included?: ResourceObject<unknown>[];
-  links?: ResourceLinks;
+  links?: TopLevelLinks;
   meta?: Meta;
   jsonapi?: JsonApiObject;
 }
@@ -49,7 +53,12 @@ export interface CollectionDocument<A> {
   jsonapi?: JsonApiObject;
 }
 
-/** Wraps `attributes` into a resource object - `{ type, id, attributes, relationships?, links?, meta? }`. */
+/**
+ * Wraps `attributes` into a resource object - `{ type, id, attributes?, relationships?, links?, meta? }`.
+ *
+ * `attributes` parses as absent here, unlike {@link ResourceObject}'s own required member: this schema
+ * also validates a document read off another server, which may publish a resource with none.
+ */
 export function resourceObjectSchema<C>(
   type: string,
   attributes: ZodObject,

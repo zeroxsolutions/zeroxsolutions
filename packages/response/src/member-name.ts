@@ -6,7 +6,13 @@ const MIDDLE = '\\-_ ';
 
 const MEMBER_NAME = new RegExp(`^[${GLOBAL}](?:[${GLOBAL}${MIDDLE}]*[${GLOBAL}])?$`, 'u');
 
-/** Whether a string is a legal JSON:API member name. */
+/**
+ * Whether a string is a legal JSON:API member name.
+ *
+ * Copied rather than imported at `packages/query/src/bracket-params.ts`'s own `isMemberName`: this
+ * package may not import `@zeroxsolutions/query` (nor the reverse), so each side of that boundary
+ * keeps its own copy of the one rule instead.
+ */
 export function isMemberName(name: string): boolean {
   return MEMBER_NAME.test(name);
 }

@@ -44,6 +44,8 @@ export type ResourceLinks = z.infer<typeof resourceLinksSchema>;
 
 /** A document's own top-level `self`/`related`, plus the description of the document itself. */
 export const topLevelLinksSchema = resourceLinksSchema.extend({ describedby: linkSchema.optional() });
+/** A single-resource document's top-level links - inferred from {@link topLevelLinksSchema}. */
+export type TopLevelLinks = z.infer<typeof topLevelLinksSchema>;
 
 /** Collection pagination links, plus the description of the document itself. */
 export const paginationLinksSchema = z.object({
@@ -64,6 +66,8 @@ export const relationshipLinksSchema = resourceLinksSchema.extend({
   prev: linkSchema.optional(),
   next: linkSchema.optional(),
 });
+/** A relationship's links - inferred from {@link relationshipLinksSchema}. */
+export type RelationshipLinks = z.infer<typeof relationshipLinksSchema>;
 
 /** A resource identifier object - the `{ type, id }` linkage that points at another resource. */
 export const resourceIdentifierSchema = z.object({ type: z.string(), id: z.string() });
