@@ -58,8 +58,9 @@ The `...` stands for the declared members' output types. The plan writes out the
   existing call therefore compiles and publishes the same thing it did before, so the change is
   additive.
 - **`meta` must be a zod schema whose output is assignable to `Meta`, and `links` one whose output is
-  assignable to `PaginationLinks`** (`ZodType<Meta>`, `ZodType<PaginationLinks>`). A `links` schema with a key the standard does not define, such as
-  `nextPage`, fails to compile at the call.
+  assignable to `PaginationLinks`** (`ZodType<Meta>`, `ZodType<PaginationLinks>`). A `links` schema that shares no key with the standard's, such as
+  `z.object({ nextPage })`, fails to compile at the call. One that adds a key beside a standard one
+  compiles, so the check catches a wrong schema, not every extra key.
 - **`meta` is not made strict.** The schema the route passes lists the members that route promises to
   send. `listResponse` adds no rule of its own on top of it.
 - **`collectionDocumentSchema(root, members?)`** builds the document with the declared members.
