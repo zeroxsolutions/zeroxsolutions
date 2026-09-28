@@ -240,6 +240,29 @@ describe('parseCollectionQuery', () => {
     expect(parse({ 'page[limit]': '500' }).limit).toBe(50);
   });
 
+  describe('a page value it cannot read', () => {
+    it.each([
+      ['page[offset]', 'x'],
+      ['page[offset]', '-1'],
+      ['page[offset]', '1.5'],
+      ['page[offset]', ''],
+      ['page[limit]', '0'],
+      ['page[limit]', '-5'],
+      ['page[limit]', 'ten'],
+      ['page[limit]', '0x10'],
+    ])('refuses %p=%p, naming it', (name, value) => {
+      expect(refusal({ [name]: value }).parameter).toBe(name);
+    });
+
+    it('still clamps a limit past maxLimit', () => {
+      expect(parse({ 'page[limit]': '500' }).limit).toBe(50);
+    });
+
+    it('refuses page[number] rather than answering page one', () => {
+      expect(refusal({ 'page[number]': '2' }).parameter).toBe('page[number]');
+    });
+  });
+
   it('validates each condition against a caller-supplied vocabulary when one is given', () => {
     const strictPermits = {
       filterable: { name: { operators: ['equals'] } },

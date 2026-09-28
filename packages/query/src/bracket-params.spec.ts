@@ -81,6 +81,16 @@ describe('unprocessableQueryParams', () => {
   });
 });
 
+describe('unprocessableQueryParams in the page family', () => {
+  it.each(['page', 'page[number]', 'page[size]', 'page[offset][x]', 'filter'])('names %p', (name) => {
+    expect(unprocessableQueryParams([name])).toEqual([name]);
+  });
+
+  it.each(['page[offset]', 'page[limit]', 'filter[name]', 'filter[f0][condition][path]'])('passes %p', (name) => {
+    expect(unprocessableQueryParams([name])).toEqual([]);
+  });
+});
+
 describe('parseBracketFamily', () => {
   it('decomposes one segment', () => {
     expect(parseBracketFamily({ 'filter[status]': 'active' }, 'filter')).toEqual({
