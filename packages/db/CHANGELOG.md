@@ -1,3 +1,14 @@
+## 9.3.0 (2026-09-28)
+
+### 🚀 Features
+
+- **db:** read a table's relationship names off the schema ([2a8045f](https://github.com/zeroxsolutions/zeroxsolutions/commit/2a8045f))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 9.2.0 (2026-09-28)
 
 ### 🚀 Features
