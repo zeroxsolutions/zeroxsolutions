@@ -387,6 +387,10 @@ const condition = buildFilterConditions({
 `columnResolver` answers `equals` and `in` - the only two operators a relationship filter grants -
 comparing the id against the column it closes over, and throws on any other operator.
 
+- `relationshipsOf(schema, '<table export>')` - the relations the schema declares on that table, as the map
+  `permitsFor(schema, { relationships })` takes, so a relationship filter names a relation the schema holds.
+  Throws on a key that is no table export (a table's SQL name is not one).
+
 ### Order Builder
 
 ```ts
