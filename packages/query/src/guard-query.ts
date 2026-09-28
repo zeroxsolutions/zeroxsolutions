@@ -63,18 +63,20 @@ function assertRequires(
       continue;
     }
     for (const needed of filterable[node.field]?.requires ?? []) {
-      if (!present.has(needed)) throw refuse('filter', `"${node.field}" needs "${needed}" beside it in the same and group.`);
+      if (!present.has(needed)) {
+        throw refuse(node.parameter ?? 'filter', `"${node.field}" needs "${needed}" beside it in the same and group.`);
+      }
     }
   }
 }
 
 /** Reads a value in the type its field declares, member by member - `in` carries a list and `between` a pair. */
-function typeValue(type: ZodType | undefined, value: unknown, field: string): unknown {
+function typeValue(type: ZodType | undefined, value: unknown, field: string, parameter: string): unknown {
   if (type === undefined || value === undefined) return value;
   const read = (member: unknown): unknown => {
     const result = type.safeParse(member);
     if (!result.success) {
-      throw refuse('filter', `"${String(member)}" is not a valid value for "${field}".`);
+      throw refuse(parameter, `"${String(member)}" is not a valid value for "${field}".`);
     }
     return result.data;
   };
@@ -163,22 +165,23 @@ export function guardCollectionQuery(
     }
   }
 
-  const guardCondition = (condition: RawFilterCondition): unknown => {
-    const declared = filterable[condition.field];
+  const guardCondition = (raw: RawFilterCondition): unknown => {
+    const { parameter = 'filter', shorthand: _shorthand, ...leaf } = raw;
+    const declared = filterable[leaf.field];
     if (!declared) {
-      throw refuse('filter', `Filtering by "${condition.field}" is not supported.`);
+      throw refuse(parameter, `Filtering by "${leaf.field}" is not supported.`);
     }
-    if (!declared.operators.includes(condition.operator)) {
-      throw refuse('filter', `Operator "${condition.operator}" is not supported on "${condition.field}".`);
+    if (!declared.operators.includes(leaf.operator)) {
+      throw refuse(parameter, `Operator "${leaf.operator}" is not supported on "${leaf.field}".`);
     }
-    const typed = { ...condition, value: typeValue(declared.type, condition.value, condition.field) };
+    const typed = { ...leaf, value: typeValue(declared.type, leaf.value, leaf.field, parameter) };
     // `isNull` and its kind carry no value; dropping the key keeps a discriminated union parseable.
     if (typed.value === undefined) delete (typed as { value?: unknown }).value;
     if (!permits.filterItem) return typed;
     const read = permits.filterItem.safeParse(typed);
     if (!read.success) {
       // Answered as this package's own error, not zod's, so a transport maps one type, not one per filter schema.
-      throw refuse('filter', `"${condition.operator}" cannot be applied to "${condition.field}" that way.`);
+      throw refuse(parameter, `"${leaf.operator}" cannot be applied to "${leaf.field}" that way.`);
     }
     return read.data as unknown;
   };

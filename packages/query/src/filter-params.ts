@@ -36,6 +36,7 @@ function readCondition(label: string, node: BracketBranch): RawFilterCondition {
     field: asString(path, parameter, '`path`'),
     operator: node['operator'] === undefined ? SHORTHAND_OPERATOR : asString(node['operator'], parameter, '`operator`'),
     value: readValue(node['value']),
+    parameter: `filter[${label}]`,
   };
 }
 
@@ -100,7 +101,7 @@ export function parseFilterTree(raw: Record<string, string | undefined>): Filter
   for (const [label, node] of Object.entries(entries)) {
     if (!isBranch(node)) {
       declared.push({
-        node: { field: label, operator: SHORTHAND_OPERATOR, value: node },
+        node: { field: label, operator: SHORTHAND_OPERATOR, value: node, parameter: `filter[${label}]`, shorthand: true },
         memberOf: undefined,
       });
       continue;

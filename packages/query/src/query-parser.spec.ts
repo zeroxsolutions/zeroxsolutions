@@ -58,6 +58,36 @@ describe('parseCollectionQuery', () => {
     expect(refusal({ sort: 'secret' }).parameter).toBe('sort');
   });
 
+  describe('the parameter a filter refusal names', () => {
+    it('names the shorthand key', () => {
+      expect(refusal({ 'filter[secret]': 'x' }).parameter).toBe('filter[secret]');
+    });
+
+    it('names the long-form label', () => {
+      expect(
+        refusal({
+          'filter[f3][condition][path]': 'name',
+          'filter[f3][condition][operator]': 'gt',
+          'filter[f3][condition][value]': 'x',
+        }).parameter,
+      ).toBe('filter[f3]');
+    });
+
+    it('names the key of a value its type refuses', () => {
+      expect(
+        refusal({
+          'filter[f0][condition][path]': 'price',
+          'filter[f0][condition][operator]': 'gt',
+          'filter[f0][condition][value]': 'abc',
+        }).parameter,
+      ).toBe('filter[f0]');
+    });
+
+    it('carries no parameter member into the guarded condition', () => {
+      expect(parse({ 'filter[name]': 'x' }).filter).toEqual([{ field: 'name', operator: 'equals', value: 'x' }]);
+    });
+  });
+
   describe('refusal before execution', () => {
     it('refuses a sort on an undeclared field', () => {
       expect(refusal({ sort: 'secret' }).message).toContain('secret');
