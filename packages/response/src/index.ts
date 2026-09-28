@@ -9,7 +9,13 @@ export {
   type RetryAfterHeader,
 } from './api-response.js';
 export { createdResponse } from './created-response.js';
-export type { CollectionDocument, Relationship, ResourceDocument, ResourceObject } from './document.js';
+export type {
+  CollectionDocument,
+  CollectionDocumentFor,
+  Relationship,
+  ResourceDocument,
+  ResourceObject,
+} from './document.js';
 export * from './document-graph.js';
 export { declaredDocumentShape } from './document-shape.js';
 export {
@@ -35,6 +41,7 @@ export {
   type ResolvedError,
 } from './errors/index.js';
 export { JSON_API_MEDIA_TYPE } from './media-type.js';
+export { countedCollectionMetaSchema, offsetPaginationLinksSchema } from './primitives.js';
 export type {
   JsonApiObject,
   Link,

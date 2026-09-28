@@ -59,6 +59,26 @@ export const paginationLinksSchema = z.object({
 /** Collection pagination links - inferred from {@link paginationLinksSchema}. */
 export type PaginationLinks = z.infer<typeof paginationLinksSchema>;
 
+/**
+ * The `meta` of a collection that counts its rows: `total` is how many match the read, across every page.
+ *
+ * This is house vocabulary, not the cursor-pagination profile's `meta.page.total`. That profile
+ * describes cursor paging, and this house pages by `page[offset]` and `page[limit]`.
+ */
+export const countedCollectionMetaSchema = z.object({ total: z.number().int().nonnegative() });
+
+/**
+ * The links an offset-paged collection always carries. `first` and `last` always exist under offset
+ * paging, so they are strings; `prev` and `next` are null where there is no such page.
+ */
+export const offsetPaginationLinksSchema = z.object({
+  self: z.string(),
+  first: z.string(),
+  last: z.string(),
+  prev: z.string().nullable(),
+  next: z.string().nullable(),
+});
+
 /** A relationship's links: its own `self`/`related`, and the pages of a to-many linkage. */
 export const relationshipLinksSchema = resourceLinksSchema.extend({
   first: linkSchema.optional(),

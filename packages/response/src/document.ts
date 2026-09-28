@@ -44,14 +44,38 @@ export interface ResourceDocument<A> {
   jsonapi?: JsonApiObject;
 }
 
-/** A collection document - the same members with `data` an array and paginated `links`. */
-export interface CollectionDocument<A> {
+/**
+ * One top-level member of a collection document. A route that declared it sends it every time, so it is
+ * required and typed; one that did not keeps the standard's optional, free-form member.
+ */
+type CollectionMember<K extends 'links' | 'meta', Declared, Loose> = [Declared] extends [never]
+  ? { [P in K]?: Loose }
+  : { [P in K]: Declared };
+
+/**
+ * A collection document - the same members with `data` an array and paginated `links`.
+ *
+ * `M` and `L` are the `meta` and `links` a route declared, `never` where it declared none.
+ */
+export type CollectionDocument<A, M = never, L = never> = {
   data: ResourceObject<A>[];
   included?: ResourceObject<unknown>[];
-  links?: PaginationLinks;
-  meta?: Meta;
   jsonapi?: JsonApiObject;
-}
+} & CollectionMember<'links', L, PaginationLinks> &
+  CollectionMember<'meta', M, Meta>;
+
+/**
+ * The collection document `serializeMany` answers for `extras`: each member it was handed is present and
+ * typed as handed, which is what a route's declared members are checked against.
+ *
+ * Tuple-wrapped so it does not distribute: extras that carry `meta` on one branch of a union and not the
+ * other may send none, and must not type it as present.
+ */
+export type CollectionDocumentFor<A, X> = CollectionDocument<
+  A,
+  [X] extends [{ meta: infer M }] ? M : never,
+  [X] extends [{ links: infer L }] ? L : never
+>;
 
 /**
  * Wraps `attributes` into a resource object - `{ type, id, attributes?, relationships?, links?, meta? }`.
@@ -114,16 +138,18 @@ export function resourceDocumentSchema<A = unknown, C = unknown>(
 /**
  * The document for a COLLECTION - the same members, with `data` an array and paginated `links`.
  *
- * Strict at the top level for the same reason as {@link resourceDocumentSchema}.
+ * A member in `members` replaces the standard's optional one, so the route that declared it publishes it
+ * as required. Strict at the top level for the same reason as {@link resourceDocumentSchema}.
  */
-export function collectionDocumentSchema<A = unknown, C = unknown>(
+export function collectionDocumentSchema<A = unknown, C = unknown, M = never, L = never>(
   root: RelatedResource<C>,
-): ZodType<CollectionDocument<A>> {
+  members: { meta?: ZodType; links?: ZodType } = {},
+): ZodType<CollectionDocument<A, M, L>> {
   return z.strictObject({
     data: z.array(root.resourceObject),
     included: includedSchema(root).optional(),
-    links: paginationLinksSchema.optional(),
-    meta: metaSchema.optional(),
+    links: members.links ?? paginationLinksSchema.optional(),
+    meta: members.meta ?? metaSchema.optional(),
     jsonapi: jsonApiObjectSchema.optional(),
-  }) as unknown as ZodType<CollectionDocument<A>>;
+  }) as unknown as ZodType<CollectionDocument<A, M, L>>;
 }

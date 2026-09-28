@@ -1,7 +1,8 @@
 import type { output, ZodObject, ZodType } from 'zod';
-import type { CollectionDocument, ResourceDocument } from './document.js';
+import { collectionDocumentSchema, type CollectionDocument, type ResourceDocument } from './document.js';
 import { errorDocumentSchema } from './errors/index.js';
 import { JSON_API_MEDIA_TYPE } from './media-type.js';
+import type { Meta, PaginationLinks } from './primitives.js';
 import type { JsonApiResource } from './resource.js';
 
 /**
@@ -75,10 +76,28 @@ export function okResponse<A extends ZodObject, C = unknown>(
   return answers(description, resource.document);
 }
 
-/** The response object for a collection, off the resource's own declaration. */
-export function listResponse<A extends ZodObject, C = unknown>(
+/**
+ * The response object for a collection, off the resource's own declaration.
+ *
+ * @param members - the `meta` and `links` this route sends on every answer. Each one declared is published
+ *   as required and typed, so a client reads it without narrowing; one left out stays the standard's
+ *   optional, free-form member.
+ */
+export function listResponse<
+  A extends ZodObject,
+  C = unknown,
+  M extends ZodType<Meta> = never,
+  L extends ZodType<PaginationLinks> = never,
+>(
   description: string,
   resource: JsonApiResource<A, C>,
-): JsonApiResponse<ZodType<CollectionDocument<output<A>>>> {
-  return answers(description, resource.collectionDocument);
+  members: { meta?: M; links?: L } = {},
+): JsonApiResponse<ZodType<CollectionDocument<output<A>, output<M>, output<L>>>> {
+  const declared = members.meta !== undefined || members.links !== undefined;
+  return answers(
+    description,
+    declared
+      ? collectionDocumentSchema<output<A>, C, output<M>, output<L>>(resource, members)
+      : (resource.collectionDocument as ZodType<CollectionDocument<output<A>, output<M>, output<L>>>),
+  );
 }
