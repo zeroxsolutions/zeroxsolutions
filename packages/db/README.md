@@ -361,6 +361,32 @@ All 15, as `filterOperatorSchema` declares them:
 
 A `%` or `_` in a text value is escaped, so it matches literally rather than as a wildcard.
 
+#### Relationship Filters
+
+A relationship named in a permit list is no column - its id sits in a foreign-key column instead, which
+`buildFilterConditions` cannot resolve on its own. Declare the permit through `permitsFor`'s own
+`relationship(name, operators)` (`@zeroxsolutions/query`), then hand `columnResolver` the foreign-key
+column under that same name in `resolvers`:
+
+```ts
+import { permitsFor } from '@zeroxsolutions/query';
+import { buildFilterConditions, columnResolver } from '@zeroxsolutions/db/utils';
+
+const placesQueryPermits = permitsFor(placeAttributes, { relationships: places.relationships }).relationship(
+  'region',
+  ['equals', 'in'],
+);
+
+const condition = buildFilterConditions({
+  table: places,
+  filter: query.filter,
+  resolvers: { region: columnResolver(places.regionId) },
+});
+```
+
+`columnResolver` answers `equals` and `in` - the only two operators a relationship filter grants -
+comparing the id against the column it closes over, and throws on any other operator.
+
 ### Order Builder
 
 ```ts
