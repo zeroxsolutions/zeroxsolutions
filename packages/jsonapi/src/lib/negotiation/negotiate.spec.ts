@@ -76,6 +76,8 @@ describe('negotiateJsonApi as the standard states it', () => {
     ['application/*', undefined, [], 415],
     ['', undefined, [], 415],
     [`${J}; profile="https://example.com/p"`, undefined, [], null],
+    // `q` names no weight on Content-Type - it is a parameter like any other, so this is 415 on two counts.
+    [`${J};q=1;foo=bar`, undefined, [], 415],
   ] as const)('Content-Type %p, Accept %p, extensions %p: %p', (contentType, accept, supported, expected) => {
     const error = negotiateJsonApi(contentType, accept, 'test', new Set(supported));
     expect(error?.status ?? null).toBe(expected);

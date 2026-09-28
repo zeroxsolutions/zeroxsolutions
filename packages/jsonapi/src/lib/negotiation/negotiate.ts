@@ -20,7 +20,7 @@ function isServable(parsed: ParsedMediaType, supported: ReadonlySet<string>): bo
  * them does not change that. Otherwise a wildcard weighted above zero is enough.
  */
 function isAcceptable(accept: string, supported: ReadonlySet<string>): boolean {
-  const members = accept.split(',').map(parseMediaType);
+  const members = accept.split(',').map((member) => parseMediaType(member));
   const jsonApi = members.filter((member) => member.type === JSON_API_MEDIA_TYPE);
   if (jsonApi.length > 0) return jsonApi.some((member) => isServable(member, supported));
   return members.some((member) => WILDCARD_RANGES.has(member.type) && member.weight > 0);
@@ -53,7 +53,7 @@ export function negotiateJsonApi(
   namespace: string,
   supportedExtensions: ReadonlySet<string> = new Set(),
 ): JsonApiError | null {
-  if (contentType !== undefined && !isServable(parseMediaType(contentType), supportedExtensions)) {
+  if (contentType !== undefined && !isServable(parseMediaType(contentType, { readWeight: false }), supportedExtensions)) {
     return new JsonApiError({
       // The entry FIRST: it carries no `code` today, and the explicit one has to win the day it does.
       ...BASE_ERROR_CODES.UNSUPPORTED_MEDIA_TYPE,

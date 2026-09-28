@@ -16,6 +16,12 @@ describe('parseMediaType', () => {
     expect(parseMediaType(JSON_API_MEDIA_TYPE).weight).toBe(1);
   });
 
+  it('reads q as a parameter rather than a weight where readWeight is false', () => {
+    const parsed = parseMediaType(`${JSON_API_MEDIA_TYPE}; q=1; foo=bar`, { readWeight: false });
+    expect([...parsed.params.keys()]).toEqual(['q', 'foo']);
+    expect(parsed.weight).toBe(1);
+  });
+
   it('reads the extension URIs of ext', () => {
     expect(extensionsOf(parseMediaType(`${JSON_API_MEDIA_TYPE}; ext="https://a.test/e https://b.test/e"`))).toEqual([
       'https://a.test/e',
