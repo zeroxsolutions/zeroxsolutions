@@ -15,7 +15,7 @@ export type ErrorSource = z.infer<typeof errorSourceSchema>;
 export const errorLinksSchema = z.object({ about: linkSchema, type: linkSchema }).partial();
 export type ErrorLinks = z.infer<typeof errorLinksSchema>;
 
-/** A single JSON:API error object; every member is optional, and nothing here enforces the spec's at-least-one. */
+/** A single JSON:API error object: every member is optional, and at least one is present. */
 export const errorObjectSchema = z
   .object({
     id: z.string(),
@@ -27,7 +27,8 @@ export const errorObjectSchema = z
     source: errorSourceSchema,
     meta: metaSchema,
   })
-  .partial();
+  .partial()
+  .refine((object) => Object.keys(object).length > 0, { message: 'An error object carries at least one member.' });
 export type ErrorObject = z.infer<typeof errorObjectSchema>;
 
 /**
