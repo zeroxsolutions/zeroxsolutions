@@ -51,6 +51,17 @@ export async function aConditionalMemberMatchesAnOptionalDeclaration(facets?: { 
   void answered;
 }
 
+export async function aMemberOnOneBranchOnlyIsNotTheDeclaration(withTotal: boolean): Promise<void> {
+  // @ts-expect-error - one branch sends no meta, so the document may lack the total the route declared
+  const answered: Declared = await places.serializeMany([], withTotal ? { links, meta: { total: 1 } } : { links });
+  void answered;
+}
+
+export async function aMistypedExtraIsRefused(): Promise<void> {
+  // @ts-expect-error - `mets` is no member of a collection document, and would be dropped unsent
+  await places.serializeMany([], { links, mets: { total: 1 } });
+}
+
 export async function undeclaredCallsKeepTheLooseDocument(extras: CollectionExtras): Promise<void> {
   const bare: Loose = await places.serializeMany([]);
   const typed: Loose = await places.serializeMany([], extras);

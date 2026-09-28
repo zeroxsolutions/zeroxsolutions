@@ -75,11 +75,12 @@ export interface JsonApiResource<
    * Serializes rows into a collection document, merging in pagination `links` and `meta`.
    *
    * Typed off `extras`: a member passed is a member present, so the result checks against what the route
-   * declared with `listResponse`.
+   * declared with `listResponse`. A key that is neither `links` nor `meta` is refused, since the
+   * serializer drops it unsent.
    */
   serializeMany<X extends CollectionExtras = Record<never, never>>(
     rows: Row[],
-    extras?: X,
+    extras?: X & Record<Exclude<keyof X, keyof CollectionExtras>, never>,
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
   ): Promise<CollectionDocumentFor<output<A>, X>>;
@@ -240,7 +241,7 @@ export function jsonApiResource<
     },
     async serializeMany<X extends CollectionExtras = Record<never, never>>(
       rows: Row[],
-      extras?: X,
+      extras?: X & Record<Exclude<keyof X, keyof CollectionExtras>, never>,
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
     ): Promise<CollectionDocumentFor<output<A>, X>> {

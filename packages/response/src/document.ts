@@ -67,11 +67,14 @@ export type CollectionDocument<A, M = never, L = never> = {
 /**
  * The collection document `serializeMany` answers for `extras`: each member it was handed is present and
  * typed as handed, which is what a route's declared members are checked against.
+ *
+ * Tuple-wrapped so it does not distribute: extras that carry `meta` on one branch of a union and not the
+ * other may send none, and must not type it as present.
  */
 export type CollectionDocumentFor<A, X> = CollectionDocument<
   A,
-  X extends { meta: infer M } ? M : never,
-  X extends { links: infer L } ? L : never
+  [X] extends [{ meta: infer M }] ? M : never,
+  [X] extends [{ links: infer L }] ? L : never
 >;
 
 /**
