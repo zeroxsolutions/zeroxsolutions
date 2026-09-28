@@ -16,7 +16,13 @@ export interface BracketBranch {
   [segment: string]: BracketNode;
 }
 
-/** Whether a string is a legal JSON:API member name (spec: Document Member Names). */
+/**
+ * Whether a string is a legal JSON:API member name (spec: Document Member Names).
+ *
+ * Copied rather than imported at `packages/response/src/member-name.ts`'s own `isMemberName`: neither
+ * package may depend on the other, so each side of that boundary keeps its own copy of the one rule
+ * instead.
+ */
 export function isMemberName(name: string): boolean {
   return MEMBER_NAME.test(name);
 }

@@ -106,11 +106,18 @@ A **shape** breach - a family that is not readable, a parameter the permit-list 
 is a `ZodError` a validation hook renders field by field. A
 **permit-list** breach raises `QueryNotPermitted` (carrying the offending `parameter`), which
 travels past `safeParse` so the transport maps it **by type** to its own status and code. Neither
-error carries a status or a wire code of its own, so both work under any error shape - pair them
-with `@zeroxsolutions/response`'s `defineErrorMap` where that is what you answer with.
+error carries a status or a wire code of its own: `@zeroxsolutions/server`'s `createErrorHandler`
+answers a `QueryNotPermitted` itself, before `resolve` ever sees it, as `400` with
+`<namespace>.query_not_permitted` and the parameter in `source.parameter` - a surface never maps it
+through its own `defineErrorMap`.
 
-The page window is the one family that does not refuse: a `limit` past `maxLimit` is **clamped** to
-it, so a client asking for more is served fewer without being told.
+A page value that is not a whole number in range is refused the same way - `page[offset]` from 0,
+`page[limit]` from 1. The one exception is a `limit` that IS such a number but exceeds `maxLimit`:
+that alone is **clamped** to it, so a client asking for more is served fewer without being told.
+
+`filter[<name>]=a` is the shorthand for `equals` (or for `in [a]` on a name that grants `in` alone,
+not `equals`), and `filter[<name>]=a,b` reads as `in`. The long form (`filter[<label>][condition]...`)
+is never split on a comma: only the shorthand's one value carries that grammar.
 
 ## API reference
 

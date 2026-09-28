@@ -84,8 +84,9 @@ function renderNodes(
 }
 
 /**
- * The flat parameter map for a query of any shape. Exported for `collectionLinks` within this package only; the
- * package index re-exports `renderCollectionQuery` by name, so no caller outside it can render bare strings.
+ * The flat parameter map for a query of any shape. Exported for `renderCollectionQuery`, below in this file, and
+ * for this file's own spec; the package index re-exports `renderCollectionQuery` by name, so no caller outside
+ * it can render bare strings.
  */
 export function renderQueryParams(query: RenderableCollectionQuery<unknown>): Record<string, string> {
   const rendered: Record<string, string> = {};
