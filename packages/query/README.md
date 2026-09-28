@@ -22,14 +22,14 @@ Peer dep: `zod`. Nothing else - no framework, no envelope, no driver.
 for; `renderCollectionQuery` puts the same families on a service-to-service hop.
 
 ```ts
-import { collectionQuerySchema } from '@zeroxsolutions/query';
-import type { CollectionQueryPermits } from '@zeroxsolutions/query';
+import { collectionQuerySchema, permitsFor } from '@zeroxsolutions/query';
 
+const p = permitsFor(classResource.attributes, { relationships: classResource.relationships });
 const classQueryPermits = {
-  sortable: ['name', 'createdAt'],
-  filterable: { name: { operators: ['equals', 'contains'] } },
+  ...p.sort(['name', 'createdAt']),
+  filterable: { ...p.filter('name', ['equals', 'contains']), ...p.relationship('subject', ['equals', 'in']) },
   filterItem: filterValueSchema, // the executor's vocabulary - this package names no operator
-} satisfies CollectionQueryPermits<typeof filterValueSchema, keyof ClassRow & string, FilterOperator>;
+} as const;
 
 createRoute({ request: { query: collectionQuerySchema(classQueryPermits) } });
 const { offset, limit, sort, filter } = c.req.valid('query'); // already narrowed
@@ -37,6 +37,12 @@ const { offset, limit, sort, filter } = c.req.valid('query'); // already narrowe
 
 The schema pipes through the guard, so there is no second call to remember and no way to read the
 query while skipping the permit-list.
+
+Every filter a schema takes comes from `permitsFor`: `.filter` names a path into the attributes the
+document publishes, and `.relationship` names one of its relationships, filtered by the id it points
+at. A hand-typed `filterable` entry does not compile there, so a schema cannot grant a name the
+document never publishes. `guardCollectionQuery` and `parseCollectionQuery` still take a plain
+permit list.
 
 `collectionLinks` repeats the request as the client sent it, each of the five links the same request
 with only `page[offset]` changed - so a filter, sort, fieldset or computed field the client asked for

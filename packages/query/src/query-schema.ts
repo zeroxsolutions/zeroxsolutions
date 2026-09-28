@@ -14,7 +14,12 @@ import {
   type PermittedResourceQuery,
 } from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
-import { type CollectionQueryPermits, type FilterableField, type ResourceQueryPermits } from './query-permits.js';
+import {
+  type CollectionQueryPermits,
+  type DeclaredFilter,
+  type FilterableField,
+  type ResourceQueryPermits,
+} from './query-permits.js';
 import { parseCollectionQuery, parseResourceQuery } from './query-parser.js';
 
 /** A query string carries text, so every declared parameter is an optional string. */
@@ -85,6 +90,9 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
   return shape;
 }
 
+/** A permit list whose every filter `permitsFor` declared, so no hand-typed name reaches a schema. */
+type DeclaredFilters = { readonly filterable?: Readonly<Record<string, DeclaredFilter | undefined>> };
+
 /**
  * Declares the query parameters a list endpoint accepts, off the same permit-list that guards it - so the document a
  * client reads and the permit-list the server enforces cannot disagree about what is permitted. A family the
@@ -103,13 +111,17 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
  * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
  *   transform escapes it, against what zod documents (zod@4.3.6)
  */
-export function collectionQuerySchema<const P extends CollectionQueryPermits & { filterItem: ZodType }>(
+export function collectionQuerySchema<
+  const P extends CollectionQueryPermits & { filterItem: ZodType } & DeclaredFilters,
+>(
   permits: P,
 ): z.ZodPipe<
   z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>,
   z.ZodTransform<PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>, CollectionQueryInput<P>>
 >;
-export function collectionQuerySchema<const P extends CollectionQueryPermits = CollectionQueryPermits>(
+export function collectionQuerySchema<
+  const P extends CollectionQueryPermits & DeclaredFilters = CollectionQueryPermits & DeclaredFilters,
+>(
   permits?: P,
 ): z.ZodPipe<
   z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>,

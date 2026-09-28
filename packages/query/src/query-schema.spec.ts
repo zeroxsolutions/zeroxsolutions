@@ -1,17 +1,19 @@
 import { OpenAPIHono, createRoute } from '@hono/zod-openapi';
 import { z } from 'zod';
 import type { ClientCollectionQuery } from './client-query.js';
+import { permitsFor } from './permits-for.js';
 import { QueryNotPermitted } from './query-error.js';
-import { type CollectionQueryPermits, type ResourceQueryPermits } from './query-permits.js';
+import { type CollectionQueryPermits, type DeclaredFilter, type ResourceQueryPermits } from './query-permits.js';
 import { collectionQuerySchema, resourceQuerySchema } from './query-schema.js';
 import { renderCollectionQuery } from './render-query.js';
 
+const links = permitsFor(z.object({ name: z.string(), price: z.number() }));
 const PERMITS = {
   maxLimit: 50,
   sortable: ['name', 'createdAt'],
   filterable: {
-    name: { operators: ['equals', 'contains'] },
-    price: { operators: ['gt', 'between'], type: z.coerce.number() },
+    ...links.filter('name', ['equals', 'contains']),
+    ...links.filter('price', ['gt', 'between']),
   },
   fields: { links: ['shortUrl', 'createdAt'] },
   include: ['owner'],
@@ -19,7 +21,7 @@ const PERMITS = {
 
 /** What a document generator sees - the shape a route hands `request.query`. */
 const documented = (
-  permits: CollectionQueryPermits,
+  permits: CollectionQueryPermits & { filterable?: Readonly<Record<string, DeclaredFilter | undefined>> },
 ): { properties: Record<string, { description?: string; items?: { enum?: string[] } }> } =>
   z.toJSONSchema(collectionQuerySchema(permits), { io: 'input' }) as {
     properties: Record<string, { description?: string; items?: { enum?: string[] } }>;
@@ -69,11 +71,9 @@ describe('collectionQuerySchema', () => {
   it('hands the guard a typed shorthand value as the text it came as', () => {
     // A parameter typed by its attribute reads the value first: a piped number type then refuses its own output, and an
     // out-of-enum value is a ZodError rather than the refusal every other parameter answers.
+    const p = permitsFor(z.object({ rank: z.number(), status: z.enum(['open', 'closed']) }));
     const schema = collectionQuerySchema({
-      filterable: {
-        rank: { operators: ['equals'], type: z.string().pipe(z.coerce.number()) },
-        status: { operators: ['equals'], type: z.enum(['open', 'closed']) },
-      },
+      filterable: { ...p.filter('rank', ['equals']), ...p.filter('status', ['equals']) },
     });
 
     expect(schema.parse({ 'filter[rank]': '5' }).filter).toEqual([{ field: 'rank', operator: 'equals', value: 5 }]);
@@ -90,7 +90,9 @@ describe('collectionQuerySchema', () => {
 
 describe('the shorthand key of an in-only name', () => {
   const permitsWithInOnly = {
-    filterable: { activities: { operators: ['in'], type: z.enum(['beach', 'diving']) } },
+    filterable: {
+      ...permitsFor(z.object({ activities: z.array(z.enum(['beach', 'diving'])) })).filter('activities', ['in']),
+    },
   } as const;
   const { properties } = z.toJSONSchema(collectionQuerySchema(permitsWithInOnly), { io: 'input' }) as {
     properties: Record<string, { type?: string; param?: { style?: string; explode?: boolean } }>;
@@ -137,11 +139,11 @@ describe('resourceQuerySchema', () => {
 });
 
 describe('the emitted parameters', () => {
+  const places = permitsFor(
+    z.object({ name: z.string(), openState: z.object({ status: z.enum(['open', 'closed', 'unknown']) }) }),
+  );
   const permits = {
-    filterable: {
-      'openState.status': { operators: ['equals'], type: z.enum(['open', 'closed', 'unknown']) },
-      name: { operators: ['contains'] },
-    },
+    filterable: { ...places.filter('openState.status', ['equals']), ...places.filter('name', ['contains']) },
     sortable: ['name'],
     fields: { places: ['name'] },
     include: ['media'],

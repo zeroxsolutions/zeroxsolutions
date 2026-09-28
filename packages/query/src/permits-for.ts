@@ -1,6 +1,6 @@
 import { z, type ZodObject, type ZodType } from 'zod';
 import type { AttributePath, AttributeValue } from './attribute-path.js';
-import type { FilterableField } from './query-permits.js';
+import type { DeclaredFilter, FilterableField } from './query-permits.js';
 
 /** Steps past the wrappers that change presence, not type. */
 function unwrap(schema: ZodType): ZodType {
@@ -123,7 +123,12 @@ type WireText<V> = V extends z.core.$brand<PropertyKey> ? string : V extends str
 
 /** One filter entry keyed by its path, its `type` reading wire text into the value that attribute holds. */
 type PathFilter<T, P extends string, Op extends string> = {
-  [K in P]: FilterableField<Op> & { type: ZodType<AttributeValue<T, P>, WireText<AttributeValue<T, P>>> };
+  [K in P]: DeclaredFilter<Op> & { type: ZodType<AttributeValue<T, P>, WireText<AttributeValue<T, P>>> };
+};
+
+/** One relationship filter keyed by its name, its `type` reading the id of what it points at. */
+type RelationshipFilter<N extends string, Op extends string> = {
+  [K in N]: DeclaredFilter<Op> & { type: ZodType<string, string> };
 };
 
 /** The sort names and their requirements, spread beside the rest of a permit list. */
@@ -132,8 +137,11 @@ interface PathSort<T, Name extends string> {
   sortRequires: Partial<Record<Name, readonly AttributePath<T>[]>>;
 }
 
-/** The families `permitsFor` declares over the attributes `T`, each name a path into them. */
-export interface AttributePermits<T> {
+/**
+ * The families `permitsFor` declares over the attributes `T`, each name a path into them, and over the relationships
+ * `Rel`, each name one of its keys.
+ */
+export interface AttributePermits<T, Rel extends Readonly<Record<string, unknown>> = Record<never, never>> {
   /**
    * One filterable path with the operators it grants. `requires` names the filter paths that must stand beside it in
    * the same `and` group.
@@ -143,18 +151,30 @@ export interface AttributePermits<T> {
     operators: readonly Op[],
     options?: { requires?: readonly AttributePath<T>[] },
   ): PathFilter<T, P, Op>;
+  /** One relationship filterable by the id of what it points at, which is the only field a relationship filter reads. */
+  relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in'>(
+    name: N,
+    operators: readonly Op[],
+  ): RelationshipFilter<N, Op>;
   /** The sortable paths, in order; an entry with `requires` names the filter paths that order needs in the root group. */
   sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<T, SortName<E>>;
 }
 
 /**
  * Declares a permit list's path-keyed families off the attributes a document publishes, so every name it grants is a
- * path the client reads back and every filter value is one that attribute holds.
+ * path the client reads back and every filter value is one that attribute holds. It declares relationship filters too,
+ * off the resource's own `relationships` map (`permitsFor(resource.attributes, { relationships: resource.relationships })`),
+ * so a relationship filter names a relationship the document publishes. Only what this answers compiles as a
+ * `collectionQuerySchema` filter.
  *
  * @throws Error at declaration on a path, or a required path, that the schema does not hold or that lands on an object,
- *   or on a filter path whose value no query-string text can spell (a date, a bigint), before any request reaches it
+ *   on a filter path whose value no query-string text can spell (a date, a bigint), or on a relationship name the
+ *   `relationships` map does not hold, before any request reaches it
  */
-export function permitsFor<S extends ZodObject>(schema: S): AttributePermits<z.output<S>> {
+export function permitsFor<
+  S extends ZodObject,
+  const Rel extends Readonly<Record<string, unknown>> = Record<never, never>,
+>(schema: S, options: { relationships?: Rel } = {}): AttributePermits<z.output<S>, Rel> {
   type T = z.output<S>;
   return {
     filter<const P extends AttributePath<T>, const Op extends string>(
@@ -168,6 +188,16 @@ export function permitsFor<S extends ZodObject>(schema: S): AttributePermits<z.o
         entry.requires = options.requires;
       }
       return { [path]: entry } as PathFilter<T, P, Op>;
+    },
+    relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in'>(
+      name: N,
+      operators: readonly Op[],
+    ): RelationshipFilter<N, Op> {
+      if (!Object.hasOwn(options.relationships ?? {}, name)) {
+        throw new Error(`"${name}" names no relationship of the resource.`);
+      }
+      const entry: FilterableField<Op> = { operators, type: z.string() };
+      return { [name]: entry } as RelationshipFilter<N, Op>;
     },
     sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<T, SortName<E>> {
       const sortable: string[] = [];

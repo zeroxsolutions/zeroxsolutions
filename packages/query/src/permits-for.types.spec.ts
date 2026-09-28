@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import type { input } from 'zod';
 import type { AttributePath } from './attribute-path.js';
 import { permitsFor } from './permits-for.js';
 import type { CollectionQueryPermits } from './query-permits.js';
+import { collectionQuerySchema } from './query-schema.js';
 
 /**
  * The permit list the design names as the headline: every family `permitsFor` answers spreads into one list that still
@@ -32,9 +34,24 @@ const placeQueryPermits = {
   ...p.sort(['name', { path: 'costs.entry.amount', requires: ['costs.entry.currency'] }]),
 } as const satisfies CollectionQueryPermits<typeof filterItem, AttributePath<PlaceAttributes>, Operator>;
 
+const q = permitsFor(placeAttributes, { relationships: { region: {} } });
+// Never called: an undeclared name throws at declaration, and these cases are for the type check alone.
+const refusedDeclarations = (): void => {
+  // @ts-expect-error a relationship filter grants equals and in only
+  q.relationship('region', ['gt']);
+  // @ts-expect-error only a declared relationship can be filtered
+  q.relationship('owner', ['equals']);
+  // @ts-expect-error a hand-written filterable is not a declared one
+  collectionQuerySchema({ filterable: { 'ratePlans.refundable': { operators: ['equals'] } } });
+};
+
+// A declared relationship filter is a schema's filter like any attribute's, its shorthand key taking the id as text.
+const regionSchema = collectionQuerySchema({ filterable: { ...q.relationship('region', ['equals', 'in']) } });
+const regionOk: input<typeof regionSchema> = { 'filter[region]': 'region_1' };
+
 describe('a permit list declared through permitsFor', () => {
   it('costs nothing at runtime', () => {
-    void placeQueryPermits;
+    void [placeQueryPermits, refusedDeclarations, regionSchema, regionOk];
     expect(true).toBe(true);
   });
 });

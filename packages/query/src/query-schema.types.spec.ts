@@ -5,11 +5,11 @@ import { permitsFor } from './permits-for.js';
 import { collectionQuerySchema } from './query-schema.js';
 import type { CollectionQueryInput } from './query-schema.js';
 
+const places = permitsFor(
+  z.object({ name: z.string(), openState: z.object({ status: z.enum(['open', 'closed', 'unknown']) }) }),
+);
 const permits = {
-  filterable: {
-    'openState.status': { operators: ['equals', 'in'], type: z.enum(['open', 'closed', 'unknown']) },
-    name: { operators: ['contains'] },
-  },
+  filterable: { ...places.filter('openState.status', ['equals', 'in']), ...places.filter('name', ['contains']) },
   sortable: ['name'],
   fields: { places: ['name', 'openState'] },
   include: ['media'],
