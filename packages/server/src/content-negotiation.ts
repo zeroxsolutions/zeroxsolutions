@@ -5,24 +5,37 @@ import type { SurfaceVocabulary } from './surface-vocabulary.js';
 
 /**
  * Hono adapter over {@link negotiateJsonApi}: rejects with 415/406 per JSON:API v1.1 content
- * negotiation, then stamps the JSON:API media type onto the response `Content-Type`.
+ * negotiation, then labels a JSON:API response body with the JSON:API media type.
  *
  * `Content-Type` is read only where the request carries content - a bodyless `Request` has `body === null`,
  * a write's is a stream - because a header describes a representation and a read route has none, so an
- * unconditional read would cost a client sending a blanket default the whole collection.
+ * unconditional read would cost a client sending a blanket default the whole collection. A write that does
+ * carry a body but sent no `Content-Type` reads as `''`, which the negotiator refuses (415): a wildcard never
+ * stands in for the one type this surface reads.
+ *
+ * The response side only labels a body `c.json` left as `application/json` (or with no `Content-Type` at all):
+ * a route that answers `c.text(...)` or `c.body(null, 204)` keeps its own header, since neither is a JSON:API
+ * document.
  *
  * @example
  * ```ts
  * app.use('*', jsonApiContentNegotiation({ namespace: 'api' })); // one middleware, before the routes
  * ```
  */
-export function jsonApiContentNegotiation(options: SurfaceVocabulary): MiddlewareHandler {
+export function jsonApiContentNegotiation(
+  options: SurfaceVocabulary & { supportedExtensions?: readonly string[] },
+): MiddlewareHandler {
+  const supported = new Set(options.supportedExtensions ?? []);
   return async (c, next) => {
-    const contentType = c.req.raw.body === null ? undefined : c.req.header('Content-Type');
-    const error = negotiateJsonApi(contentType, c.req.header('Accept'), options.namespace);
+    // A body sent without a Content-Type is judged as an empty one, which the negotiator refuses.
+    const contentType = c.req.raw.body === null ? undefined : (c.req.header('Content-Type') ?? '');
+    const error = negotiateJsonApi(contentType, c.req.header('Accept'), options.namespace, supported);
     if (error) throw error;
     await next();
-    c.header('Content-Type', JSON_API_MEDIA_TYPE);
+    // `c.json` writes application/json, which is how a document leaves a handler; any other type is not a document.
+    const current = c.res.headers.get('Content-Type');
+    const unlabelled = current === null || current.split(';')[0]?.trim().toLowerCase() === 'application/json';
+    if (c.res.body !== null && unlabelled) c.header('Content-Type', JSON_API_MEDIA_TYPE);
   };
 }
 
