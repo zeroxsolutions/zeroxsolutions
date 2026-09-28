@@ -10,23 +10,32 @@ import { guardCollectionQuery, guardResourceQuery } from './guard-query.js';
 import { MalformedQueryParam, QueryNotPermitted } from './query-error.js';
 import { type CollectionQueryPermits, type PaginationBounds, type ResourceQueryPermits } from './query-permits.js';
 import { parseFilterTree } from './filter-params.js';
-import { z } from 'zod';
 import { unprocessableQueryParams } from './bracket-params.js';
 
-const intOrNaN = z.coerce.number().int().catch(Number.NaN);
+const OFFSET = /^\d+$/u;
+const LIMIT = /^[1-9]\d*$/u;
 
 /**
- * Parses `page[offset]` / `page[limit]`, falling back to the defaults when a value is missing or not a number.
- * A `limit` past `maxLimit` is CLAMPED rather than refused - the one family that does not refuse, so a client asking
- * for more is served fewer without being told.
+ * Reads `page[offset]` (a decimal integer from 0) and `page[limit]` (from 1). Any other text is refused rather than
+ * read as the default, which would answer a page the client did not ask for. A `limit` past `maxLimit` is clamped,
+ * and the document's `meta.page` states the one used.
+ *
+ * @throws {@link QueryNotPermitted} naming the member that is not such an integer
  */
 function parsePagination(raw: Record<string, string | undefined>, bounds: PaginationBounds = {}): Pagination {
   const { defaultLimit = 20, maxLimit = 100 } = bounds;
-  const offsetRaw = intOrNaN.parse(raw['page[offset]']);
-  const limitRaw = intOrNaN.parse(raw['page[limit]']);
-  const offset = Number.isNaN(offsetRaw) ? 0 : Math.max(0, offsetRaw);
-  const limit = Number.isNaN(limitRaw) ? defaultLimit : Math.min(Math.max(1, limitRaw), maxLimit);
-  return { offset, limit };
+  const offset = raw['page[offset]'];
+  const limit = raw['page[limit]'];
+  if (offset !== undefined && !OFFSET.test(offset)) {
+    throw new QueryNotPermitted('page[offset]', 'page[offset] is a whole number from 0.');
+  }
+  if (limit !== undefined && !LIMIT.test(limit)) {
+    throw new QueryNotPermitted('page[limit]', 'page[limit] is a whole number from 1.');
+  }
+  return {
+    offset: offset === undefined ? 0 : Number(offset),
+    limit: limit === undefined ? defaultLimit : Math.min(Number(limit), maxLimit),
+  };
 }
 /** Parses a JSON:API `sort` param (`"-createdAt,name"`; leading `-` = descending) into ordered entries. */
 function parseSort(sort: string | undefined): SortField[] {
@@ -102,6 +111,10 @@ export function parseCollectionQuery(
     if (unprocessable.length > 0) {
         const [first] = unprocessable as [string];
         throw new QueryNotPermitted(first, `The query parameter "${first}" cannot be processed.`);
+    }
+
+    if (raw['sort'] !== undefined && (permits.sortable ?? []).length === 0) {
+      throw new QueryNotPermitted('sort', 'This endpoint does not support sort.');
     }
 
     let filter;

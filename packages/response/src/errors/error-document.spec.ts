@@ -1,4 +1,4 @@
-import { errorDocumentSchema } from './error-document.js';
+import { errorDocumentSchema, errorObjectSchema } from './error-document.js';
 
 describe('errorDocumentSchema', () => {
   it('keeps a link object under the `about` and `type` links of an error object', () => {
@@ -26,5 +26,19 @@ describe('errorDocumentSchema', () => {
     };
 
     expect(errorDocumentSchema.parse(document)).toStrictEqual(document);
+  });
+
+  it('refuses an error document that also carries data', () => {
+    expect(errorDocumentSchema.safeParse({ errors: [{ code: 'x' }], data: null }).success).toBe(false);
+  });
+});
+
+describe('an error object', () => {
+  it('is refused when it carries no member at all', () => {
+    expect(errorObjectSchema.safeParse({}).success).toBe(false);
+  });
+
+  it('is read when it carries one member', () => {
+    expect(errorObjectSchema.safeParse({ code: 'x' }).success).toBe(true);
   });
 });

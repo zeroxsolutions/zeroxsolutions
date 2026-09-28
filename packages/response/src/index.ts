@@ -8,6 +8,7 @@ export {
   type JsonApiResponse,
   type RetryAfterHeader,
 } from './api-response.js';
+export { createdResponse } from './created-response.js';
 export type { CollectionDocument, Relationship, ResourceDocument, ResourceObject } from './document.js';
 export * from './document-graph.js';
 export { declaredDocumentShape } from './document-shape.js';
@@ -34,7 +35,16 @@ export {
   type ResolvedError,
 } from './errors/index.js';
 export { JSON_API_MEDIA_TYPE } from './media-type.js';
-export type { JsonApiObject, Link, Meta, PaginationLinks, ResourceIdentifier, ResourceLinks } from './primitives.js';
+export type {
+  JsonApiObject,
+  Link,
+  Meta,
+  PaginationLinks,
+  RelationshipLinks,
+  ResourceIdentifier,
+  ResourceLinks,
+  TopLevelLinks,
+} from './primitives.js';
 export {
   toMany,
   toOne,

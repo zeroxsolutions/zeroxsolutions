@@ -2,10 +2,21 @@ import { type FilterTree, type RawFilterCondition } from './filter.js';
 import { MalformedQueryParam } from './query-error.js';
 import { parseFilterTree } from './filter-params.js';
 
-const condition = (field: string, operator: string, value: unknown): RawFilterCondition => ({
+/** A long-form condition - `label` is the bracketed key its refusal names, `field` the path it filters. */
+const condition = (field: string, operator: string, value: unknown, label: string = field): RawFilterCondition => ({
   field,
   operator,
   value,
+  parameter: `filter[${label}]`,
+});
+
+/** The shorthand `filter[field]=value` reads as `equals` and carries no operator of its own. */
+const shorthandCondition = (field: string, value: unknown): RawFilterCondition => ({
+  field,
+  operator: 'equals',
+  value,
+  parameter: `filter[${field}]`,
+  shorthand: true,
 });
 
 describe('parseFilterTree', () => {
@@ -15,13 +26,19 @@ describe('parseFilterTree', () => {
 
   describe('the shorthand form', () => {
     it('reads `filter[field]=value` as an equality condition at the root', () => {
-      expect(parseFilterTree({ 'filter[status]': 'active' })).toEqual([condition('status', 'equals', 'active')]);
+      expect(parseFilterTree({ 'filter[status]': 'active' })).toEqual([shorthandCondition('status', 'active')]);
     });
 
     it('joins several shorthand conditions at the implicit root', () => {
       expect(parseFilterTree({ 'filter[status]': 'active', 'filter[tag]': 'a' })).toEqual([
-        condition('status', 'equals', 'active'),
-        condition('tag', 'equals', 'a'),
+        shorthandCondition('status', 'active'),
+        shorthandCondition('tag', 'a'),
+      ]);
+    });
+
+    it('reads a comma list as `in`', () => {
+      expect(parseFilterTree({ 'filter[a]': 'x,y' })).toEqual([
+        { field: 'a', operator: 'in', value: ['x', 'y'], parameter: 'filter[a]', shorthand: true },
       ]);
     });
   });
@@ -34,7 +51,7 @@ describe('parseFilterTree', () => {
           'filter[cheap][condition][operator]': 'lt',
           'filter[cheap][condition][value]': '100',
         }),
-      ).toEqual([condition('price', 'lt', '100')]);
+      ).toEqual([condition('price', 'lt', '100', 'cheap')]);
     });
 
     it('defaults a condition with no operator to equality', () => {
@@ -43,7 +60,7 @@ describe('parseFilterTree', () => {
           'filter[a][condition][path]': 'status',
           'filter[a][condition][value]': 'active',
         }),
-      ).toEqual([condition('status', 'equals', 'active')]);
+      ).toEqual([condition('status', 'equals', 'active', 'a')]);
     });
 
     it('carries two conditions on one field, which the middle form cannot express', () => {
@@ -56,7 +73,7 @@ describe('parseFilterTree', () => {
           'filter[hi][condition][operator]': 'lt',
           'filter[hi][condition][value]': '90',
         }),
-      ).toEqual([condition('price', 'gt', '10'), condition('price', 'lt', '90')]);
+      ).toEqual([condition('price', 'gt', '10', 'lo'), condition('price', 'lt', '90', 'hi')]);
     });
 
     it('reads an indexed value list as an array', () => {
@@ -67,7 +84,7 @@ describe('parseFilterTree', () => {
           'filter[a][condition][value][0]': 'x',
           'filter[a][condition][value][1]': 'y',
         }),
-      ).toEqual([condition('tag', 'in', ['x', 'y'])]);
+      ).toEqual([condition('tag', 'in', ['x', 'y'], 'a')]);
     });
 
     it('reads a named value pair as an object', () => {
@@ -78,7 +95,7 @@ describe('parseFilterTree', () => {
           'filter[a][condition][value][from]': '1',
           'filter[a][condition][value][to]': '9',
         }),
-      ).toEqual([condition('price', 'between', { from: '1', to: '9' })]);
+      ).toEqual([condition('price', 'between', { from: '1', to: '9' }, 'a')]);
     });
 
     it('reads an operator that takes no value', () => {
@@ -87,7 +104,7 @@ describe('parseFilterTree', () => {
           'filter[a][condition][path]': 'deletedAt',
           'filter[a][condition][operator]': 'isNull',
         }),
-      ).toEqual([condition('deletedAt', 'isNull', undefined)]);
+      ).toEqual([condition('deletedAt', 'isNull', undefined, 'a')]);
     });
   });
 
@@ -105,10 +122,10 @@ describe('parseFilterTree', () => {
         'filter[any][group][conjunction]': 'or',
       });
       expect(tree).toEqual([
-        condition('tag', 'equals', 'b'),
+        condition('tag', 'equals', 'b', 'tagged'),
         {
           conjunction: 'or',
-          children: [condition('price', 'equals', '10'), condition('price', 'equals', '99')],
+          children: [condition('price', 'equals', '10', 'lo'), condition('price', 'equals', '99', 'hi')],
         },
       ] satisfies FilterTree<RawFilterCondition>[]);
     });
@@ -126,7 +143,7 @@ describe('parseFilterTree', () => {
       ).toEqual([
         {
           conjunction: 'or',
-          children: [{ conjunction: 'and', children: [condition('price', 'equals', '1')] }],
+          children: [{ conjunction: 'and', children: [condition('price', 'equals', '1', 'a')] }],
         },
       ]);
     });

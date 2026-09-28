@@ -2,6 +2,7 @@ import { getLogger } from '@logtape/logtape';
 import type { Context, ErrorHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { QueryNotPermitted } from '@zeroxsolutions/query';
 import {
   BASE_ERROR_CODES,
   JsonApiError,
@@ -28,7 +29,7 @@ for (const [name, meta] of Object.entries(BASE_ERROR_CODES)) {
 const ANSWERED_LINE = 'http.error.answered {method} {path} {status} {claimedBy}';
 
 /** The step of the handler's dispatch that answered a failure. */
-type ClaimingStep = 'resolve' | 'auth' | 'validation' | 'jsonapi' | 'status';
+type ClaimingStep = 'query' | 'resolve' | 'auth' | 'validation' | 'jsonapi' | 'status';
 
 /** A failure's answer, the step that claimed it, and what only the log is told. */
 interface ClaimedError {
@@ -36,10 +37,12 @@ interface ClaimedError {
   resolved: ResolvedError;
   /** What the claiming step knows and the answer withholds, such as the permissions a guard refused. */
   logged?: Record<string, unknown>;
+  /** Headers the render adds beside `Content-Type`, such as `WWW-Authenticate` or a kept `Retry-After`. */
+  headers?: Record<string, string>;
 }
 
 // Projects a failure hono raised - or one nothing claimed - onto a JSON:API error object by HTTP status.
-function errorObjectByStatus(err: Error, status: number, namespace: string): ErrorObject {
+export function errorObjectByStatus(err: Error, status: number, namespace: string): ErrorObject {
   const meta = META_BY_STATUS.get(status) ?? { code: 'error', title: 'Error' };
   const detail = err instanceof HTTPException ? err.message : undefined;
   return {
@@ -62,11 +65,26 @@ export interface ErrorHandlerOptions extends SurfaceVocabulary {
   resolve?: (err: Error, c: Context) => ResolvedError | undefined;
   /** A request id stamped onto each error object's `id` when it carries none, so a client can correlate. */
   requestId?: (c: Context) => string | undefined | null;
+  /**
+   * The challenge every 401 names in `WWW-Authenticate`, for example `Bearer`. Required: RFC 9110 makes a 401 without
+   * one a malformed answer, and a client then cannot tell which scheme to retry with.
+   */
+  authenticationChallenge: string;
 }
 
-// Asks each step of the dispatch in turn: `resolve`, a guard's refusal, a request the validation hook rejected, a
-// `JsonApiError` as thrown, the HTTP status alone.
+// Asks each step of the dispatch in turn: a query the permit-list refused, `resolve`, a guard's refusal, a request
+// the validation hook rejected, a `JsonApiError` as thrown, the HTTP status alone.
 function claimError(err: Error, c: Context, options: ErrorHandlerOptions): ClaimedError {
+  if (err instanceof QueryNotPermitted) {
+    const error = {
+      status: '400',
+      code: `${options.namespace}.query_not_permitted`,
+      title: BASE_ERROR_CODES.BAD_REQUEST.title,
+      detail: err.message,
+      source: { parameter: err.parameter },
+    };
+    return { claimedBy: 'query', resolved: { status: 400, errors: [error] } };
+  }
   const resolved = options.resolve?.(err, c);
   if (resolved) {
     return { claimedBy: 'resolve', resolved };
@@ -86,17 +104,41 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
     return { claimedBy: 'jsonapi', resolved: { status: err.status, errors: [toErrorObject(err)] } };
   }
   const status = err instanceof HTTPException ? err.status : 500;
-  return { claimedBy: 'status', resolved: { status, errors: [errorObjectByStatus(err, status, options.namespace)] } };
+  // A thrown HTTPException can carry its own Response (e.g. a rate limiter's Retry-After); content-type and
+  // content-length are this render's own to set, not the thrown response's.
+  const kept =
+    err instanceof HTTPException && err.res
+      ? Object.fromEntries([...err.res.headers].filter(([name]) => name !== 'content-type' && name !== 'content-length'))
+      : undefined;
+  return {
+    claimedBy: 'status',
+    resolved: { status, errors: [errorObjectByStatus(err, status, options.namespace)] },
+    headers: kept,
+  };
+}
+
+// Names the challenge on a 401 whichever step claimed it, since a step answers its own status rather than the
+// header RFC 9110 requires beside it. A kept HTTPException header already naming one is left alone: naming a
+// second challenge would tell the client to retry with THIS scheme, which may not be the one the response chose.
+function withChallenge(claimed: ClaimedError, authenticationChallenge: string): ClaimedError {
+  if (claimed.resolved.status !== 401) return claimed;
+  const named = Object.keys(claimed.headers ?? {}).some((name) => name.toLowerCase() === 'www-authenticate');
+  if (named) return claimed;
+  return { ...claimed, headers: { ...claimed.headers, 'WWW-Authenticate': authenticationChallenge } };
 }
 
 /**
  * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
- * `errors[]` document. It asks, in order: `resolve`, then a guard's own refusal, then a request the validation
- * hook rejected, then a {@link JsonApiError} as thrown, then the HTTP status alone.
+ * `errors[]` document. It asks, in order: a query the permit-list refused, then `resolve`, then a guard's own
+ * refusal, then a request the validation hook rejected, then a {@link JsonApiError} as thrown, then the HTTP
+ * status alone.
  *
  * Every answer is written to the log before it goes out, at the level its status class decides: a 5xx at error,
  * because this side went wrong, anything else at warn, because the request was refused. Without the line, a
  * mapped 500 and a guard's 401 reach the client leaving no trace that the request arrived.
+ *
+ * Whichever step answers a 401, the response carries `WWW-Authenticate: {@link ErrorHandlerOptions.authenticationChallenge}`
+ * - unless a kept `HTTPException` response already names one, which is left as the more specific answer.
  */
 export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
   const logger = getLogger(options.category);
@@ -105,7 +147,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
     const requestId = options.requestId?.(c);
     const stamp = (e: ErrorObject): ErrorObject => (requestId && !e.id ? { ...e, id: requestId } : e);
 
-    const { claimedBy, resolved, logged } = claimError(err, c, options);
+    const { claimedBy, resolved, logged, headers } = withChallenge(claimError(err, c, options), options.authenticationChallenge);
 
     const line = {
       // First, so a step's own facts can never take the place of the ones every line carries.
@@ -128,6 +170,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
 
     const doc = toErrorDocument(resolved.errors.map(stamp));
     return c.body(JSON.stringify(doc), resolved.status as ContentfulStatusCode, {
+      ...headers,
       'Content-Type': JSON_API_MEDIA_TYPE,
     });
   };

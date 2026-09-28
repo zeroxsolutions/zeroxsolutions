@@ -61,6 +61,25 @@ const mixed = jsonApiResource('mixed', z.object({ name: z.string() }), {
 const checkMixed: IsExact<ContextOf<typeof mixed>, MixedContext> = true;
 const mixedType: 'mixed' = mixed.type;
 
+const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
+// @ts-expect-error a row's id is a string
+void orgs.serialize({ id: 1, name: 'A' }).catch(() => undefined);
+
+// Both calls below also throw at runtime (Task 5's own guard), which the type error alone does not stop
+// vitest from executing; the try/catch keeps this file importable while `@ts-expect-error` checks the type.
+try {
+  // @ts-expect-error an attribute cannot be named id
+  jsonApiResource('things', z.object({ id: z.string() }));
+} catch {
+  /* exercised by resource.spec.ts */
+}
+try {
+  // @ts-expect-error an attribute and a relationship cannot share a name
+  jsonApiResource('things', z.object({ org: z.string() }), { relationships: { org: toOne(() => orgs, () => null) } });
+} catch {
+  /* exercised by resource.spec.ts */
+}
+
 describe('resource literals', () => {
   it('keeps the runtime values', () => {
     void [wrongType, checkChained, checkMixed];

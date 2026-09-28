@@ -95,3 +95,20 @@ describe('permitsFor', () => {
     expect(() => p.sort([{ path: 'name', requires: ['costs.entry.currenc' as never] }])).toThrow('costs.entry.currenc');
   });
 });
+
+describe('a relationship filter', () => {
+  const relationships = { region: {}, tags: {} };
+  const q = permitsFor(attributes, { relationships });
+
+  it('reads an id as text, under the operators it grants', () => {
+    const entry = q.relationship('region', ['equals', 'in']).region;
+    expect(entry.operators).toEqual(['equals', 'in']);
+    expect(entry.type.parse('region_1')).toBe('region_1');
+  });
+
+  it('throws at declaration on a name the resource does not relate', () => {
+    expect(() => (q.relationship as (name: string, ops: readonly string[]) => unknown)('owner', ['equals'])).toThrow(
+      'owner',
+    );
+  });
+});

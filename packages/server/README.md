@@ -28,8 +28,8 @@ pnpm add @zeroxsolutions/server
 ```
 
 `hono`, `zod` and `@logtape/logtape` are peers - the worker already declares them.
-`@zeroxsolutions/jsonapi` and `@zeroxsolutions/response` come with it, as dependencies: this package
-CALLS them rather than reading a host's instance.
+`@zeroxsolutions/jsonapi`, `@zeroxsolutions/query` and `@zeroxsolutions/response` come with it, as
+dependencies: this package CALLS them rather than reading a host's instance.
 
 ## Quickstart
 
@@ -78,11 +78,13 @@ why `Content-Type` is read on a write only, and why an empty `Accept` is refused
 `createErrorHandler` is the app's `onError`, and every failure renders through it as one
 `application/vnd.api+json` error document carrying `jsonapi: { version: '1.1' }`. It asks, in order:
 
-1. `resolve(err, c)` - where a surface's domain error map answers, through
+1. a query the permit-list refused (`QueryNotPermitted`), answered `400` as
+   `<namespace>.query_not_permitted`, naming the parameter in `source.parameter`, before `resolve` sees it;
+2. `resolve(err, c)` - where a surface's domain error map answers, through
    `@zeroxsolutions/response`'s `createDomainErrorResolver`;
-2. a request the validation hook rejected, one error object per issue;
-3. a `JsonApiError`, rendered as it was thrown;
-4. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500.
+3. a request the validation hook rejected, one error object per issue;
+4. a `JsonApiError`, rendered as it was thrown;
+5. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500.
 
 Whichever step answers, the handler writes one `http.error.answered` line under `category` before the
 document goes out, at the level the answered status class decides: a 5xx at error, anything else at
@@ -107,8 +109,19 @@ app.onError(
     category: LOG_CATEGORY,
     resolve: createDomainErrorResolver(apiErrors),
     requestId: (c) => c.var.requestId,
+    authenticationChallenge: 'Bearer',
   }),
 );
+```
+
+`jsonApiNotFound({ namespace })` is `app.notFound(...)` - the answer for a route nobody declared. hono
+runs `notFound` outside `onError`, so this renders the same 404 error document without writing an
+`http.error.answered` line or stamping a request id: there is no failure here for the log line to join
+to, since nothing was thrown.
+
+```ts
+// entrypoints/http/app.ts
+app.notFound(jsonApiNotFound({ namespace: 'api' }));
 ```
 
 ## Why a binder rather than a ready middleware

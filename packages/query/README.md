@@ -22,14 +22,14 @@ Peer dep: `zod`. Nothing else - no framework, no envelope, no driver.
 for; `renderCollectionQuery` puts the same families on a service-to-service hop.
 
 ```ts
-import { collectionQuerySchema } from '@zeroxsolutions/query';
-import type { CollectionQueryPermits } from '@zeroxsolutions/query';
+import { collectionQuerySchema, permitsFor } from '@zeroxsolutions/query';
 
+const p = permitsFor(classResource.attributes, { relationships: classResource.relationships });
 const classQueryPermits = {
-  sortable: ['name', 'createdAt'],
-  filterable: { name: { operators: ['equals', 'contains'] } },
+  ...p.sort(['name', 'createdAt']),
+  filterable: { ...p.filter('name', ['equals', 'contains']), ...p.relationship('subject', ['equals', 'in']) },
   filterItem: filterValueSchema, // the executor's vocabulary - this package names no operator
-} satisfies CollectionQueryPermits<typeof filterValueSchema, keyof ClassRow & string, FilterOperator>;
+} as const;
 
 createRoute({ request: { query: collectionQuerySchema(classQueryPermits) } });
 const { offset, limit, sort, filter } = c.req.valid('query'); // already narrowed
@@ -38,14 +38,20 @@ const { offset, limit, sort, filter } = c.req.valid('query'); // already narrowe
 The schema pipes through the guard, so there is no second call to remember and no way to read the
 query while skipping the permit-list.
 
-`collectionLinks` answers the same query back as the five links a page carries, each the caller's own
-query at a different offset - so the filter, sort and fieldset that produced the page ride along, and
-the page a collection has none of is `null` rather than a link to itself.
+Every filter a schema takes comes from `permitsFor`: `.filter` names a path into the attributes the
+document publishes, and `.relationship` names one of its relationships, filtered by the id it points
+at. A hand-typed `filterable` entry does not compile there, so a schema cannot grant a name the
+document never publishes. `guardCollectionQuery` and `parseCollectionQuery` still take a plain
+permit list.
+
+`collectionLinks` repeats the request as the client sent it, each of the five links the same request
+with only `page[offset]` changed - so a filter, sort, fieldset or computed field the client asked for
+rides along unchanged, and the page a collection has none of is `null` rather than a link to itself.
 
 ```ts
 import { collectionLinks } from '@zeroxsolutions/query';
 
-const links = collectionLinks(c.req.path, query, total); // { self, first, prev, next, last }
+const links = collectionLinks(c.req.path, c.req.query(), { offset: query.offset, limit: query.limit }, total); // { self, first, prev, next, last }
 ```
 
 A read-one has no page to walk and no ordering over one row, so `resourceQuerySchema` declares the
@@ -100,11 +106,18 @@ A **shape** breach - a family that is not readable, a parameter the permit-list 
 is a `ZodError` a validation hook renders field by field. A
 **permit-list** breach raises `QueryNotPermitted` (carrying the offending `parameter`), which
 travels past `safeParse` so the transport maps it **by type** to its own status and code. Neither
-error carries a status or a wire code of its own, so both work under any error shape - pair them
-with `@zeroxsolutions/response`'s `defineErrorMap` where that is what you answer with.
+error carries a status or a wire code of its own: `@zeroxsolutions/server`'s `createErrorHandler`
+answers a `QueryNotPermitted` itself, before `resolve` ever sees it, as `400` with
+`<namespace>.query_not_permitted` and the parameter in `source.parameter` - a surface never maps it
+through its own `defineErrorMap`.
 
-The page window is the one family that does not refuse: a `limit` past `maxLimit` is **clamped** to
-it, so a client asking for more is served fewer without being told.
+A page value that is not a whole number in range is refused the same way - `page[offset]` from 0,
+`page[limit]` from 1. The one exception is a `limit` that IS such a number but exceeds `maxLimit`:
+that alone is **clamped** to it, so a client asking for more is served fewer without being told.
+
+`filter[<name>]=a` is the shorthand for `equals` (or for `in [a]` on a name that grants `in` alone,
+not `equals`), and `filter[<name>]=a,b` reads as `in`. The long form (`filter[<label>][condition]...`)
+is never split on a comma: only the shorthand's one value carries that grammar.
 
 ## API reference
 

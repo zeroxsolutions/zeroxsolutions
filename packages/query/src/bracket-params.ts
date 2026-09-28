@@ -16,7 +16,13 @@ export interface BracketBranch {
   [segment: string]: BracketNode;
 }
 
-/** Whether a string is a legal JSON:API member name (spec: Document Member Names). */
+/**
+ * Whether a string is a legal JSON:API member name (spec: Document Member Names).
+ *
+ * Copied rather than imported at `packages/response/src/member-name.ts`'s own `isMemberName`: neither
+ * package may depend on the other, so each side of that boundary keeps its own copy of the one rule
+ * instead.
+ */
 export function isMemberName(name: string): boolean {
   return MEMBER_NAME.test(name);
 }
@@ -85,18 +91,27 @@ export function parseBracketFamily(raw: Record<string, string | undefined>, base
   return root;
 }
 
-/** The families this standard defines - a base name that takes bracketed segments. */
-const SPEC_FAMILIES = ['filter', 'page'] as const;
-
 /** The parameters this standard defines by name rather than as a family - no segments follow. */
 const SPEC_NAMES = ['sort', 'include'] as const;
 
+/** The one family this standard leaves the server to define, a base name that takes bracketed segments. */
+const FILTER_FAMILY = 'filter';
+
+/** The page members this package's strategy reads, which are the only ones in the `page` family it can process. */
+const PAGE_NAMES = ['page[offset]', 'page[limit]'] as const;
+
+/** A fieldset names one type, and nothing nests inside it. */
+const FIELDS_KEY = /^fields\[([^[\]]+)\]$/u;
+
 /**
  * Names every query parameter the request carries that this server cannot process - a spec-defined name it does not
- * recognise, a malformed `fields[...]`, or anything the standard does not define.
+ * recognise, a `page` member this strategy does not read, a malformed `fields[...]`, or anything the standard does
+ * not define.
  *
  * The standard makes this a `400` rather than something to ignore: an ignored parameter silently answers a different
- * question from the one asked, and a typo in `filter` reads as "no filter" - every row rather than none.
+ * question from the one asked, and a typo in `filter` reads as "no filter" - every row rather than none. A bare
+ * `filter` and every `page` member other than `page[offset]` and `page[limit]` are refused the same way: the
+ * standard leaves both to the server, and this one only reads those two.
  *
  * It also permits a custom family whose base name carries a non `a-z` character; this package accepts none, and no
  * declaration would add one.
@@ -105,8 +120,10 @@ export function unprocessableQueryParams(names: Iterable<string>): string[] {
   const rejected: string[] = [];
   for (const name of names) {
     if ((SPEC_NAMES as readonly string[]).includes(name)) continue;
-    if (SPEC_FAMILIES.some((base) => isInFamily(name, base))) continue;
-    if (isInFamily(name, 'fields') && name !== 'fields') continue;
+    if ((PAGE_NAMES as readonly string[]).includes(name)) continue;
+    if (name !== FILTER_FAMILY && isInFamily(name, FILTER_FAMILY)) continue;
+    const type = FIELDS_KEY.exec(name)?.[1];
+    if (type !== undefined && isMemberName(type)) continue;
     rejected.push(name);
   }
   return rejected;

@@ -62,4 +62,8 @@ describe('toErrorDocument', () => {
   it('refuses an empty list, which is not a legal error document', () => {
     expect(() => toErrorDocument([])).toThrow();
   });
+
+  it('throws on an error object with no member, which the standard does not allow', () => {
+    expect(() => toErrorDocument([{}])).toThrow();
+  });
 });

@@ -3,12 +3,13 @@ import type { input } from 'zod';
 import { collectionQuery } from './collection-query-builder.js';
 import { permitsFor } from './permits-for.js';
 import { collectionQuerySchema } from './query-schema.js';
+import type { CollectionQueryInput } from './query-schema.js';
 
+const places = permitsFor(
+  z.object({ name: z.string(), openState: z.object({ status: z.enum(['open', 'closed', 'unknown']) }) }),
+);
 const permits = {
-  filterable: {
-    'openState.status': { operators: ['equals', 'in'], type: z.enum(['open', 'closed', 'unknown']) },
-    name: { operators: ['contains'] },
-  },
+  filterable: { ...places.filter('openState.status', ['equals', 'in']), ...places.filter('name', ['contains']) },
   sortable: ['name'],
   fields: { places: ['name', 'openState'] },
   include: ['media'],
@@ -27,7 +28,7 @@ const ok: In = {
   'filter[f0][condition][operator]': 'contains',
   'filter[f0][condition][value]': 'hoi',
 };
-// @ts-expect-error - a shorthand key for a path granting no equals
+// @ts-expect-error - a shorthand key for a path granting neither equals nor in
 const noEquals: In = { 'filter[name]': 'x' };
 // @ts-expect-error - a shorthand key spelled wrong
 const typo: In = { 'filter[openState.statu]': 'open' };
@@ -58,6 +59,19 @@ type SortOnlyIn = input<typeof sortOnly>;
 // @ts-expect-error - a long-form key where the permit list grants no filter
 const noLongForm: SortOnlyIn = { 'filter[f0][condition][path]': 'x' };
 
+// A name granting only `in` still takes the shorthand key (Q4): the wire reads one value as `in [value]`.
+const inOnlyDeclared = permitsFor(z.object({ activities: z.array(z.enum(['beach', 'diving'])), rating: z.number() }));
+const permitsWithInOnly = {
+  filterable: {
+    ...inOnlyDeclared.filter('activities', ['in']),
+    ...inOnlyDeclared.filter('rating', ['gt']),
+  },
+} as const;
+type InOnlyIn = CollectionQueryInput<typeof permitsWithInOnly>;
+const inOnly: InOnlyIn = { 'filter[activities]': 'beach,diving' };
+// @ts-expect-error - a shorthand key for a path granting neither equals nor in
+const gtOnlyRefused: InOnlyIn = { 'filter[rating]': '5' };
+
 // The builder's result is the route's own query input, so hono takes it uncast. Assignability alone pins nothing, since
 // a `Record<string, string>` is assignable to a map of optional keys; the exact type is checked below.
 const built = collectionQuery<typeof permits>({
@@ -70,7 +84,7 @@ const routed: In = built;
 
 describe('the schema input', () => {
   it('costs nothing at runtime', () => {
-    void [schema, ok, noEquals, typo, badValue, badSort, badType, routed, derivedSchema, derivedOk, derivedBadValue, brandedSchema, brandedOk, sortOnly, noLongForm];
+    void [schema, ok, noEquals, typo, badValue, badSort, badType, routed, derivedSchema, derivedOk, derivedBadValue, brandedSchema, brandedOk, sortOnly, noLongForm, permitsWithInOnly, inOnly, gtOnlyRefused];
     expect(true).toBe(true);
   });
 

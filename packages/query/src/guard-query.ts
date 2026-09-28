@@ -63,18 +63,20 @@ function assertRequires(
       continue;
     }
     for (const needed of filterable[node.field]?.requires ?? []) {
-      if (!present.has(needed)) throw refuse('filter', `"${node.field}" needs "${needed}" beside it in the same and group.`);
+      if (!present.has(needed)) {
+        throw refuse(node.parameter ?? 'filter', `"${node.field}" needs "${needed}" beside it in the same and group.`);
+      }
     }
   }
 }
 
 /** Reads a value in the type its field declares, member by member - `in` carries a list and `between` a pair. */
-function typeValue(type: ZodType | undefined, value: unknown, field: string): unknown {
+function typeValue(type: ZodType | undefined, value: unknown, field: string, parameter: string): unknown {
   if (type === undefined || value === undefined) return value;
   const read = (member: unknown): unknown => {
     const result = type.safeParse(member);
     if (!result.success) {
-      throw refuse('filter', `"${String(member)}" is not a valid value for "${field}".`);
+      throw refuse(parameter, `"${String(member)}" is not a valid value for "${field}".`);
     }
     return result.data;
   };
@@ -119,6 +121,10 @@ function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits
     fields[type] ??= [...names];
   }
 
+  if (parsed.include !== undefined && include.length === 0) {
+    throw refuse('include', 'This endpoint does not support include.');
+  }
+
   for (const path of parsed.include ?? []) {
     if (!include.includes(path)) {
       throw refuse('include', `Including "${path}" is not supported.`);
@@ -159,22 +165,28 @@ export function guardCollectionQuery(
     }
   }
 
-  const guardCondition = (condition: RawFilterCondition): unknown => {
-    const declared = filterable[condition.field];
+  const guardCondition = (raw: RawFilterCondition): unknown => {
+    const { parameter = 'filter', shorthand, ...leaf } = raw;
+    const declared = filterable[leaf.field];
     if (!declared) {
-      throw refuse('filter', `Filtering by "${condition.field}" is not supported.`);
+      throw refuse(parameter, `Filtering by "${leaf.field}" is not supported.`);
     }
+    // One shorthand value on a name granting `in` alone asks for that one member.
+    const condition =
+      shorthand && leaf.operator === 'equals' && !declared.operators.includes('equals') && declared.operators.includes('in')
+        ? { ...leaf, operator: 'in', value: [leaf.value] }
+        : leaf;
     if (!declared.operators.includes(condition.operator)) {
-      throw refuse('filter', `Operator "${condition.operator}" is not supported on "${condition.field}".`);
+      throw refuse(parameter, `Operator "${condition.operator}" is not supported on "${condition.field}".`);
     }
-    const typed = { ...condition, value: typeValue(declared.type, condition.value, condition.field) };
+    const typed = { ...condition, value: typeValue(declared.type, condition.value, condition.field, parameter) };
     // `isNull` and its kind carry no value; dropping the key keeps a discriminated union parseable.
     if (typed.value === undefined) delete (typed as { value?: unknown }).value;
     if (!permits.filterItem) return typed;
     const read = permits.filterItem.safeParse(typed);
     if (!read.success) {
       // Answered as this package's own error, not zod's, so a transport maps one type, not one per filter schema.
-      throw refuse('filter', `"${condition.operator}" cannot be applied to "${condition.field}" that way.`);
+      throw refuse(parameter, `"${condition.operator}" cannot be applied to "${condition.field}" that way.`);
     }
     return read.data as unknown;
   };

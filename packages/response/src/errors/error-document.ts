@@ -15,7 +15,7 @@ export type ErrorSource = z.infer<typeof errorSourceSchema>;
 export const errorLinksSchema = z.object({ about: linkSchema, type: linkSchema }).partial();
 export type ErrorLinks = z.infer<typeof errorLinksSchema>;
 
-/** A single JSON:API error object; every member is optional, and nothing here enforces the spec's at-least-one. */
+/** A single JSON:API error object: every member is optional, and at least one is present. */
 export const errorObjectSchema = z
   .object({
     id: z.string(),
@@ -27,16 +27,20 @@ export const errorObjectSchema = z
     source: errorSourceSchema,
     meta: metaSchema,
   })
-  .partial();
+  .partial()
+  .refine((object) => Object.keys(object).length > 0, { message: 'An error object carries at least one member.' });
 export type ErrorObject = z.infer<typeof errorObjectSchema>;
 
 /**
  * A JSON:API error document - a top-level `errors` array of at least one member, which never carries `data`.
  *
+ * Strict at the top level: the standard forbids any top-level member beyond these (extension members
+ * aside), which is what refuses a document that carries both `errors` and `data`.
+ *
  * Nothing here renders the top-level `meta` or `links`. They are declared so the schema `errorResponse` publishes is
  * the whole document, and a client parsing another server's document keeps them.
  */
-export const errorDocumentSchema = z.object({
+export const errorDocumentSchema = z.strictObject({
   errors: z.array(errorObjectSchema).min(1),
   meta: metaSchema.optional(),
   links: z.object({ self: linkSchema, describedby: linkSchema }).partial().optional(),

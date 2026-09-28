@@ -44,10 +44,44 @@ const bookWindowRoute = createRoute({
   },
 });
 
+const publishArticleRoute = createRoute({
+  method: 'post',
+  path: '/articles',
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({ data: z.object({ attributes: z.object({ title: z.string() }) }) }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: { description: 'Created', content: { 'application/json': { schema: z.object({}) } } },
+  },
+});
+
+const strictQueryRoute = createRoute({
+  method: 'get',
+  path: '/strict',
+  request: { query: z.strictObject({ page: z.string().optional() }) },
+  responses: { 200: { description: 'OK', content: { 'application/json': { schema: z.object({}) } } } },
+});
+
 const app = new OpenAPIHono({ defaultHook: createValidationHook({ namespace: 'test' }) })
   .openapi(createClassRoute, (c) => c.json({}, 201))
-  .openapi(bookWindowRoute, (c) => c.json({}, 201));
-app.onError(createErrorHandler({ namespace: 'test', category: ['test', 'http'], requestId: () => 'request-1' }));
+  .openapi(bookWindowRoute, (c) => c.json({}, 201))
+  .openapi(publishArticleRoute, (c) => c.json({}, 201))
+  .openapi(strictQueryRoute, (c) => c.json({}, 200));
+app.onError(
+  createErrorHandler({
+    namespace: 'test',
+    category: ['test', 'http'],
+    authenticationChallenge: 'Bearer',
+    requestId: () => 'request-1',
+  }),
+);
 
 function post(path: string, json: unknown): Response | Promise<Response> {
   return app.request(path, {
@@ -98,12 +132,36 @@ describe('createValidationHook', () => {
     expect(doc.errors[0].source).toBeUndefined();
   });
 
-  it('names the slot when a whole-object rule fails, rather than an empty pointer', async () => {
+  it('points a whole-body refinement at the document, not at /json', async () => {
     const res = await post('/windows', { start: '09:00', end: '08:00' });
 
     expect(res.status).toBe(422);
     const doc = (await res.json()) as { errors: { detail?: string; source?: { pointer?: string } }[] };
-    expect(doc.errors[0]).toMatchObject({ detail: 'end must follow start', source: { pointer: '/json' } });
+    expect(doc.errors[0]).toMatchObject({ detail: 'end must follow start', source: { pointer: '' } });
+  });
+
+  it('points a missing member at its parent object, which exists', async () => {
+    const res = await post(`/orgs/${ORG_ID}/classes`, { gradeLevel: 3 });
+
+    expect(res.status).toBe(422);
+    const doc = (await res.json()) as { errors: { source?: { pointer?: string } }[] };
+    expect(doc.errors[0].source).toEqual({ pointer: '' });
+  });
+
+  it('points a missing nested member at the deepest object sent', async () => {
+    const res = await post('/articles', { data: { attributes: {} } });
+
+    expect(res.status).toBe(422);
+    const doc = (await res.json()) as { errors: { source?: { pointer?: string } }[] };
+    expect(doc.errors[0].source).toEqual({ pointer: '/data/attributes' });
+  });
+
+  it('answers each unknown query key as its own 400 naming it', async () => {
+    const res = await app.request('/strict?page=1&secret=x&other=y');
+
+    expect(res.status).toBe(400);
+    const doc = (await res.json()) as { errors: { source?: unknown }[] };
+    expect(doc.errors.map((error) => error.source)).toEqual([{ parameter: 'secret' }, { parameter: 'other' }]);
   });
 
   it('lets a valid request through untouched', async () => {

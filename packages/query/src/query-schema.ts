@@ -3,10 +3,10 @@ import type { ZodType } from 'zod';
 import type {
   ClientFieldsets,
   ClientInclude,
-  EqualsPathOf,
   FilterableOf,
+  ShorthandPathOf,
+  ShorthandValueOf,
   SortableOf,
-  WireValueOf,
 } from './client-query.js';
 import {
   type GuardedCollectionQuery,
@@ -14,7 +14,12 @@ import {
   type PermittedResourceQuery,
 } from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
-import { type CollectionQueryPermits, type FilterableField, type ResourceQueryPermits } from './query-permits.js';
+import {
+  type CollectionQueryPermits,
+  type DeclaredFilter,
+  type FilterableField,
+  type ResourceQueryPermits,
+} from './query-permits.js';
 import { parseCollectionQuery, parseResourceQuery } from './query-parser.js';
 
 /** A query string carries text, so every declared parameter is an optional string. */
@@ -42,7 +47,7 @@ export type CollectionQueryInput<P> = ResourceQueryInput<P> & {
   'page[offset]'?: string;
   'page[limit]'?: string;
   sort?: CommaList<SortableOf<P> | `-${SortableOf<P>}`>;
-} & { [F in EqualsPathOf<P> as `filter[${F}]`]?: WireValueOf<P, F> } & { [K in LongFormKey<P>]?: string };
+} & { [F in ShorthandPathOf<P> as `filter[${F}]`]?: ShorthandValueOf<P, F> } & { [K in LongFormKey<P>]?: string };
 
 /**
  * The JSON Schema the document shows for a parameter the wire still carries as text. The runtime keeps a string, so
@@ -85,6 +90,9 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
   return shape;
 }
 
+/** A permit list whose every filter `permitsFor` declared, so no hand-typed name reaches a schema. */
+type DeclaredFilters = { readonly filterable?: Readonly<Record<string, DeclaredFilter | undefined>> };
+
 /**
  * Declares the query parameters a list endpoint accepts, off the same permit-list that guards it - so the document a
  * client reads and the permit-list the server enforces cannot disagree about what is permitted. A family the
@@ -103,13 +111,17 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
  * @throws QueryNotPermitted on a value outside the permit-list - out of `safeParse` as well, because a throwing
  *   transform escapes it, against what zod documents (zod@4.3.6)
  */
-export function collectionQuerySchema<const P extends CollectionQueryPermits & { filterItem: ZodType }>(
+export function collectionQuerySchema<
+  const P extends CollectionQueryPermits & { filterItem: ZodType } & DeclaredFilters,
+>(
   permits: P,
 ): z.ZodPipe<
   z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>,
   z.ZodTransform<PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>, CollectionQueryInput<P>>
 >;
-export function collectionQuerySchema<const P extends CollectionQueryPermits = CollectionQueryPermits>(
+export function collectionQuerySchema<
+  const P extends CollectionQueryPermits & DeclaredFilters = CollectionQueryPermits & DeclaredFilters,
+>(
   permits?: P,
 ): z.ZodPipe<
   z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>,
@@ -141,10 +153,16 @@ export function collectionQuerySchema(
     (entry): entry is [string, FilterableField] => entry[1] !== undefined,
   );
   for (const [path, declared] of filterable) {
-    if (declared.operators.includes('equals')) {
-      const shorthand = param(`\`${path}\` equals this value.`);
-      shape[`filter[${path}]`] = declared.type === undefined ? shorthand : shorthand.meta(documentedAs(declared.type));
-    }
+    const listed = declared.operators.includes('in');
+    if (!listed && !declared.operators.includes('equals')) continue;
+    const value = declared.type === undefined ? { type: 'string' } : documentedAs(declared.type);
+    shape[`filter[${path}]`] = listed
+      ? param(`\`${path}\` equals this value, or is one of a comma-separated list.`).meta({
+          param: { style: 'form', explode: false },
+          type: 'array',
+          items: value,
+        })
+      : param(`\`${path}\` equals this value.`).meta(value);
   }
   if (filterable.length > 0) {
     const condition = z.object({

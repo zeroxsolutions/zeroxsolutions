@@ -1,6 +1,7 @@
 import { configureSync, resetSync, type LogRecord } from '@logtape/logtape';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
+import { QueryNotPermitted } from '@zeroxsolutions/query';
 import { JsonApiError } from '@zeroxsolutions/response';
 import { createErrorHandler } from './error-handler.js';
 import { PermissionRefused } from './permission-refused.js';
@@ -53,7 +54,7 @@ describe('createErrorHandler', () => {
   });
 
   it('renders a JsonApiError verbatim at its status', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
 
     void handler(new JsonApiError({ code: 'student_not_found', status: 404, title: 'Not Found', detail: 'no' }), c);
@@ -69,8 +70,26 @@ describe('createErrorHandler', () => {
     });
   });
 
+  it('answers a refused query 400, naming the parameter, before resolve sees it', () => {
+    const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer', resolve });
+    const { c, calls } = fakeContext();
+
+    void handler(new QueryNotPermitted('filter[secret]', 'Filtering by "secret" is not supported.'), c);
+
+    expect(resolve).not.toHaveBeenCalled();
+    expect(calls[0].status).toBe(400);
+    expect(JSON.parse(calls[0].data).errors[0]).toEqual({
+      status: '400',
+      code: 'test.query_not_permitted',
+      title: 'Bad Request',
+      detail: 'Filtering by "secret" is not supported.',
+      source: { parameter: 'filter[secret]' },
+    });
+  });
+
   it('maps a bare HTTPException by status via the base registry', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
 
     void handler(new HTTPException(403, { message: 'nope' }), c);
@@ -85,7 +104,7 @@ describe('createErrorHandler', () => {
   });
 
   it('maps a bare 429 HTTPException to the base registry title and code', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
 
     void handler(new HTTPException(429, { message: 'slow down' }), c);
@@ -100,7 +119,7 @@ describe('createErrorHandler', () => {
   });
 
   it("renders a guard's Unauthenticated as this surface's own 401", () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
 
     void handler(new Unauthenticated(), c);
@@ -113,8 +132,60 @@ describe('createErrorHandler', () => {
     });
   });
 
+  it('names the challenge on a 401', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const { c, calls } = fakeContext();
+    void handler(new Unauthenticated(), c);
+    expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
+  });
+
+  it('names the challenge on a 401 resolve answers', () => {
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer realm="api"',
+      resolve: () => ({ status: 401, errors: [{ status: '401', code: 'test.token_expired', title: 'Unauthorized' }] }),
+    });
+    const { c, calls } = fakeContext();
+    void handler(new Error('expired'), c);
+    expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
+  });
+
+  it('names the challenge on a 401 JsonApiError', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const { c, calls } = fakeContext();
+    void handler(new JsonApiError({ code: 'test.unauthenticated', status: 401, title: 'Unauthorized' }), c);
+    expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
+  });
+
+  it('names the challenge on a bare 401 HTTPException', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const { c, calls } = fakeContext();
+    void handler(new HTTPException(401, { message: 'nope' }), c);
+    expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
+  });
+
+  it("keeps a 401 HTTPException's own WWW-Authenticate rather than naming a second challenge", () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const { c, calls } = fakeContext();
+    const res = new Response(null, { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="legacy"' } });
+    void handler(new HTTPException(401, { res }), c);
+    expect(calls[0].headers['www-authenticate']).toBe('Basic realm="legacy"');
+  });
+
+  it('keeps the headers of an HTTPException carrying a response', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
+    const { c, calls } = fakeContext();
+    const res = new Response(null, { status: 429, headers: { 'Retry-After': '30' } });
+    void handler(new HTTPException(429, { res }), c);
+    // A `Headers` instance normalizes every name to lowercase on iteration - a header list keeps this
+    // one's value, not its wire casing, which HTTP treats as the same header either way.
+    expect(calls[0].headers['retry-after']).toBe('30');
+    expect(calls[0].headers['Content-Type']).toBe('application/vnd.api+json');
+  });
+
   it('renders a PermissionRefused as a 403 naming none of the permissions it refused', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
 
     void handler(new PermissionRefused({ places: ['publish'] }), c);
@@ -129,7 +200,7 @@ describe('createErrorHandler', () => {
   });
 
   it('maps an unhandled error to a 500 document', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
 
     void handler(new Error('boom'), c);
@@ -143,7 +214,7 @@ describe('createErrorHandler', () => {
   });
 
   it('omits the detail of an HTTPException whose message only repeats its title', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
 
     void handler(new HTTPException(404, { message: 'Not Found' }), c);
@@ -159,6 +230,7 @@ describe('createErrorHandler', () => {
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,
+      authenticationChallenge: 'Bearer',
       resolve: (err) =>
         err.message === 'upstream'
           ? { status: 502, errors: [{ status: '502', code: 'bad_gateway', title: 'Bad Gateway' }] }
@@ -173,7 +245,7 @@ describe('createErrorHandler', () => {
   });
 
   it('renders a request the validation hook rejected at its status, with every error object it carries', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
     const errors = [
       { status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity', detail: 'Required', source: { pointer: '/name' } },
@@ -189,7 +261,7 @@ describe('createErrorHandler', () => {
 
   it('asks resolve before a rejected request and a JsonApiError', () => {
     const claimed = { status: 502, errors: [{ status: '502', code: 'test.claimed', title: 'Bad Gateway' }] };
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, resolve: () => claimed });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer', resolve: () => claimed });
     const { c, calls } = fakeContext();
 
     void handler(new RequestInvalid(400, [{ status: '400', code: 'test.bad_request', title: 'Bad Request' }]), c);
@@ -199,7 +271,7 @@ describe('createErrorHandler', () => {
   });
 
   it('stamps a request id onto errors that carry none', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, requestId: (c) => c.req.header('cf-ray') });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer', requestId: (c) => c.req.header('cf-ray') });
     const { c, calls } = fakeContext({ 'cf-ray': 'ray-123' });
 
     void handler(new JsonApiError({ code: 'x', status: 400, title: 'Bad Request' }), c);
@@ -208,7 +280,7 @@ describe('createErrorHandler', () => {
   });
 
   it('logs the failure nothing claimed at error level, because the 500 it renders carries none of it', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c } = fakeContext();
 
     void handler(new Error('boom'), c);
@@ -229,6 +301,7 @@ describe('createErrorHandler', () => {
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,
+      authenticationChallenge: 'Bearer',
       resolve: () => ({ status: 502, errors: [{ status: '502', code: 'test.bad_gateway', title: 'Bad Gateway' }] }),
     });
     const { c } = fakeContext();
@@ -244,6 +317,7 @@ describe('createErrorHandler', () => {
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,
+      authenticationChallenge: 'Bearer',
       resolve: () => ({ status: 404, errors: [{ status: '404', code: 'test.place.not_found', title: 'Not Found' }] }),
     });
     const { c } = fakeContext();
@@ -256,7 +330,7 @@ describe('createErrorHandler', () => {
   });
 
   it('logs a request the validation hook rejected at warn level', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c } = fakeContext();
 
     void handler(new RequestInvalid(422, [{ status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity' }]), c);
@@ -267,7 +341,7 @@ describe('createErrorHandler', () => {
   });
 
   it('logs a JsonApiError at the level its own status decides', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c } = fakeContext();
 
     void handler(new JsonApiError({ code: 'x', status: 404, title: 'Not Found' }), c);
@@ -278,7 +352,7 @@ describe('createErrorHandler', () => {
   });
 
   it('logs the permissions a guard refused, which its own answer withholds', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c } = fakeContext();
 
     void handler(new PermissionRefused({ places: ['publish'] }), c);
@@ -294,7 +368,7 @@ describe('createErrorHandler', () => {
   });
 
   it("logs a guard's refusal at warn level, so a 401 or a 403 leaves a trace the request arrived", () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c } = fakeContext();
 
     void handler(new HTTPException(403, { message: 'nope' }), c);
@@ -309,6 +383,7 @@ describe('createErrorHandler', () => {
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,
+      authenticationChallenge: 'Bearer',
       requestId: (c) => c.req.header('cf-ray'),
     });
     const { c } = fakeContext({ 'cf-ray': 'ray-123' });

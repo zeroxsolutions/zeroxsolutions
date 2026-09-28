@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z, type RouteConfig } from '@hono/zod-openapi';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { errorResponse, JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
+import { createdResponse, errorResponse, JsonApiError, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
 import { jsonApiContentNegotiation, NEGOTIATION_RESPONSES } from './content-negotiation.js';
 
 function appWithNegotiation(): Hono {
@@ -9,6 +9,9 @@ function appWithNegotiation(): Hono {
   app.use('*', jsonApiContentNegotiation({ namespace: 'test' }));
   app.get('/', (c) => c.json({ ok: true }));
   app.post('/', (c) => c.json({ ok: true }));
+  app.get('/text', (c) => c.text('hi'));
+  app.delete('/', (c) => c.body(null, 204));
+  app.post('/created', (c) => c.json(...createdResponse({ data: { type: 't', id: '1' } }, '/t/1')));
   app.onError((err, c) => {
     const status = err instanceof JsonApiError ? err.status : 500;
     return c.json({ error: err.message }, status as ContentfulStatusCode);
@@ -60,6 +63,40 @@ describe('jsonApiContentNegotiation', () => {
       headers: { Accept: `${JSON_API_MEDIA_TYPE}; profile="https://example.com/p"` },
     });
     expect(res.status).toBe(200);
+  });
+
+  it('keeps a text body its own Content-Type', async () => {
+    const res = await appWithNegotiation().request('/text');
+    expect(res.headers.get('Content-Type')).toContain('text/plain');
+  });
+
+  it('labels no 204', async () => {
+    const res = await appWithNegotiation().request('/', { method: 'DELETE' });
+    expect(res.headers.get('Content-Type')).toBeNull();
+  });
+
+  it('relabels the application/json that c.json writes', async () => {
+    const res = await appWithNegotiation().request('/', { headers: { Accept: JSON_API_MEDIA_TYPE } });
+    expect(res.headers.get('Content-Type')).toBe(JSON_API_MEDIA_TYPE);
+  });
+
+  it('answers 415 to a body sent with no Content-Type', async () => {
+    // A string body picks up a platform default (`text/plain;charset=UTF-8` here); bytes get none, which is
+    // the case this asserts - a write whose author sent no Content-Type header at all.
+    const res = await appWithNegotiation().request(
+      new Request('http://negotiation.test/', { method: 'POST', body: new Uint8Array([123, 125]) }),
+    );
+    expect(res.status).toBe(415);
+  });
+
+  it('answers a created resource 201 with its Location', async () => {
+    const res = await appWithNegotiation().request('/created', {
+      method: 'POST',
+      body: '{}',
+      headers: { 'Content-Type': JSON_API_MEDIA_TYPE },
+    });
+    expect(res.status).toBe(201);
+    expect(res.headers.get('Location')).toBe('/t/1');
   });
 });
 

@@ -3,7 +3,10 @@ import { MalformedQueryParam, parseBracketFamily, type BracketBranch, type Brack
 
 const CONJUNCTIONS = new Set(['and', 'or']);
 
-/** What `filter[field]=value` means - the one operator this package names, since that wire form carries none. */
+/**
+ * What `filter[field]=value` means where the shorthand carries one value - the one operator this package names for
+ * it, since that wire form carries none. A comma-separated list instead reads as `in` (see `parseFilterTree`).
+ */
 const SHORTHAND_OPERATOR = 'equals';
 
 const isBranch = (node: BracketNode | undefined): node is BracketBranch => typeof node === 'object' && node !== null;
@@ -36,6 +39,7 @@ function readCondition(label: string, node: BracketBranch): RawFilterCondition {
     field: asString(path, parameter, '`path`'),
     operator: node['operator'] === undefined ? SHORTHAND_OPERATOR : asString(node['operator'], parameter, '`operator`'),
     value: readValue(node['value']),
+    parameter: `filter[${label}]`,
   };
 }
 
@@ -89,6 +93,9 @@ function assertAcyclic(groups: Map<string, PendingGroup>): void {
  * base standard reserves `filter` and defines nothing inside it, so a convention is borrowed rather than invented, and
  * this is the one with an installed base. A node naming no group joins an implicit root whose conjunction is `and`.
  *
+ * The shorthand's one value reads as `equals`; a comma-separated list instead reads as `in`, one item per value - the
+ * long form is unaffected, since a labelled `condition[value]` is never split on a comma.
+ *
  * @throws {@link MalformedQueryParam} on an unreadable shape, an undeclared group, or a cycle
  */
 export function parseFilterTree(raw: Record<string, string | undefined>): FilterTree<RawFilterCondition>[] {
@@ -99,8 +106,13 @@ export function parseFilterTree(raw: Record<string, string | undefined>): Filter
 
   for (const [label, node] of Object.entries(entries)) {
     if (!isBranch(node)) {
+      const parameter = `filter[${label}]`;
+      const items = node.split(',');
       declared.push({
-        node: { field: label, operator: SHORTHAND_OPERATOR, value: node },
+        node:
+          items.length > 1
+            ? { field: label, operator: 'in', value: items, parameter, shorthand: true }
+            : { field: label, operator: SHORTHAND_OPERATOR, value: node, parameter, shorthand: true },
         memberOf: undefined,
       });
       continue;

@@ -1,7 +1,7 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { type ClientFilterCondition, type SortField } from '@zeroxsolutions/query';
-import { collectionQuerySchema, renderCollectionQuery } from '@zeroxsolutions/query';
-import { asc, inArray, sql, type SQL } from 'drizzle-orm';
+import { collectionQuerySchema, permitsFor, renderCollectionQuery } from '@zeroxsolutions/query';
+import { asc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { integer as pgInteger, pgTable, text as pgText, timestamp as pgTimestamp } from 'drizzle-orm/pg-core';
 import { drizzle as drizzlePg } from 'drizzle-orm/postgres-js';
 import {
@@ -19,6 +19,7 @@ import { POSTGRES_IMAGE } from '../testing/postgres-image.js';
 import {
   buildFilterConditions,
   buildOrderBy,
+  columnResolver,
   filterValueSchema,
   UnknownQueryField,
   type FilterNode,
@@ -294,10 +295,14 @@ describe('buildFilterConditions', () => {
   });
 });
 
+/** The attributes an item publishes, which is what a permit list declares its filters off. */
+const itemAttributes = z.object({ name: z.string(), price: z.number(), deletedAt: z.string().nullable() });
+const item = permitsFor(itemAttributes);
+
 describe('a parsed wire query is the finder options', () => {
   const permits = {
     sortable: ['name', 'price'],
-    filterable: { name: { operators: ['equals'] } },
+    filterable: { ...item.filter('name', ['equals']) },
     include: ['author'],
     filterItem: filterValueSchema,
   } as const;
@@ -343,9 +348,9 @@ describe('the wire spelling carries every operator shape this vocabulary defines
   // the first real query, so all four value shapes are asserted here.
   const permits = {
     filterable: {
-      name: { operators: ['equals', 'contains'] },
-      price: { operators: ['in', 'between', 'gt'], type: z.coerce.number() },
-      deletedAt: { operators: ['isNull', 'isNotNull'] },
+      ...item.filter('name', ['equals', 'contains']),
+      ...item.filter('price', ['in', 'between', 'gt']),
+      ...item.filter('deletedAt', ['isNull', 'isNotNull']),
     },
     include: ['author'],
     filterItem: filterValueSchema,
@@ -540,5 +545,36 @@ describe('resolvers', () => {
       });
       expect((await repository.findAll(where)).map((row) => row.name)).toEqual(['beta']);
     });
+  });
+});
+
+describe('columnResolver', () => {
+  // `tag` stands in for a foreign-key column: `pgItems` holds no relationship, but the resolver only
+  // ever compares a column to an id, which any text column exercises the same way.
+  const resolve = columnResolver(pgItems.tag);
+
+  /**
+   * What a condition compiles to against a real dialect - `toEqual` on the `SQL` drizzle returns compares
+   * private query-builder state, which two conditions built the same way do not share.
+   */
+  function rendered(condition: SQL | undefined): { sql: string; params: unknown[] } | undefined {
+    return condition && postgres.select().from(pgItems).where(condition).toSQL();
+  }
+
+  it('answers equals on the column', () => {
+    expect(rendered(resolve({ field: 'tag', operator: 'equals', value: 'a' }))).toEqual(
+      rendered(eq(pgItems.tag, 'a')),
+    );
+  });
+
+  it('answers in on the column, and no condition for an empty list', () => {
+    expect(rendered(resolve({ field: 'tag', operator: 'in', value: ['a', 'b'] }))).toEqual(
+      rendered(inArray(pgItems.tag, ['a', 'b'])),
+    );
+    expect(resolve({ field: 'tag', operator: 'in', value: [] })).toBeUndefined();
+  });
+
+  it('throws on any other operator, which no relationship filter grants', () => {
+    expect(() => resolve({ field: 'tag', operator: 'gt', value: 'a' })).toThrow('gt');
   });
 });

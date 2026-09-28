@@ -12,6 +12,10 @@ export interface RawFilterCondition {
   field: string;
   operator: string;
   value: unknown;
+  /** The query key this condition was read from, which a refusal names. */
+  parameter?: string;
+  /** Read from `filter[<name>]=...`, which carries no operator of its own. */
+  shorthand?: boolean;
 }
 
 /** Bounds on the tree a caller may ask for - an unbounded one is work an anonymous caller can order. */

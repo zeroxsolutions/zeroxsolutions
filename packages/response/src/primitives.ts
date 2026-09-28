@@ -42,25 +42,43 @@ export const resourceLinksSchema = z.object({
 /** A resource object's links - inferred from {@link resourceLinksSchema}. */
 export type ResourceLinks = z.infer<typeof resourceLinksSchema>;
 
-/** Collection pagination links: `self` plus the `first`/`prev`/`next`/`last` navigation, each null at the page that has none. */
+/** A document's own top-level `self`/`related`, plus the description of the document itself. */
+export const topLevelLinksSchema = resourceLinksSchema.extend({ describedby: linkSchema.optional() });
+/** A single-resource document's top-level links - inferred from {@link topLevelLinksSchema}. */
+export type TopLevelLinks = z.infer<typeof topLevelLinksSchema>;
+
+/** Collection pagination links, plus the description of the document itself. */
 export const paginationLinksSchema = z.object({
   self: linkSchema.optional(),
   first: linkSchema.optional(),
   prev: linkSchema.optional(),
   next: linkSchema.optional(),
   last: linkSchema.optional(),
+  describedby: linkSchema.optional(),
 });
 /** Collection pagination links - inferred from {@link paginationLinksSchema}. */
 export type PaginationLinks = z.infer<typeof paginationLinksSchema>;
+
+/** A relationship's links: its own `self`/`related`, and the pages of a to-many linkage. */
+export const relationshipLinksSchema = resourceLinksSchema.extend({
+  first: linkSchema.optional(),
+  last: linkSchema.optional(),
+  prev: linkSchema.optional(),
+  next: linkSchema.optional(),
+});
+/** A relationship's links - inferred from {@link relationshipLinksSchema}. */
+export type RelationshipLinks = z.infer<typeof relationshipLinksSchema>;
 
 /** A resource identifier object - the `{ type, id }` linkage that points at another resource. */
 export const resourceIdentifierSchema = z.object({ type: z.string(), id: z.string() });
 /** A type-and-id resource identifier - inferred from {@link resourceIdentifierSchema}. */
 export type ResourceIdentifier = z.infer<typeof resourceIdentifierSchema>;
 
-/** The top-level `jsonapi` member - the spec version this document is written to, plus meta. */
+/** The top-level `jsonapi` member: the version this document is written to, the extensions and profiles it applies. */
 export const jsonApiObjectSchema = z.object({
   version: z.string().optional(),
+  ext: z.array(z.string()).optional(),
+  profile: z.array(z.string()).optional(),
   meta: metaSchema.optional(),
 });
 /** The top-level `jsonapi` member - inferred from {@link jsonApiObjectSchema}. */

@@ -155,6 +155,20 @@ export type FilterResolvers<TTable extends FilterableTable, P> = {
   readonly [F in Exclude<keyof FilterableOf<P> & string, keyof TTable['_']['columns'] & string>]: FilterResolver;
 };
 
+/**
+ * The resolver for a relationship filter: the relationship's name is no column, and the id it compares is held in its
+ * foreign-key column. `{ region: columnResolver(places.regionId) }` declares one.
+ *
+ * @throws Error on an operator other than `equals` and `in`, the only two a relationship filter grants
+ */
+export function columnResolver(column: Column): FilterResolver {
+  return (leaf) => {
+    if (leaf.operator === 'equals') return eq(column, leaf.value);
+    if (leaf.operator === 'in') return leaf.value.length > 0 ? inArray(column, leaf.value) : undefined;
+    throw new Error(`A relationship filter answers equals and in, not "${leaf.operator}".`);
+  };
+}
+
 /** What a filter may reach: the table to resolve fields against, the tree to build, and the paths no column holds. */
 export interface FilterQuery<TTable extends FilterableTable = FilterableTable> {
   table: TTable;

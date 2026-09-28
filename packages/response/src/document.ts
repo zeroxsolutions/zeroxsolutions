@@ -5,18 +5,21 @@ import {
   metaSchema,
   paginationLinksSchema,
   resourceLinksSchema,
+  topLevelLinksSchema,
   type JsonApiObject,
   type Meta,
   type PaginationLinks,
+  type RelationshipLinks,
   type ResourceIdentifier,
   type ResourceLinks,
+  type TopLevelLinks,
 } from './primitives.js';
 import { relationshipsSchema, reachableResources, type RelatedResource, type RelationshipDef } from './relationship.js';
 
 /** One relationship as a document carries it - the linkage, plus its own links and meta. */
 export interface Relationship {
   data?: ResourceIdentifier | ResourceIdentifier[] | null;
-  links?: ResourceLinks;
+  links?: RelationshipLinks;
   meta?: Meta;
 }
 
@@ -24,6 +27,8 @@ export interface Relationship {
 export interface ResourceObject<A> {
   type: string;
   id: string;
+  // Required here though {@link resourceObjectSchema} parses it absent: every document THIS house
+  // serializes carries it, and an absent `attributes` is only for a document read off another server.
   attributes: A;
   relationships?: Record<string, Relationship>;
   links?: ResourceLinks;
@@ -34,7 +39,7 @@ export interface ResourceObject<A> {
 export interface ResourceDocument<A> {
   data: ResourceObject<A>;
   included?: ResourceObject<unknown>[];
-  links?: ResourceLinks;
+  links?: TopLevelLinks;
   meta?: Meta;
   jsonapi?: JsonApiObject;
 }
@@ -48,7 +53,12 @@ export interface CollectionDocument<A> {
   jsonapi?: JsonApiObject;
 }
 
-/** Wraps `attributes` into a resource object - `{ type, id, attributes, relationships?, links?, meta? }`. */
+/**
+ * Wraps `attributes` into a resource object - `{ type, id, attributes?, relationships?, links?, meta? }`.
+ *
+ * `attributes` parses as absent here, unlike {@link ResourceObject}'s own required member: this schema
+ * also validates a document read off another server, which may publish a resource with none.
+ */
 export function resourceObjectSchema<C>(
   type: string,
   attributes: ZodObject,
@@ -58,7 +68,7 @@ export function resourceObjectSchema<C>(
   return z.object({
     type: z.literal(type),
     id: z.string(),
-    attributes,
+    attributes: attributes.optional(),
     ...(linkage ? { relationships: linkage.optional() } : {}),
     links: resourceLinksSchema.optional(),
     meta: metaSchema.optional(),
@@ -85,24 +95,31 @@ function includedSchema<C>(root: RelatedResource<C>): ZodType {
  * `A` is asserted rather than inferred: the schema is assembled from a relationship graph reached
  * through thunks, so nothing static carries the attribute type, and a client typing a route off this
  * schema would otherwise read every member as `unknown`.
+ *
+ * Strict at the top level: the standard forbids any top-level member beyond these (extension members
+ * aside), which is what refuses a `data` document that also carries `errors`.
  */
 export function resourceDocumentSchema<A = unknown, C = unknown>(
   root: RelatedResource<C>,
 ): ZodType<ResourceDocument<A>> {
-  return z.object({
+  return z.strictObject({
     data: root.resourceObject,
     included: includedSchema(root).optional(),
-    links: resourceLinksSchema.optional(),
+    links: topLevelLinksSchema.optional(),
     meta: metaSchema.optional(),
     jsonapi: jsonApiObjectSchema.optional(),
   }) as unknown as ZodType<ResourceDocument<A>>;
 }
 
-/** The document for a COLLECTION - the same members, with `data` an array and paginated `links`. */
+/**
+ * The document for a COLLECTION - the same members, with `data` an array and paginated `links`.
+ *
+ * Strict at the top level for the same reason as {@link resourceDocumentSchema}.
+ */
 export function collectionDocumentSchema<A = unknown, C = unknown>(
   root: RelatedResource<C>,
 ): ZodType<CollectionDocument<A>> {
-  return z.object({
+  return z.strictObject({
     data: z.array(root.resourceObject),
     included: includedSchema(root).optional(),
     links: paginationLinksSchema.optional(),
