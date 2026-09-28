@@ -5,20 +5,37 @@ of `@zeroxsolutions/query`, which owns the query-string half, and shaped the sam
 wire spelling.
 
 ```ts
-import { errorResponse, jsonApiResource, listResponse, okResponse, toOne } from '@zeroxsolutions/response';
+import {
+  countedCollectionMetaSchema,
+  errorResponse,
+  jsonApiResource,
+  listResponse,
+  offsetPaginationLinksSchema,
+  okResponse,
+  toOne,
+} from '@zeroxsolutions/response';
 
 export const subjects = jsonApiResource('subjects', subjectAttributesSchema, {
   relationships: { org: toOne(() => orgs, (row) => row.org) },
 });
 
 responses: {
-  200: listResponse('Subjects', subjects),       // { data: [...], included?, links? }
+  200: listResponse('Subjects', subjects, {      // { data: [...], included?, links, meta }
+    meta: countedCollectionMetaSchema,
+    links: offsetPaginationLinksSchema,
+  }),
   201: okResponse('Subject created', subjects),  // { data: {...}, included?, ... }
   401: errorResponse('Authentication required'), // { errors: [...] }
 }
 
-return c.json(await subjects.serializeMany(rows, { links }, c.req.valid('query')));
+return c.json(await subjects.serializeMany(rows, { links, meta: { total } }, c.req.valid('query')));
 ```
+
+A collection declares the `meta` and `links` it sends on every answer, and each one declared is published
+as required and typed. `serializeMany` types its document off what it is handed, so a handler that drops
+`total` does not compile. A collection that declares neither keeps the standard's optional, free-form
+members. `meta.total` is this house's own member: the cursor-pagination profile's `meta.page.total`
+describes cursor paging, and these collections page by offset.
 
 Both take the **item** on a list and wrap it, so no route restates the carrier. They take a resource
 DECLARATION rather than a bare schema, because a document carries a `type` and its relationships, which
@@ -259,8 +276,9 @@ those three members and none of them means a path segment, so borrowing one woul
 One root, no subpath, and `src/index.ts` lists every name it publishes:
 
 - `okResponse` / `listResponse` / `errorResponse`, the `JsonApiResponse` they return (exported so a
-  consumer's declaration emit can name it), and `errorDocumentSchema`, which `errorResponse` returns
-  inside it;
+  consumer's declaration emit can name it), `errorDocumentSchema`, which `errorResponse` returns
+  inside it, and `countedCollectionMetaSchema` / `offsetPaginationLinksSchema`, which a collection route
+  passes to `listResponse`;
 - the resource declaration - `jsonApiResource`, `toOne` / `toMany`, `declaredDocumentShape` - and the
   types their signatures name;
 - the error document's types, `JsonApiError`, `BASE_ERROR_CODES`, `toErrorObject` / `toErrorDocument`;
@@ -268,7 +286,7 @@ One root, no subpath, and `src/index.ts` lists every name it publishes:
   the answer, entry and map types they take;
 - `JSON_API_MEDIA_TYPE`.
 
-The document and resource-object schemas, the link and identifier primitives and the serializer
+The document and resource-object schemas, the other link and identifier primitives and the serializer
 functions are what `jsonApiResource` is built from, and the root does not publish them: a resource's own
 `document`, `collectionDocument`, `serialize` and `serializeMany` are the one way to declare and render a
 document.
