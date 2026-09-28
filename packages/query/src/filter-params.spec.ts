@@ -35,6 +35,12 @@ describe('parseFilterTree', () => {
         shorthandCondition('tag', 'a'),
       ]);
     });
+
+    it('reads a comma list as `in`', () => {
+      expect(parseFilterTree({ 'filter[a]': 'x,y' })).toEqual([
+        { field: 'a', operator: 'in', value: ['x', 'y'], parameter: 'filter[a]', shorthand: true },
+      ]);
+    });
   });
 
   describe('the long form', () => {

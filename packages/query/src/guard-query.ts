@@ -166,22 +166,27 @@ export function guardCollectionQuery(
   }
 
   const guardCondition = (raw: RawFilterCondition): unknown => {
-    const { parameter = 'filter', shorthand: _shorthand, ...leaf } = raw;
+    const { parameter = 'filter', shorthand, ...leaf } = raw;
     const declared = filterable[leaf.field];
     if (!declared) {
       throw refuse(parameter, `Filtering by "${leaf.field}" is not supported.`);
     }
-    if (!declared.operators.includes(leaf.operator)) {
-      throw refuse(parameter, `Operator "${leaf.operator}" is not supported on "${leaf.field}".`);
+    // One shorthand value on a name granting `in` alone asks for that one member.
+    const condition =
+      shorthand && leaf.operator === 'equals' && !declared.operators.includes('equals') && declared.operators.includes('in')
+        ? { ...leaf, operator: 'in', value: [leaf.value] }
+        : leaf;
+    if (!declared.operators.includes(condition.operator)) {
+      throw refuse(parameter, `Operator "${condition.operator}" is not supported on "${condition.field}".`);
     }
-    const typed = { ...leaf, value: typeValue(declared.type, leaf.value, leaf.field, parameter) };
+    const typed = { ...condition, value: typeValue(declared.type, condition.value, condition.field, parameter) };
     // `isNull` and its kind carry no value; dropping the key keeps a discriminated union parseable.
     if (typed.value === undefined) delete (typed as { value?: unknown }).value;
     if (!permits.filterItem) return typed;
     const read = permits.filterItem.safeParse(typed);
     if (!read.success) {
       // Answered as this package's own error, not zod's, so a transport maps one type, not one per filter schema.
-      throw refuse(parameter, `"${leaf.operator}" cannot be applied to "${leaf.field}" that way.`);
+      throw refuse(parameter, `"${condition.operator}" cannot be applied to "${condition.field}" that way.`);
     }
     return read.data as unknown;
   };

@@ -325,4 +325,50 @@ describe('parseCollectionQuery', () => {
       { field: 'name', operator: 'equals', value: 'abc' },
     ]);
   });
+
+  describe('the shorthand comma list', () => {
+    const listed = {
+      filterable: {
+        status: { operators: ['equals', 'in'] },
+        activity: { operators: ['in'] },
+        name: { operators: ['equals'] },
+      },
+    } as const;
+
+    it('reads a,b as in', () => {
+      expect(parseCollectionQuery({ 'filter[status]': 'open,closed' }, listed).filter).toEqual([
+        { field: 'status', operator: 'in', value: ['open', 'closed'] },
+      ]);
+    });
+
+    it('reads one value as equals where the name grants equals', () => {
+      expect(parseCollectionQuery({ 'filter[status]': 'open' }, listed).filter).toEqual([
+        { field: 'status', operator: 'equals', value: 'open' },
+      ]);
+    });
+
+    it('reads one value as in [a] where the name grants only in', () => {
+      expect(parseCollectionQuery({ 'filter[activity]': 'beach' }, listed).filter).toEqual([
+        { field: 'activity', operator: 'in', value: ['beach'] },
+      ]);
+    });
+
+    it('refuses a comma list on a name that does not grant in', () => {
+      expect(() => parseCollectionQuery({ 'filter[name]': 'a,b' }, listed)).toThrow(QueryNotPermitted);
+    });
+
+    it('never splits the long form', () => {
+      expect(
+        parseCollectionQuery(
+          { 'filter[f0][condition][path]': 'name', 'filter[f0][condition][value]': 'a,b' },
+          listed,
+        ).filter,
+      ).toEqual([{ field: 'name', operator: 'equals', value: 'a,b' }]);
+    });
+
+    it('keeps an empty item for the field type to judge', () => {
+      const typed = { filterable: { status: { operators: ['in'], type: z.enum(['open', 'closed']) } } } as const;
+      expect(() => parseCollectionQuery({ 'filter[status]': 'open,' }, typed)).toThrow(QueryNotPermitted);
+    });
+  });
 });

@@ -127,8 +127,12 @@ describe('the shorthand', () => {
   });
 
   it('parses back to the query it rendered, a dotted path and a comma-holding value included', () => {
+    // A comma inside a root `equals` value takes the long form now that the shorthand reads a comma list as `in`
+    // (Q4): a first `name` equals claims the shorthand, so the comma-holding one renders and reads back as a
+    // labelled condition rather than a `filter[name]` the parser would split.
     const filter = [
       { field: 'openState.status', operator: 'equals', value: 'open' },
+      { field: 'name', operator: 'equals', value: 'x' },
       { field: 'name', operator: 'equals', value: 'a,b [c]' },
       { field: 'openState.status', operator: 'in', value: ['open', 'closed'] },
     ] as const;
