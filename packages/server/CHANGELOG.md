@@ -1,3 +1,14 @@
+## 0.5.1 (2026-09-29)
+
+### 🚀 Features
+
+- **server:** name accept in vary on every negotiated response ([9978fd6](https://github.com/zeroxsolutions/zeroxsolutions/commit/9978fd6))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.5.0 (2026-09-29)
 
 ### 🩹 Fixes
