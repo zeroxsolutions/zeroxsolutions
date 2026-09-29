@@ -32,6 +32,24 @@ describe('declaredDocumentShape', () => {
     });
   });
 
+  it('answers a type two declarations reach with the fields of both', () => {
+    // One relationship reaches the whole subject, the other only its identifier; the document can carry either.
+    const subjectIdentifier = jsonApiResource('subjects', z.object({}));
+    const lessons = jsonApiResource('lessons', z.object({ title: z.string() }), {
+      relationships: {
+        subject: toOne(
+          () => subjects,
+          (row) => row['subject'],
+        ),
+        replacedSubject: toOne(
+          () => subjectIdentifier,
+          (row) => row['replacedSubject'],
+        ),
+      },
+    });
+    expect(declaredDocumentShape(lessons).fields.subjects).toEqual(['name', 'gradeLevels']);
+  });
+
   it('answers a nested relationship as the dotted path a document compounds it under', () => {
     expect(declaredDocumentShape(sessions).include).toEqual(['class', 'class.subject']);
   });
