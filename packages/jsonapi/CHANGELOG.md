@@ -1,3 +1,22 @@
+## 0.13.0 (2026-09-29)
+
+### 🩹 Fixes
+
+- ⚠️  **jsonapi:** negotiate by the four json:api server rules alone ([67f4529](https://github.com/zeroxsolutions/zeroxsolutions/commit/67f4529))
+
+### ⚠️  Breaking Changes
+
+- **jsonapi:** negotiate by the four json:api server rules alone  ([67f4529](https://github.com/zeroxsolutions/zeroxsolutions/commit/67f4529))
+  negotiateJsonApi returns null for a Content-Type that
+  is not the JSON:API media type (or absent), and for an Accept that holds
+  no JSON:API instance. A route refuses a body it cannot read through its
+  own body validation.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.12.1 (2026-09-28)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.

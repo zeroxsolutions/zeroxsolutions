@@ -1,3 +1,14 @@
+## 0.7.1 (2026-09-29)
+
+### 🩹 Fixes
+
+- **query:** let a consumer's declaration emit name a declared filter ([186d806](https://github.com/zeroxsolutions/zeroxsolutions/commit/186d806))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.7.0 (2026-09-28)
 
 ### 🚀 Features

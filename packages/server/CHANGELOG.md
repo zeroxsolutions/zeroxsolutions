@@ -1,3 +1,22 @@
+## 0.5.0 (2026-09-29)
+
+### 🩹 Fixes
+
+- ⚠️  **server:** read the negotiation headers, never the request body ([cf83e29](https://github.com/zeroxsolutions/zeroxsolutions/commit/cf83e29))
+
+### ⚠️  Breaking Changes
+
+- **server:** read the negotiation headers, never the request body  ([cf83e29](https://github.com/zeroxsolutions/zeroxsolutions/commit/cf83e29))
+  jsonApiContentNegotiation no longer refuses a body sent
+  with no Content-Type or in another media type, and judges a Content-Type
+  on a bodyless request too. NEGOTIATION_RESPONSES describes the two
+  refusals that remain.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.4.1 (2026-09-28)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.

@@ -1,3 +1,14 @@
+## 0.14.2 (2026-09-29)
+
+### 🩹 Fixes
+
+- **response:** permit the fields of every declaration a type is reached by ([2ac6992](https://github.com/zeroxsolutions/zeroxsolutions/commit/2ac6992))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.14.1 (2026-09-28)
 
 ### 🚀 Features
