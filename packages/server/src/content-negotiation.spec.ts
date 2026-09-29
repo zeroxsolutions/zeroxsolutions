@@ -19,9 +19,13 @@ function appWithNegotiation(): Hono {
   return app;
 }
 
-/** A write, so the request carries a body and the gate reads its `Content-Type`. */
+/** A write, whose `Content-Type` describes the body it carries. */
 function write(contentType: string): Request {
-  return new Request('http://negotiation.test/', { method: 'POST', body: '{}', headers: { 'Content-Type': contentType } });
+  return new Request('http://negotiation.test/', {
+    method: 'POST',
+    body: '{}',
+    headers: { 'Content-Type': contentType },
+  });
 }
 
 describe('jsonApiContentNegotiation', () => {
@@ -36,13 +40,22 @@ describe('jsonApiContentNegotiation', () => {
     expect(res.status).toBe(415);
   });
 
-  it('415 when a write names another media type', async () => {
+  it('passes a write naming another media type, which the standard sets no rule for', async () => {
     const res = await appWithNegotiation().request(write('application/json'));
+    expect(res.status).toBe(200);
+  });
+
+  it('415 when a bodyless request carries a Content-Type parameter this surface disallows', async () => {
+    const res = await appWithNegotiation().request('/', {
+      headers: { 'Content-Type': `${JSON_API_MEDIA_TYPE}; charset=utf-8` },
+    });
     expect(res.status).toBe(415);
   });
 
-  it('reads no Content-Type off a bodyless request, so a blanket client default costs a read nothing', async () => {
-    const res = await appWithNegotiation().request('/', { headers: { 'Content-Type': 'application/json' } });
+  it('passes a POST with an empty body and no Content-Type, as workerd hands every bodyless POST', async () => {
+    const res = await appWithNegotiation().request(
+      new Request('http://negotiation.test/', { method: 'POST', body: new Uint8Array(0) }),
+    );
     expect(res.status).toBe(200);
   });
 
@@ -53,9 +66,9 @@ describe('jsonApiContentNegotiation', () => {
     expect(res.status).toBe(406);
   });
 
-  it('406 when no Accept member names a range this surface answers', async () => {
+  it('passes an Accept naming no JSON:API media type, which the standard sets no rule for', async () => {
     const res = await appWithNegotiation().request('/', { headers: { Accept: 'text/html' } });
-    expect(res.status).toBe(406);
+    expect(res.status).toBe(200);
   });
 
   it('allows the ext/profile parameters', async () => {
@@ -80,13 +93,13 @@ describe('jsonApiContentNegotiation', () => {
     expect(res.headers.get('Content-Type')).toBe(JSON_API_MEDIA_TYPE);
   });
 
-  it('answers 415 to a body sent with no Content-Type', async () => {
+  it('passes a body sent with no Content-Type, which the standard sets no rule for', async () => {
     // A string body picks up a platform default (`text/plain;charset=UTF-8` here); bytes get none, which is
     // the case this asserts - a write whose author sent no Content-Type header at all.
     const res = await appWithNegotiation().request(
       new Request('http://negotiation.test/', { method: 'POST', body: new Uint8Array([123, 125]) }),
     );
-    expect(res.status).toBe(415);
+    expect(res.status).toBe(200);
   });
 
   it('answers a created resource 201 with its Location', async () => {
@@ -104,8 +117,8 @@ describe('NEGOTIATION_RESPONSES', () => {
   it('declares exactly the statuses the gate answers', async () => {
     const app = appWithNegotiation();
     const answered = [
-      (await app.request('/', { headers: { Accept: 'text/html' } })).status,
-      (await app.request(write('application/json'))).status,
+      (await app.request('/', { headers: { Accept: `${JSON_API_MEDIA_TYPE}; charset=utf-8` } })).status,
+      (await app.request(write(`${JSON_API_MEDIA_TYPE}; charset=utf-8`))).status,
     ];
 
     expect(answered.map(String)).toEqual(Object.keys(NEGOTIATION_RESPONSES));

@@ -7,11 +7,9 @@ import type { SurfaceVocabulary } from './surface-vocabulary.js';
  * Hono adapter over {@link negotiateJsonApi}: rejects with 415/406 per JSON:API v1.1 content
  * negotiation, then labels a JSON:API response body with the JSON:API media type.
  *
- * `Content-Type` is read only where the request carries content - a bodyless `Request` has `body === null`,
- * a write's is a stream - because a header describes a representation and a read route has none, so an
- * unconditional read would cost a client sending a blanket default the whole collection. A write that does
- * carry a body but sent no `Content-Type` reads as `''`, which the negotiator refuses (415): a wildcard never
- * stands in for the one type this surface reads.
+ * The decision reads the two headers and never the body. A runtime decides for itself whether a bodyless
+ * request has a `body`: workerd hands every POST a stream, empty or not, so a decision keyed on the body
+ * refused every bodyless POST there while passing it under Node.
  *
  * The response side only labels a body `c.json` left as `application/json` (or with no `Content-Type` at all):
  * a route that answers `c.text(...)` or `c.body(null, 204)` keeps its own header, since neither is a JSON:API
@@ -27,9 +25,7 @@ export function jsonApiContentNegotiation(
 ): MiddlewareHandler {
   const supported = new Set(options.supportedExtensions ?? []);
   return async (c, next) => {
-    // A body sent without a Content-Type is judged as an empty one, which the negotiator refuses.
-    const contentType = c.req.raw.body === null ? undefined : (c.req.header('Content-Type') ?? '');
-    const error = negotiateJsonApi(contentType, c.req.header('Accept'), options.namespace, supported);
+    const error = negotiateJsonApi(c.req.header('Content-Type'), c.req.header('Accept'), options.namespace, supported);
     if (error) throw error;
     await next();
     // `c.json` writes application/json, which is how a document leaves a handler; any other type is not a document.
@@ -49,6 +45,10 @@ export function jsonApiContentNegotiation(
  * ```
  */
 export const NEGOTIATION_RESPONSES = {
-  406: errorResponse('The Accept header names no type this surface answers in'),
-  415: errorResponse('The Content-Type header names a type this surface does not read'),
+  406: errorResponse(
+    'Every JSON:API media type the Accept header names carries a parameter this surface does not answer',
+  ),
+  415: errorResponse(
+    'The JSON:API media type in the Content-Type header carries a parameter this surface does not read',
+  ),
 } as const;

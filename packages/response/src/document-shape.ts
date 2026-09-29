@@ -20,7 +20,16 @@ export function declaredDocumentShape<R extends GraphRoot, const D extends numbe
   options: { maxIncludeDepth?: D } = {},
 ): TypedDocumentShape<R, D> {
   const maxDepth = options.maxIncludeDepth ?? 3;
-  const reached = new Map<string, RelatedResource<never>>([[root.type, root]]);
+  // A type two declarations reach (a whole resource under one relationship, its identifier alone under another) is
+  // one type to a fieldset, so it permits the fields of every declaration that reaches it.
+  const fields = new Map<string, Set<string>>();
+  const reach = (resource: RelatedResource<never>): void => {
+    const names = fields.get(resource.type) ?? new Set<string>();
+    for (const name of [...Object.keys(resource.attributes.shape), ...Object.keys(resource.relationships)])
+      names.add(name);
+    fields.set(resource.type, names);
+  };
+  reach(root);
   const include: string[] = [];
   // A path never revisits a type: two resources naming each other make `class.subject.class...` infinite, and the
   // second lap addresses the same rows the first one already compounded.
@@ -31,16 +40,13 @@ export function declaredDocumentShape<R extends GraphRoot, const D extends numbe
       if (seen.has(related.type)) continue;
       const path = prefix === '' ? name : `${prefix}.${name}`;
       include.push(path);
-      reached.set(related.type, related);
+      reach(related);
       walk(related, path, new Set([...seen, related.type]), depth + 1);
     }
   };
   walk(root, '', new Set([root.type]), 0);
-  const fields = Object.fromEntries(
-    [...reached.values()].map((resource) => [
-      resource.type,
-      [...Object.keys(resource.attributes.shape), ...Object.keys(resource.relationships)],
-    ]),
-  );
-  return { fields, include } as TypedDocumentShape<R, D>;
+  return {
+    fields: Object.fromEntries([...fields].map(([type, names]) => [type, [...names]])),
+    include,
+  } as TypedDocumentShape<R, D>;
 }

@@ -29,7 +29,9 @@ declare const declaredBy: unique symbol;
  * A filterable entry `permitsFor` answered. The brand is a type only: a hand-typed entry lacks it, which is what keeps
  * a name the document never publishes (`'ratePlans.refundable'`) out of a schema.
  */
-export type DeclaredFilter<Op extends string = string> = FilterableField<Op> & { readonly [declaredBy]: 'permitsFor' };
+export interface DeclaredFilter<Op extends string = string> extends FilterableField<Op> {
+  readonly [declaredBy]: 'permitsFor';
+}
 
 /**
  * What a client may address on a READ-ONE - the two families that shape one document, never how a client writes them
