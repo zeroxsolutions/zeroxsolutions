@@ -78,6 +78,30 @@ describe('jsonApiContentNegotiation', () => {
     expect(res.status).toBe(200);
   });
 
+  it('names Accept in Vary, because the answer depends on it', async () => {
+    const res = await appWithNegotiation().request('/', { headers: { Accept: JSON_API_MEDIA_TYPE } });
+    expect(res.headers.get('Vary')).toBe('Accept');
+  });
+
+  it('names Accept in Vary on a refusal too', async () => {
+    const res = await appWithNegotiation().request('/', {
+      headers: { Accept: `${JSON_API_MEDIA_TYPE}; charset=utf-8` },
+    });
+    expect(res.status).toBe(406);
+    expect(res.headers.get('Vary')).toBe('Accept');
+  });
+
+  it('keeps a Vary the route set, beside Accept', async () => {
+    const app = new Hono();
+    app.use('*', jsonApiContentNegotiation({ namespace: 'test' }));
+    app.get('/', (c) => {
+      c.header('Vary', 'Accept-Language', { append: true });
+      return c.json({ ok: true });
+    });
+    const res = await app.request('/');
+    expect(res.headers.get('Vary')).toBe('Accept, Accept-Language');
+  });
+
   it('keeps a text body its own Content-Type', async () => {
     const res = await appWithNegotiation().request('/text');
     expect(res.headers.get('Content-Type')).toContain('text/plain');

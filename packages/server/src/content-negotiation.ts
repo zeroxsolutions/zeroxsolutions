@@ -25,6 +25,9 @@ export function jsonApiContentNegotiation(
 ): MiddlewareHandler {
   const supported = new Set(options.supportedExtensions ?? []);
   return async (c, next) => {
+    // JSON:API v1.1: a server supporting the ext or profile parameters SHOULD name Accept in Vary. It is set
+    // before the decision so a refusal, which the error handler answers, carries it too.
+    c.header('Vary', 'Accept', { append: true });
     const error = negotiateJsonApi(c.req.header('Content-Type'), c.req.header('Accept'), options.namespace, supported);
     if (error) throw error;
     await next();
