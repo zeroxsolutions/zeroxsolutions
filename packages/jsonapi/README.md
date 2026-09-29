@@ -3,7 +3,7 @@
 The [JSON:API v1.1](https://jsonapi.org/) halves that are **not** a response body: content negotiation
 on the request, and document deserialization on the client.
 
-Everything a server puts *in* a response - the document schemas, the serializers, the `errors[]`
+Everything a server puts _in_ a response - the document schemas, the serializers, the `errors[]`
 document - is `@zeroxsolutions/response`, and the central `onError` that renders it is
 `@zeroxsolutions/server`. The **query families** are `@zeroxsolutions/query`, which speaks this
 standard's spelling (`page[limit]`, a comma-separated `sort`, the labelled `filter` grammar,
@@ -24,10 +24,10 @@ what keeps `hono` out of the package an SPA also loads.
 
 ## Entry points
 
-| Import | Use in | What it holds |
-| --- | --- | --- |
-| `@zeroxsolutions/jsonapi` | services, gateway | `negotiateJsonApi` - the whole decision, from `Content-Type`, `Accept` and the `ext` URIs this surface supports (`supportedExtensions`), to the `JsonApiError` to reject with or `null`: 415 on a write unless `Content-Type` is exactly the JSON:API media type, carrying no parameter beyond `ext`/`profile` and no `ext` outside `supportedExtensions` - a body sent with no `Content-Type` header is refused the same way; 406 unless some `Accept` member names that same servable JSON:API media type - once one does, only JSON:API members decide - or, failing that, a wildcard range weighted above zero |
-| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; and `ApiError`, the non-2xx a caller throws once a response has come back |
+| Import                           | Use in                  | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@zeroxsolutions/jsonapi`        | services, gateway       | `negotiateJsonApi` - the whole decision, from `Content-Type`, `Accept` and the `ext` URIs this surface supports (`supportedExtensions`), to the `JsonApiError` to reject with or `null`: 415 where `Content-Type` is the JSON:API media type carrying a parameter beyond `ext`/`profile` or an `ext` outside `supportedExtensions`; 406 where `Accept` holds JSON:API instances and every one carries such a parameter or `ext`; nothing else |
+| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; and `ApiError`, the non-2xx a caller throws once a response has come back                                                                                                                                                 |
 
 A transport mounts the decision rather than calling it: `jsonApiContentNegotiation` is the Hono adapter
 over it, and it lives with the other framework wiring. `negotiateJsonApi` itself takes the surface's
@@ -59,19 +59,18 @@ through the same central `onError` as every other failure rather than a shape of
 offending header in `source` and, in `detail`, what the surface reads or answers in - never the value the
 caller sent, which teaches the caller nothing it did not already have.
 
-What the headers alone do not settle:
+The decision is the four server rules of JSON:API v1.1 and nothing more:
 
-- **`Content-Type` is read only where the request carries a body.** RFC 9110 gives a GET payload no defined
-  semantics, so a read route has no representation to describe; reading the header there would turn a
-  client-wide default of `application/json` into a 415 on every collection. Where the route does read one, a
-  body sent with no `Content-Type` header is refused the same way an unservable type is.
-- **Once `Accept` names the JSON:API media type at all, only those members decide.** The standard answers 406
-  when every one of them is unacceptable, and a wildcard sitting beside them does not change that. Failing
-  that, a wildcard range weighted above zero is enough.
-- **A `q` of 0 refuses that member**, the same way a parameter the media type does not allow does.
-- **An `ext` URI outside `supportedExtensions` makes that JSON:API instance unservable** - a 415 where it
-  names `Content-Type`, or dropped from the members `Accept` considers, which is a 406 where nothing else in
-  it serves. `supportedExtensions` is `negotiateJsonApi`'s fourth parameter: the extension URIs this surface
-  answers `ext` requests for, empty by default, which refuses every `ext`.
-- **An empty `Accept` is refused.** RFC 9110 12.5.1 gives an *absent* header any media type, but an empty
-  field-value is a zero-member list, and no member of it names a range this surface can answer.
+- **Only the JSON:API media type is judged.** A `Content-Type` naming another type, or none, and an `Accept`
+  naming no JSON:API instance, are cases the standard sets no rule for, so they pass. A body the route
+  cannot read is refused by the route's own body validation.
+- **The body is never consulted.** A `Content-Type` with a disallowed parameter is a 415 on a request with no
+  body too, because the standard's rule names the header, not the content. A runtime decides for itself
+  whether a bodyless request has a `body` (workerd hands every POST a stream), so a decision keyed on it
+  answers differently per runtime.
+- **In `Accept`, `q` is a weight, not a parameter.** An instance weighted 0 is still unmodified, so it does
+  not make the header a 406.
+- **An `ext` URI outside `supportedExtensions` makes that JSON:API instance unusable** - a 415 where it
+  names `Content-Type`, or one fewer usable member in `Accept`, which is a 406 where none is left.
+  `supportedExtensions` is `negotiateJsonApi`'s fourth parameter: the extension URIs this surface answers
+  `ext` requests for, empty by default, which refuses every `ext`.
