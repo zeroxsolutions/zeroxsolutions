@@ -23,7 +23,9 @@ const filterItem = z.object({ field: z.string(), operator: z.enum(['equals', 'in
 
 const p = permitsFor(placeAttributes);
 
-const placeQueryPermits = {
+// Exported, so the declaration emit has to name every type the entries carry: a brand nothing exports is TS4023
+// in each consumer that exports its permit list.
+export const placeQueryPermits = {
   filterItem,
   filterable: {
     ...p.filter('openState.status', ['equals', 'in']),
