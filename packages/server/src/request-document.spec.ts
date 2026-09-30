@@ -99,7 +99,9 @@ describe('a request document on a route', () => {
     const res = await send('POST', '/items', { data: { type: 'trips', attributes: { startsAt: START } } });
 
     expect(res.status).toBe(409);
-    const conflict = (await res.json()) as { errors: { status?: string; code?: string; source?: { pointer?: string } }[] };
+    const conflict = (await res.json()) as {
+      errors: { status?: string; code?: string; source?: { pointer?: string } }[];
+    };
     expect(conflict.errors[0]).toMatchObject({
       status: '409',
       code: 'test.request_conflict',
@@ -198,7 +200,9 @@ describe('a request document on a route', () => {
 
   it('refuses at compile time an update the client built with no id', () => {
     // @ts-expect-error - an update's declared body names its id
-    const body: z.input<typeof updateItemDocument> = toRequestDocument('items', { attributes: { durationMinutes: 30 } });
+    const body: z.input<typeof updateItemDocument> = toRequestDocument('items', {
+      attributes: { durationMinutes: 30 },
+    });
 
     void body;
     expect(true).toBe(true);

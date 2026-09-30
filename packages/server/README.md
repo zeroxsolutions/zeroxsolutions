@@ -86,9 +86,11 @@ why `Content-Type` is read on a write only, and why an empty `Accept` is refused
    member in `source.pointer`, before `resolve` sees it;
 3. `resolve(err, c)` - where a surface's domain error map answers, through
    `@zeroxsolutions/response`'s `createDomainErrorResolver`;
-4. a request the validation hook rejected, one error object per issue;
-5. a `JsonApiError`, rendered as it was thrown;
-6. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500.
+4. a request a guard refused - `Unauthenticated`, answered `401` as `<namespace>.unauthenticated`, or
+   `PermissionRefused`, answered `403` as `<namespace>.forbidden`;
+5. a request the validation hook rejected, one error object per issue;
+6. a `JsonApiError`, rendered as it was thrown;
+7. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500.
 
 Whichever step answers, the handler writes one `http.error.answered` line under `category` before the
 document goes out, at the level the answered status class decides: a 5xx at error, anything else at
