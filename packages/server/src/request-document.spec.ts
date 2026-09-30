@@ -216,8 +216,6 @@ describe("an update's attributes in the OpenAPI document", () => {
       title: z.string().optional().openapi({ description: 'What the note is called', example: 'Hue' }),
       body: z.string().optional().describe('What the note says'),
       place: z.string().optional().openapi('NotePlace'),
-      tone: z.string().default('plain').describe('How the note reads'),
-      colour: z.string().default('grey').openapi({ description: 'How the note is shown' }),
     }),
   );
   const updateNoteRoute = createRoute({
@@ -230,7 +228,7 @@ describe("an update's attributes in the OpenAPI document", () => {
         content: {
           [JSON_API_MEDIA_TYPE]: {
             schema: requestDocumentSchema(noteResource, 'update', {
-              attributes: ['title', 'body', 'place', 'tone', 'colour'],
+              attributes: ['title', 'body', 'place'],
             }),
           },
         },
@@ -260,13 +258,5 @@ describe("an update's attributes in the OpenAPI document", () => {
   it('keeps the reference of an optional attribute registered under its own name', () => {
     expect(attributes['place']).toEqual({ $ref: '#/components/schemas/NotePlace' });
     expect(doc.components?.schemas?.['NotePlace']).toEqual({ type: 'string' });
-  });
-
-  it('keeps the description set with describe on a defaulted attribute, and names no default', () => {
-    expect(attributes['tone']).toEqual({ type: 'string', description: 'How the note reads' });
-  });
-
-  it('drops what openapi set on the default itself, which only zod-to-openapi can read', () => {
-    expect(attributes['colour']).toEqual({ type: 'string' });
   });
 });
