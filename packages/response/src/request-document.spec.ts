@@ -271,6 +271,57 @@ describe('requestDocumentSchema', () => {
       });
     });
 
+    it('two updates parsed at once each keep only the attributes they sent, across an async check', async () => {
+      const events = jsonApiResource(
+        'events',
+        z.object({ startsAt: z.string().refine(async () => true), public: z.boolean().default(false) }),
+      );
+      const schema = requestDocumentSchema(events, 'update', { attributes: ['startsAt', 'public'] });
+
+      const first = schema.safeParseAsync({ data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } } });
+      const second = schema.safeParseAsync({ data: { type: 'events', id: 'e2', attributes: { public: true } } });
+
+      expect((await first).data?.data.attributes).toEqual({ startsAt: 'x' });
+      expect((await second).data?.data.attributes).toEqual({ public: true });
+    });
+
+    it('an update does not unwrap a default under a transform, which this zod then fills', () => {
+      const events = jsonApiResource(
+        'events',
+        z.object({
+          startsAt: z.string(),
+          public: z
+            .boolean()
+            .default(false)
+            .transform((value) => value),
+        }),
+      );
+      const schema = requestDocumentSchema(events, 'update', { attributes: ['startsAt', 'public'] });
+
+      expect(schema.parse({ data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } } })).toEqual({
+        data: { type: 'events', id: 'e1', attributes: { startsAt: 'x', public: false } },
+      });
+    });
+
+    it('an update leaves out an attribute whose default is stacked with optional', () => {
+      const events = jsonApiResource(
+        'events',
+        z.object({
+          startsAt: z.string(),
+          public: z.boolean().optional().default(false),
+          capacity: z.number().default(10).optional(),
+          seats: z.number().prefault(4),
+        }),
+      );
+      const schema = requestDocumentSchema(events, 'update', {
+        attributes: ['startsAt', 'public', 'capacity', 'seats'],
+      });
+
+      expect(schema.parse({ data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } } })).toEqual({
+        data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } },
+      });
+    });
+
     it('an update still reads an attribute with a default that it sends', () => {
       const events = jsonApiResource('events', z.object({ public: z.boolean().default(false) }));
       const schema = requestDocumentSchema(events, 'update', { attributes: ['public'] });
