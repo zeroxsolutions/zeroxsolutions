@@ -290,13 +290,18 @@ const { attributes, relationships } = readRequestDocument(c.req.valid('json'));
 
 `attributes` and `relationships` name what a client may write, checked against the resource at compile
 time. A `'create'` requires `data.type`, refuses `data.id`, and keeps each named attribute as optional as
-its schema makes it. An `'update'` requires `data.type` and `data.id`, and every member is optional: a
+its schema makes it; it requires `attributes` itself only where one named attribute is required. An `'update'` requires `data.type` and `data.id`, and every member is optional: a
 missing one keeps its current value. The schema throws `RequestConflict` for a `type` other than the
 endpoint's, and `RequestForbidden` for a client id on a create or a member the route does not write. It
 throws from its first step, out of `safeParse` as well, so `@zeroxsolutions/server`'s error handler
 answers them 409 and 403. A member that fails its own schema stays the validation hook's 422, at
 `/data/attributes/<name>`. On an update, `readRequestDocument(document, { id })` throws `RequestConflict`
 when `data.id` is not the id the URL names.
+
+The other members JSON:API 1.1 defines for a request are accepted, and nothing reads them: `lid`, `meta`
+and `links` on the resource object, `meta` and `links` on a relationship object, `lid` and `meta` on an
+identifier, and the top-level `meta` and `jsonapi`. A member the standard does not define still fails the
+schema, so it is a 422.
 
 ## Exports
 

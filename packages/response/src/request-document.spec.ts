@@ -147,9 +147,87 @@ describe('requestDocumentSchema', () => {
     });
 
     it('answers attributes that are not an object at /data/attributes', () => {
-      expect(issuePaths(create, { data: { type: 'items', attributes: [], relationships: { place: PLACE } } })).toEqual([
+      for (const attributes of [[], null]) {
+        expect(issuePaths(create, { data: { type: 'items', attributes, relationships: { place: PLACE } } })).toEqual([
+          'data/attributes',
+        ]);
+      }
+    });
+
+    it('requires attributes where it names a required one', () => {
+      expect(issuePaths(create, { data: { type: 'items', relationships: { place: PLACE } } })).toEqual([
         'data/attributes',
       ]);
+    });
+
+    it('reads a document with no attributes where every attribute it names is optional', () => {
+      const optional = requestDocumentSchema(items, 'create', {
+        attributes: ['durationMinutes'],
+        relationships: ['place'],
+      });
+      const body = { data: { type: 'items', relationships: { place: PLACE } } };
+
+      expect(optional.parse(body)).toEqual(body);
+      expect(readRequestDocument(optional.parse(body)).attributes).toEqual({});
+    });
+  });
+
+  describe('the members JSON:API defines beside the fields', () => {
+    const META = { source: 'spec' };
+    const LINKS = { self: '/x' };
+    const annotated = {
+      data: {
+        type: 'items',
+        id: 'i1',
+        lid: 'local-1',
+        attributes: { startsAt: START },
+        relationships: {
+          place: { data: { type: 'places', id: 'p1', lid: 'local-p', meta: META }, meta: META, links: LINKS },
+          tags: { data: [{ type: 'tags', id: 't1', lid: 'local-t', meta: META }], meta: META, links: LINKS },
+        },
+        meta: META,
+        links: LINKS,
+      },
+      meta: META,
+      jsonapi: { version: '1.1' },
+    };
+
+    it('accepts every one of them', () => {
+      expect(update.parse(annotated)).toEqual(annotated);
+    });
+
+    it('accepts a lid on a create, which names no id', () => {
+      const body = {
+        data: { type: 'items', lid: 'local-1', attributes: { startsAt: START }, relationships: { place: PLACE } },
+      };
+
+      expect(create.parse(body)).toEqual(body);
+    });
+
+    it('hands the reader none of them', () => {
+      expect(readRequestDocument(update.parse(annotated), { id: 'i1' })).toEqual({
+        attributes: { startsAt: START },
+        relationships: { place: 'p1', tags: ['t1'] },
+      });
+    });
+
+    it.each([
+      ['the document', { ...annotated, extra: 1 }, ''],
+      ['the resource object', { data: { ...annotated.data, extra: 1 } }, 'data'],
+      [
+        'a relationship object',
+        { data: { type: 'items', id: 'i1', relationships: { place: { data: null, extra: 1 } } } },
+        'data/relationships/place',
+      ],
+      [
+        'an identifier',
+        {
+          data: { type: 'items', id: 'i1', relationships: { place: { data: { type: 'places', id: 'p1', extra: 1 } } } },
+        },
+        'data/relationships/place/data',
+      ],
+    ])('still refuses a member it does not define on %s', (_where, body, path) => {
+      expect(issuePaths(update, body)).toEqual([path]);
     });
   });
 

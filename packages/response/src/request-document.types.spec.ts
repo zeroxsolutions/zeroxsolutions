@@ -64,6 +64,22 @@ const wrongType: CreateIn = {
   // @ts-expect-error - the endpoint's type
   data: { type: 'trips', attributes: { startsAt: '09:00' }, relationships: { place: { data: null } } },
 };
+// @ts-expect-error - a create naming a required attribute sends attributes
+const withoutAttributes: CreateIn = { data: { type: 'items', relationships: { place: { data: null } } } };
+const optionalOnly = requestDocumentSchema(items, 'create', { attributes: ['durationMinutes'] });
+const optionalLeftOut: input<typeof optionalOnly> = { data: { type: 'items' } };
+const annotated: CreateIn = {
+  data: {
+    type: 'items',
+    lid: 'local-1',
+    attributes: { startsAt: '09:00' },
+    relationships: { place: { data: { type: 'places', id: 'p1', lid: 'local-p', meta: {} }, meta: {}, links: {} } },
+    meta: {},
+    links: { self: '/items' },
+  },
+  meta: {},
+  jsonapi: { version: '1.1' },
+};
 const patched: UpdateIn = { data: { type: 'items', id: 'i1' } };
 // @ts-expect-error - an update names its id
 const patchedWithoutId: UpdateIn = { data: { type: 'items' } };
@@ -99,6 +115,7 @@ const updateWithoutId = (): unknown => readRequestDocument(updatedDocument);
 describe('the request document types', () => {
   it('costs nothing at runtime', () => {
     void [placeCardinality, wrongCardinality, created, createdWithId, missingStart, unwritten, wrongRelated, wrongType];
+    void [withoutAttributes, optionalOnly, optionalLeftOut, annotated];
     void [patched, patchedWithoutId, tagsAsOne, createWithId, updateWithoutId];
     expect(true).toBe(true);
   });

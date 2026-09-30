@@ -3,9 +3,13 @@ import type { input, output, ZodObject, ZodType } from 'zod';
 import {
   jsonApiObjectSchema,
   metaSchema,
+  relationshipLinksSchema,
+  resourceLinksSchema,
   type JsonApiObject,
   type Meta,
+  type RelationshipLinks,
   type ResourceIdentifier,
+  type ResourceLinks,
 } from './primitives.js';
 import { RequestConflict, RequestForbidden } from './request-refusal.js';
 
@@ -43,15 +47,27 @@ type AttributesOf<R extends WritableResource, K, M extends RequestMode, S extend
   ? Partial<PickMembers<S extends 'input' ? input<R['attributes']> : output<R['attributes']>, K>>
   : PickMembers<S extends 'input' ? input<R['attributes']> : output<R['attributes']>, K>;
 
-/** The identifier a relationship's linkage carries, typed by the resource it points at. */
-type IdentifierOf<D> = D extends { related: () => { type: infer T extends string } } ? { type: T; id: string } : never;
+/**
+ * The identifier a relationship's linkage carries, typed by the resource it points at. Its `lid` and `meta` are
+ * members JSON:API 1.1 allows, which the schema accepts and nothing reads.
+ */
+type IdentifierOf<D> = D extends { related: () => { type: infer T extends string } }
+  ? { type: T; id: string; lid?: string; meta?: Meta }
+  : never;
+
+/** The members JSON:API 1.1 lets a relationship object carry beside its `data`, accepted and never read. */
+interface LinkageExtras {
+  meta?: Meta;
+  links?: RelationshipLinks;
+}
 
 /** A relationship as a request writes it: a to-one's identifier or `null`, a to-many's identifiers. */
-type LinkageOf<D> = D extends { cardinality: 'many' }
+type LinkageOf<D> = (D extends { cardinality: 'many' }
   ? { data: readonly IdentifierOf<D>[] }
   : D extends { cardinality: 'one' }
     ? { data: IdentifierOf<D> | null }
-    : { data: IdentifierOf<D> | readonly IdentifierOf<D>[] | null };
+    : { data: IdentifierOf<D> | readonly IdentifierOf<D>[] | null }) &
+  LinkageExtras;
 
 type LinkagesOf<R extends WritableResource, K extends RelationshipName<R>, M extends RequestMode> = M extends 'update'
   ? { [P in K]?: LinkageOf<R['relationships'][P]> }
@@ -65,6 +81,22 @@ type Member<N extends string, K, V, M extends RequestMode> = [K] extends [never]
     : { [P in N]: V };
 
 /**
+ * A create's `attributes`, which it sends only where one attribute it names is required: JSON:API makes the member
+ * optional, so a create whose named attributes are all optional may leave it out.
+ */
+type AttributesMember<R extends WritableResource, AK, M extends RequestMode, S extends Side> =
+  Record<never, never> extends PickMembers<input<R['attributes']>, AK>
+    ? { attributes?: AttributesOf<R, AK, M, S> }
+    : Member<'attributes', AK, AttributesOf<R, AK, M, S>, M>;
+
+/** The members JSON:API 1.1 lets a resource object carry beside its type, id and fields, accepted and never read. */
+interface ResourceObjectExtras {
+  lid?: string;
+  meta?: Meta;
+  links?: ResourceLinks;
+}
+
+/**
  * The request document a route declares for `R`: one resource object under `data`, the attributes it names under
  * `attributes`, and each relationship it names as a relationship object. `S` picks what a client sends (`'input'`) or
  * what the handler reads (`'output'`).
@@ -76,8 +108,9 @@ export type RequestDocument<
   RK extends RelationshipName<R> = never,
   S extends Side = 'output',
 > = {
-  data: { type: R['type'] } & (M extends 'update' ? { id: string } : { id?: never }) &
-    Member<'attributes', AK, AttributesOf<R, AK, M, S>, M> &
+  data: { type: R['type'] } & ResourceObjectExtras &
+    (M extends 'update' ? { id: string } : { id?: never }) &
+    AttributesMember<R, AK, M, S> &
     Member<'relationships', RK, LinkagesOf<R, RK, M>, M>;
   meta?: Meta;
   jsonapi?: JsonApiObject;
@@ -135,9 +168,14 @@ function refuseUnsupported(
  * client reads and the one it writes cannot drift.
  *
  * `'create'` requires `data.type`, refuses `data.id`, keeps each named attribute as optional as its schema makes it,
- * and requires each named relationship (a to-one left empty is sent as `{ data: null }`). `'update'` requires
+ * and requires each named relationship (a to-one left empty is sent as `{ data: null }`). It requires `attributes`
+ * itself only where one named attribute is required, since JSON:API makes the member optional. `'update'` requires
  * `data.type` and `data.id`, and makes every member optional, because JSON:API 1.1 has a server read a missing member
  * as its current value.
+ *
+ * Every other member JSON:API 1.1 defines for a request is accepted and read by nothing: `lid`, `meta` and `links` on
+ * the resource object, `meta` and `links` on a relationship object, `lid` and `meta` on an identifier, and the
+ * top-level `meta` and `jsonapi`. A member it does not define fails the schema.
  *
  * Call it once every related resource it names has been declared, since it reads each one's `type`.
  *
@@ -172,20 +210,35 @@ export function requestDocumentSchema<
     }
   }
 
-  // A member is left out only where the route names nothing under it, or on an update.
-  const present = (schema: ZodType, names: readonly string[]): ZodType =>
-    mode === 'update' || names.length === 0 ? schema.optional() : schema;
+  // A member is left out only where the route names nothing under it that a create must send, or on an update.
+  const present = (schema: ZodType, required: boolean): ZodType =>
+    mode === 'update' || !required ? schema.optional() : schema;
   const mask: Record<string, true> = Object.fromEntries(attributes.map((name) => [name, true] as const));
   const picked = resource.attributes.pick(mask);
   const attributesSchema = (mode === 'update' ? picked.partial() : picked).strict();
+  // What zod documents as the test of an optional schema, which is also what an object runs on a missing key.
+  const someAttributeRequired = Object.values<ZodType>(picked.shape).some(
+    (schema) => !schema.safeParse(undefined).success,
+  );
   const relationshipsSchema = z
     .object(
       Object.fromEntries(
         relationships.map((name) => {
           const def = resource.relationships[name] as WritableRelationship;
-          const identifier = z.object({ type: z.literal(def.related().type), id: z.string() }).strict();
+          const identifier = z
+            .object({
+              type: z.literal(def.related().type),
+              id: z.string(),
+              lid: z.string().optional(),
+              meta: metaSchema.optional(),
+            })
+            .strict();
           const linkage = z
-            .object({ data: def.cardinality === 'one' ? identifier.nullable() : z.array(identifier) })
+            .object({
+              data: def.cardinality === 'one' ? identifier.nullable() : z.array(identifier),
+              meta: metaSchema.optional(),
+              links: relationshipLinksSchema.optional(),
+            })
             .strict();
           return [name, mode === 'update' ? linkage.optional() : linkage];
         }),
@@ -198,8 +251,11 @@ export function requestDocumentSchema<
         .object({
           type: z.literal(resource.type),
           ...(mode === 'update' ? { id: z.string() } : {}),
-          attributes: present(attributesSchema, attributes),
-          relationships: present(relationshipsSchema, relationships),
+          lid: z.string().optional(),
+          attributes: present(attributesSchema, someAttributeRequired),
+          relationships: present(relationshipsSchema, relationships.length > 0),
+          meta: metaSchema.optional(),
+          links: resourceLinksSchema.optional(),
         })
         .strict(),
       meta: metaSchema.optional(),
