@@ -259,7 +259,7 @@ importers:
     devDependencies:
       '@hono/zod-openapi':
         specifier: ^1.4.0
-        version: 1.6.0(hono@4.12.27)(zod@4.4.3)
+        version: 1.6.0(hono@4.12.27)(zod@4.3.6)
       '@logtape/logtape':
         specifier: ^2.3.2
         version: 2.3.2
@@ -267,8 +267,8 @@ importers:
         specifier: ^4.12.27
         version: 4.12.27
       zod:
-        specifier: ^4.4.3
-        version: 4.4.3
+        specifier: ^4.3.6
+        version: 4.3.6
 
   packages/sms:
     dependencies:
@@ -6293,11 +6293,6 @@ snapshots:
       openapi3-ts: 4.6.1
       zod: 4.3.6
 
-  '@asteasolutions/zod-to-openapi@9.1.0(zod@4.4.3)':
-    dependencies:
-      openapi3-ts: 4.6.1
-      zod: 4.4.3
-
   '@babel/code-frame@7.29.0':
     dependencies:
       '@babel/helper-validator-identifier': 7.28.5
@@ -7532,23 +7527,10 @@ snapshots:
       openapi3-ts: 4.6.1
       zod: 4.3.6
 
-  '@hono/zod-openapi@1.6.0(hono@4.12.27)(zod@4.4.3)':
-    dependencies:
-      '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.4.3)
-      '@hono/zod-validator': 0.9.0(hono@4.12.27)(zod@4.4.3)
-      hono: 4.12.27
-      openapi3-ts: 4.6.1
-      zod: 4.4.3
-
   '@hono/zod-validator@0.9.0(hono@4.12.27)(zod@4.3.6)':
     dependencies:
       hono: 4.12.27
       zod: 4.3.6
-
-  '@hono/zod-validator@0.9.0(hono@4.12.27)(zod@4.4.3)':
-    dependencies:
-      hono: 4.12.27
-      zod: 4.4.3
 
   '@humanfs/core@0.19.1': {}
 

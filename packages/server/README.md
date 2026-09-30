@@ -80,17 +80,24 @@ why `Content-Type` is read on a write only, and why an empty `Accept` is refused
 
 1. a query the permit-list refused (`QueryNotPermitted`), answered `400` as
    `<namespace>.query_not_permitted`, naming the parameter in `source.parameter`, before `resolve` sees it;
-2. `resolve(err, c)` - where a surface's domain error map answers, through
+2. a request document the route does not accept (`RequestConflict` / `RequestForbidden` from
+   `@zeroxsolutions/response`, which its `requestDocumentSchema` and `readRequestDocument` throw),
+   answered `409` as `<namespace>.request_conflict` or `403` as `<namespace>.request_forbidden`, naming the
+   member in `source.pointer`, before `resolve` sees it;
+3. `resolve(err, c)` - where a surface's domain error map answers, through
    `@zeroxsolutions/response`'s `createDomainErrorResolver`;
-3. a request the validation hook rejected, one error object per issue;
-4. a `JsonApiError`, rendered as it was thrown;
-5. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500.
+4. a request a guard refused - `Unauthenticated`, answered `401` as `<namespace>.unauthenticated`, or
+   `PermissionRefused`, answered `403` as `<namespace>.forbidden`;
+5. a request the validation hook rejected, one error object per issue;
+6. a `JsonApiError`, rendered as it was thrown;
+7. otherwise the status alone - a hono `HTTPException` at its own, anything else as a 500.
 
 Whichever step answers, the handler writes one `http.error.answered` line under `category` before the
 document goes out, at the level the answered status class decides: a 5xx at error, anything else at
 warn. The line carries the request id, the method, the path, the answered status, the step that claimed
-the failure (`resolve`, `validation`, `jsonapi`, `status`) and the error's type and message. Without it
-a mapped 500 or a guard's 403 reaches the client with nothing in the log for an operator to join it to.
+the failure (`query`, `request`, `resolve`, `auth`, `validation`, `jsonapi`, `status`) and the error's type
+and message. Without it a mapped 500 or a guard's 403 reaches the client with nothing in the log for an
+operator to join it to.
 
 The `requestId` option's value becomes the `id` of each error object that carries none, so a client
 quotes the id the request's log lines carry.

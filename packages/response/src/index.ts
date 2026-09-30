@@ -64,3 +64,15 @@ export {
 export { jsonApiResource, type JsonApiResource, type ResourceOptions } from './resource.js';
 export type { CollectionExtras, LoadedRows, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
 export { createUpstreamErrorTranslator, type UpstreamErrorAnswer } from './upstream-error.js';
+export {
+  readRequestDocument,
+  requestDocumentSchema,
+  type AttributeName,
+  type ReadRequestDocument,
+  type RelationshipName,
+  type RequestDocument,
+  type RequestDocumentSchema,
+  type RequestMode,
+  type WritableResource,
+} from './request-document.js';
+export { RequestConflict, RequestForbidden } from './request-refusal.js';
