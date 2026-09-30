@@ -271,6 +271,33 @@ It locates each issue by the slot it was read from: a body member as `source.poi
 `source.parameter`, a header as `source.header`. A path segment gets `meta` instead - the spec defines
 those three members and none of them means a path segment, so borrowing one would say something false.
 
+## A request document
+
+A write's body is declared off the same resource the route answers with, so the document a client reads
+and the one it writes cannot drift:
+
+```ts
+import { readRequestDocument, requestDocumentSchema } from '@zeroxsolutions/response';
+
+export const createItemDocument = requestDocumentSchema(itemResource, 'create', {
+  attributes: ['startsAt', 'durationMinutes'],
+  relationships: ['place'],
+});
+
+// in the handler; relationships.place is the id the linkage named, or null
+const { attributes, relationships } = readRequestDocument(c.req.valid('json'));
+```
+
+`attributes` and `relationships` name what a client may write, checked against the resource at compile
+time. A `'create'` requires `data.type`, refuses `data.id`, and keeps each named attribute as optional as
+its schema makes it. An `'update'` requires `data.type` and `data.id`, and every member is optional: a
+missing one keeps its current value. The schema throws `RequestConflict` for a `type` other than the
+endpoint's, and `RequestForbidden` for a client id on a create or a member the route does not write. It
+throws from its first step, out of `safeParse` as well, so `@zeroxsolutions/server`'s error handler
+answers them 409 and 403. A member that fails its own schema stays the validation hook's 422, at
+`/data/attributes/<name>`. On an update, `readRequestDocument(document, { id })` throws `RequestConflict`
+when `data.id` is not the id the URL names.
+
 ## Exports
 
 One root, no subpath, and `src/index.ts` lists every name it publishes:
@@ -281,6 +308,8 @@ One root, no subpath, and `src/index.ts` lists every name it publishes:
   passes to `listResponse`;
 - the resource declaration - `jsonApiResource`, `toOne` / `toMany`, `declaredDocumentShape` - and the
   types their signatures name;
+- the request document - `requestDocumentSchema`, `readRequestDocument`, the types their signatures name,
+  and `RequestConflict` / `RequestForbidden`, which its checks throw;
 - the error document's types, `JsonApiError`, `BASE_ERROR_CODES`, `toErrorObject` / `toErrorDocument`;
 - `defineErrorMap` / `errorEntry` / `createDomainErrorResolver` and `createUpstreamErrorTranslator`, with
   the answer, entry and map types they take;

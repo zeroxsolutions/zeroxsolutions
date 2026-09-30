@@ -74,12 +74,14 @@ export interface RelationshipDef<C = unknown, R extends RelatedResource<never> =
  *
  * The context is inferred from the loader and from the related resource. An explicit `toOne<Ctx>(...)`
  * would stop TypeScript inferring the related resource, which then widens and drops every literal below it.
+ *
+ * Its cardinality is the literal 'one', so a request document typed off the declaration tells a to-one from a to-many.
  */
 export function toOne<const R extends RelatedResource<never>, C = ContextOf<R>>(
   related: () => R,
   read: (row: Row) => unknown,
   options?: RelationshipOptions<C>,
-): RelationshipDef<NoInfer<C>, R> {
+): RelationshipDef<NoInfer<C>, R> & { readonly cardinality: 'one' } {
   return { cardinality: 'one', related, read, load: options?.load };
 }
 
@@ -88,7 +90,7 @@ export function toMany<const R extends RelatedResource<never>, C = ContextOf<R>>
   related: () => R,
   read: (row: Row) => unknown,
   options?: RelationshipOptions<C>,
-): RelationshipDef<NoInfer<C>, R> {
+): RelationshipDef<NoInfer<C>, R> & { readonly cardinality: 'many' } {
   return { cardinality: 'many', related, read, load: options?.load };
 }
 

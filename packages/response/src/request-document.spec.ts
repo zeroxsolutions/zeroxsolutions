@@ -1,0 +1,245 @@
+import { z } from 'zod';
+import type { ZodType } from 'zod';
+import { toMany, toOne } from './relationship.js';
+import { readRequestDocument, requestDocumentSchema } from './request-document.js';
+import { RequestConflict, RequestForbidden } from './request-refusal.js';
+import { jsonApiResource } from './resource.js';
+
+const places = jsonApiResource('places', z.object({ name: z.string() }));
+const tags = jsonApiResource('tags', z.object({ label: z.string() }));
+const items = jsonApiResource(
+  'items',
+  z.object({
+    startsAt: z.iso.datetime(),
+    durationMinutes: z.number().int().positive().optional(),
+    note: z.string(),
+  }),
+  {
+    relationships: {
+      place: toOne(
+        () => places,
+        (row) => row['place'],
+      ),
+      tags: toMany(
+        () => tags,
+        (row) => row['tags'],
+      ),
+    },
+  },
+);
+
+const create = requestDocumentSchema(items, 'create', {
+  attributes: ['startsAt', 'durationMinutes'],
+  relationships: ['place'],
+});
+const update = requestDocumentSchema(items, 'update', {
+  attributes: ['startsAt', 'durationMinutes'],
+  relationships: ['place', 'tags'],
+});
+
+const START = '2026-10-01T09:00:00Z';
+const PLACE = { data: { type: 'places', id: 'p1' } };
+
+/** The error a parse throws, so a spec can read its class and its pointer. */
+function thrownBy(parse: () => unknown): unknown {
+  try {
+    parse();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('The parse threw nothing.');
+}
+
+/** Where each issue of a failed parse points, as a slash-joined path. */
+function issuePaths(schema: ZodType, body: unknown): string[] {
+  const result = schema.safeParse(body);
+  return result.success ? [] : result.error.issues.map((issue) => issue.path.join('/'));
+}
+
+describe('requestDocumentSchema', () => {
+  describe('a create', () => {
+    it('reads a document of its type carrying the members it names', () => {
+      const body = { data: { type: 'items', attributes: { startsAt: START }, relationships: { place: PLACE } } };
+
+      expect(create.parse(body)).toEqual(body);
+    });
+
+    it('keeps an optional attribute optional and a required one required', () => {
+      expect(issuePaths(create, { data: { type: 'items', attributes: {}, relationships: { place: PLACE } } })).toEqual([
+        'data/attributes/startsAt',
+      ]);
+    });
+
+    it('throws a conflict naming /data/type for another type, out of safeParse and before any member is read', () => {
+      const error = thrownBy(() => create.safeParse({ data: { type: 'trips', id: 'x', attributes: { startsAt: 9 } } }));
+
+      expect(error).toBeInstanceOf(RequestConflict);
+      expect(error).toMatchObject({ pointer: '/data/type' });
+    });
+
+    it('throws forbidden naming /data/id for a client-generated id, before an unwritten member', () => {
+      const error = thrownBy(() => create.safeParse({ data: { type: 'items', id: 'i1', attributes: { note: 'n' } } }));
+
+      expect(error).toBeInstanceOf(RequestForbidden);
+      expect(error).toMatchObject({ pointer: '/data/id' });
+    });
+
+    it('throws forbidden naming an attribute the route does not write', () => {
+      const error = thrownBy(() =>
+        create.safeParse({
+          data: { type: 'items', attributes: { startsAt: START, note: 'n' }, relationships: { place: PLACE } },
+        }),
+      );
+
+      expect(error).toBeInstanceOf(RequestForbidden);
+      expect(error).toMatchObject({ pointer: '/data/attributes/note' });
+    });
+
+    it('throws forbidden naming a relationship the route does not write', () => {
+      const error = thrownBy(() =>
+        create.safeParse({
+          data: { type: 'items', attributes: { startsAt: START }, relationships: { place: PLACE, tags: { data: [] } } },
+        }),
+      );
+
+      expect(error).toBeInstanceOf(RequestForbidden);
+      expect(error).toMatchObject({ pointer: '/data/relationships/tags' });
+    });
+
+    it('escapes the pointer to a member whose name holds a slash or a tilde', () => {
+      const error = thrownBy(() => create.safeParse({ data: { type: 'items', attributes: { 'a/b~c': 1 } } }));
+
+      expect(error).toMatchObject({ pointer: '/data/attributes/a~1b~0c' });
+    });
+
+    it('answers a member that fails its schema as an issue at its path under data.attributes', () => {
+      expect(
+        issuePaths(create, {
+          data: { type: 'items', attributes: { startsAt: 'nine' }, relationships: { place: PLACE } },
+        }),
+      ).toEqual(['data/attributes/startsAt']);
+    });
+
+    it('answers a linkage of another type than the related resource as an issue at its type', () => {
+      expect(
+        issuePaths(create, {
+          data: {
+            type: 'items',
+            attributes: { startsAt: START },
+            relationships: { place: { data: { type: 'tags', id: 't1' } } },
+          },
+        }),
+      ).toEqual(['data/relationships/place/data/type']);
+    });
+
+    it('reads a to-one sent as null', () => {
+      const parsed = create.parse({
+        data: { type: 'items', attributes: { startsAt: START }, relationships: { place: { data: null } } },
+      });
+
+      expect(parsed.data.relationships.place.data).toBeNull();
+    });
+
+    it('leaves a body it cannot read to the schema rather than throwing', () => {
+      for (const body of [null, 'x', [], {}, { data: [] }]) {
+        expect(create.safeParse(body).success).toBe(false);
+      }
+    });
+
+    it('answers attributes that are not an object at /data/attributes', () => {
+      expect(issuePaths(create, { data: { type: 'items', attributes: [], relationships: { place: PLACE } } })).toEqual([
+        'data/attributes',
+      ]);
+    });
+  });
+
+  describe('an update', () => {
+    it('reads a document naming nothing but its type and id', () => {
+      expect(update.parse({ data: { type: 'items', id: 'i1' } })).toEqual({ data: { type: 'items', id: 'i1' } });
+    });
+
+    it('requires the id', () => {
+      expect(issuePaths(update, { data: { type: 'items' } })).toEqual(['data/id']);
+    });
+
+    it('reads a to-many as a list of identifiers', () => {
+      const tagged = {
+        data: { type: 'items', id: 'i1', relationships: { tags: { data: [{ type: 'tags', id: 't1' }] } } },
+      };
+
+      expect(update.parse(tagged)).toEqual(tagged);
+    });
+
+    it('throws forbidden naming an attribute the route does not write', () => {
+      const error = thrownBy(() => update.safeParse({ data: { type: 'items', id: 'i1', attributes: { note: 'n' } } }));
+
+      expect(error).toBeInstanceOf(RequestForbidden);
+      expect(error).toMatchObject({ pointer: '/data/attributes/note' });
+    });
+  });
+
+  it('throws at declaration on an attribute the resource does not declare', () => {
+    expect(() =>
+      // @ts-expect-error - the name is checked at compile time too; this pins the runtime guard
+      requestDocumentSchema(items, 'create', { attributes: ['startAt'] }),
+    ).toThrow('"items" declares no attribute "startAt".');
+  });
+
+  it('throws at declaration on a relationship the resource does not declare', () => {
+    expect(() =>
+      // @ts-expect-error - the name is checked at compile time too; this pins the runtime guard
+      requestDocumentSchema(items, 'update', { relationships: ['region'] }),
+    ).toThrow('"items" declares no relationship "region".');
+  });
+});
+
+describe('readRequestDocument', () => {
+  it('hands the attributes as sent and each relationship as the id it names', () => {
+    const document = create.parse({
+      data: { type: 'items', attributes: { startsAt: START }, relationships: { place: PLACE } },
+    });
+
+    expect(readRequestDocument(document)).toEqual({ attributes: { startsAt: START }, relationships: { place: 'p1' } });
+  });
+
+  it('reads a cleared to-one as null and a to-many as its ids', () => {
+    const document = update.parse({
+      data: {
+        type: 'items',
+        id: 'i1',
+        relationships: {
+          place: { data: null },
+          tags: {
+            data: [
+              { type: 'tags', id: 't1' },
+              { type: 'tags', id: 't2' },
+            ],
+          },
+        },
+      },
+    });
+
+    expect(readRequestDocument(document, { id: 'i1' }).relationships).toEqual({ place: null, tags: ['t1', 't2'] });
+  });
+
+  it('reads a document with no attributes or relationships as none, so a handler spreads no undefined', () => {
+    const document = update.parse({ data: { type: 'items', id: 'i1' } });
+
+    expect(readRequestDocument(document, { id: 'i1' })).toEqual({ attributes: {}, relationships: {} });
+  });
+
+  it('leaves a relationship the document did not send absent', () => {
+    const document = update.parse({ data: { type: 'items', id: 'i1', relationships: { place: PLACE } } });
+
+    expect(Object.keys(readRequestDocument(document, { id: 'i1' }).relationships)).toEqual(['place']);
+  });
+
+  it('throws a conflict naming /data/id when an update names another id than its URL', () => {
+    const document = update.parse({ data: { type: 'items', id: 'i2' } });
+
+    const error = thrownBy(() => readRequestDocument(document, { id: 'i1' }));
+
+    expect(error).toBeInstanceOf(RequestConflict);
+    expect(error).toMatchObject({ pointer: '/data/id' });
+  });
+});
