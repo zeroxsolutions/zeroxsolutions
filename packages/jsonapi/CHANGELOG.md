@@ -1,3 +1,14 @@
+## 0.13.1 (2026-09-30)
+
+### 🚀 Features
+
+- **jsonapi:** build the request document a client sends ([20ca1a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/20ca1a6))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.13.0 (2026-09-29)
 
 ### 🩹 Fixes

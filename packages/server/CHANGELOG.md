@@ -1,3 +1,14 @@
+## 0.5.2 (2026-09-30)
+
+### 🚀 Features
+
+- **server:** answer a refused request document 409 or 403 ([3792166](https://github.com/zeroxsolutions/zeroxsolutions/commit/3792166))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.5.1 (2026-09-29)
 
 ### 🚀 Features

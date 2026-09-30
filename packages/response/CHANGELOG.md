@@ -1,3 +1,19 @@
+## 0.14.3 (2026-09-30)
+
+### 🚀 Features
+
+- **response:** declare a write's request document off its resource ([3eea112](https://github.com/zeroxsolutions/zeroxsolutions/commit/3eea112))
+
+### 🩹 Fixes
+
+- **response:** refuse an update that names an attribute with a default ([4e9ee0a](https://github.com/zeroxsolutions/zeroxsolutions/commit/4e9ee0a))
+- **response:** accept the request members JSON:API defines ([35e8395](https://github.com/zeroxsolutions/zeroxsolutions/commit/35e8395))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.14.2 (2026-09-29)
 
 ### 🩹 Fixes
