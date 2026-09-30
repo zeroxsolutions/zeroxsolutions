@@ -285,7 +285,7 @@ describe('requestDocumentSchema', () => {
       expect((await second).data?.data.attributes).toEqual({ public: true });
     });
 
-    it('an update does not unwrap a default under a transform, which this zod then fills', () => {
+    it('an update leaves out an attribute whose default sits under a transform, a nullable or a readonly', () => {
       const events = jsonApiResource(
         'events',
         z.object({
@@ -293,14 +293,21 @@ describe('requestDocumentSchema', () => {
           public: z
             .boolean()
             .default(false)
-            .transform((value) => value),
+            .transform((value) => !value),
+          capacity: z.number().default(10).nullable(),
+          seats: z.number().default(4).readonly(),
         }),
       );
-      const schema = requestDocumentSchema(events, 'update', { attributes: ['startsAt', 'public'] });
+      const schema = requestDocumentSchema(events, 'update', {
+        attributes: ['startsAt', 'public', 'capacity', 'seats'],
+      });
 
       expect(schema.parse({ data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } } })).toEqual({
-        data: { type: 'events', id: 'e1', attributes: { startsAt: 'x', public: false } },
+        data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } },
       });
+      expect(
+        schema.parse({ data: { type: 'events', id: 'e1', attributes: { public: true, capacity: null, seats: 2 } } }),
+      ).toEqual({ data: { type: 'events', id: 'e1', attributes: { public: false, capacity: null, seats: 2 } } });
     });
 
     it('an update leaves out an attribute whose default is stacked with optional', () => {

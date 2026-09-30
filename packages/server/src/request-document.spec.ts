@@ -208,3 +208,65 @@ describe('a request document on a route', () => {
     expect(true).toBe(true);
   });
 });
+
+describe("an update's attributes in the OpenAPI document", () => {
+  const noteResource = jsonApiResource(
+    'notes',
+    z.object({
+      title: z.string().optional().openapi({ description: 'What the note is called', example: 'Hue' }),
+      body: z.string().optional().describe('What the note says'),
+      place: z.string().optional().openapi('NotePlace'),
+      tone: z.string().default('plain').describe('How the note reads'),
+      colour: z.string().default('grey').openapi({ description: 'How the note is shown' }),
+    }),
+  );
+  const updateNoteRoute = createRoute({
+    method: 'patch',
+    path: '/notes/{noteId}',
+    request: {
+      params: z.object({ noteId: z.string() }),
+      body: {
+        required: true,
+        content: {
+          [JSON_API_MEDIA_TYPE]: {
+            schema: requestDocumentSchema(noteResource, 'update', {
+              attributes: ['title', 'body', 'place', 'tone', 'colour'],
+            }),
+          },
+        },
+      },
+    },
+    responses: { 200: { description: 'What the handler read' } },
+  });
+  const doc = new OpenAPIHono()
+    .openapi(updateNoteRoute, (c) => c.body(null, 200))
+    .getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'test', version: '1' } });
+  const body = doc.paths?.['/notes/{noteId}']?.patch?.requestBody as {
+    content: Record<
+      string,
+      { schema: { properties: { data: { properties: { attributes: { properties: Record<string, unknown> } } } } } }
+    >;
+  };
+  const attributes = body.content[JSON_API_MEDIA_TYPE].schema.properties.data.properties.attributes.properties;
+
+  it('keeps the description and example set with openapi on an optional attribute', () => {
+    expect(attributes['title']).toEqual({ type: 'string', description: 'What the note is called', example: 'Hue' });
+  });
+
+  it('keeps the description set with describe on an optional attribute', () => {
+    expect(attributes['body']).toEqual({ type: 'string', description: 'What the note says' });
+  });
+
+  it('keeps the reference of an optional attribute registered under its own name', () => {
+    expect(attributes['place']).toEqual({ $ref: '#/components/schemas/NotePlace' });
+    expect(doc.components?.schemas?.['NotePlace']).toEqual({ type: 'string' });
+  });
+
+  it('keeps the description set with describe on a defaulted attribute, and names no default', () => {
+    expect(attributes['tone']).toEqual({ type: 'string', description: 'How the note reads' });
+  });
+
+  it('drops what openapi set on the default itself, which only zod-to-openapi can read', () => {
+    expect(attributes['colour']).toEqual({ type: 'string' });
+  });
+});
