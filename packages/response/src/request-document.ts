@@ -163,49 +163,18 @@ function refuseUnsupported(
   }
 }
 
-/** Whether a `.default()` or `.prefault()` sits beneath `schema`'s wrappers, where it fills a key left out. */
-function fillsWhenLeftOut(schema: z.core.$ZodType): boolean {
-  if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault) return true;
-  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable || schema instanceof z.ZodReadonly) {
-    return fillsWhenLeftOut(schema.unwrap());
-  }
-  return schema instanceof z.ZodPipe && fillsWhenLeftOut(schema.in);
-}
-
 /**
- * `rebuilt` carrying the metadata `z.globalRegistry` holds for `layer`, the wrapper it stands in for. The `id` stays
- * behind, since the registry holds one schema per id and the original still holds it.
+ * Whether `schema` fills a value for a key left out, asked of the schema itself so any `.default()`, `.prefault()` or
+ * `.catch()`, beneath whatever wraps it, answers. An async schema cannot be asked in a sync parse and reads as `false`.
  */
-function carryingMetadataOf(rebuilt: z.core.$ZodType, layer: z.core.$ZodType): z.core.$ZodType {
-  const metadata = z.globalRegistry.get(layer);
-  if (metadata === undefined) return rebuilt;
-  const carried = { ...metadata };
-  delete carried.id;
-  if (Object.keys(carried).length === 0) return rebuilt;
-  const copy = z.core.clone(rebuilt);
-  z.globalRegistry.add(copy, carried);
-  return copy;
-}
-
-/**
- * The attribute an update reads: `schema` with every `.default()` and `.prefault()` beneath its wrappers taken off,
- * so nothing fills a key the update leaves out. It looks through `.optional()`, `.nullable()`, `.readonly()` and the
- * input of a pipe such as `.transform()`, rebuilds each wrapper it passes except `.optional()`, which the update
- * applies itself, and stops at any other schema. A schema with no default beneath returns as it is.
- *
- * Each wrapper taken off or rebuilt passes on what `.describe()` and `.meta()` set on it. What `.openapi()` set
- * directly on a `.default()` or `.prefault()` is lost, since zod-to-openapi keeps it in a registry of its own; it
- * reaches the update's OpenAPI when it is set on the schema inside the default, or with `.meta()`.
- */
-function withoutDefault(schema: z.core.$ZodType): z.core.$ZodType {
-  if (!fillsWhenLeftOut(schema)) return schema;
-  if (schema instanceof z.ZodDefault || schema instanceof z.ZodPrefault || schema instanceof z.ZodOptional) {
-    return carryingMetadataOf(withoutDefault(schema.unwrap()), schema);
+function fillsWhenMissing(schema: ZodType): boolean {
+  try {
+    const result = schema.safeParse(undefined);
+    return result.success && result.data !== undefined;
+  } catch (error) {
+    if (error instanceof z.core.$ZodAsyncError) return false;
+    throw error;
   }
-  if (schema instanceof z.ZodNullable) return carryingMetadataOf(z.nullable(withoutDefault(schema.unwrap())), schema);
-  if (schema instanceof z.ZodReadonly) return carryingMetadataOf(z.readonly(withoutDefault(schema.unwrap())), schema);
-  if (schema instanceof z.ZodPipe) return carryingMetadataOf(z.pipe(withoutDefault(schema.in), schema.out), schema);
-  return schema;
 }
 
 /**
@@ -216,11 +185,10 @@ function withoutDefault(schema: z.core.$ZodType): z.core.$ZodType {
  * and requires each named relationship (a to-one left empty is sent as `{ data: null }`). It requires `attributes`
  * itself only where one named attribute is required, since JSON:API makes the member optional. `'update'` requires
  * `data.type` and `data.id`, and makes every member optional, because JSON:API 1.1 has a server read a missing member
- * as its current value. An update takes each attribute's `.default()` and `.prefault()` off before making it
- * optional, also beneath `.optional()`, `.nullable()`, `.readonly()` or `.transform()`, so an attribute it leaves out
- * stays out of what it parses and its OpenAPI names no default. What `.describe()` and `.meta()` set on an attribute
- * reaches the update's OpenAPI; what `.openapi()` set directly on its `.default()` does not, and an `id` set with
- * `.meta()` on its `.default()` stays with the create, so the update renders that attribute inline.
+ * as its current value. An update therefore refuses, at declaration, to name an attribute whose schema fills a value
+ * for a missing key, through a `.default()`, a `.prefault()` or a `.catch()` beneath any wrapper, since the fill would
+ * overwrite the stored value. An attribute whose schema is async is not asked, since a sync parse cannot run it, and
+ * is accepted as it is.
  *
  * Every other member JSON:API 1.1 defines for a request is accepted and read by nothing: `lid`, `meta` and `links` on
  * the resource object, `meta` and `links` on a relationship object, `lid` and `meta` on an identifier, and the
@@ -230,7 +198,8 @@ function withoutDefault(schema: z.core.$ZodType): z.core.$ZodType {
  *
  * @param writes - the attributes and relationships a client may write; a name the resource does not declare fails to
  *   compile
- * @throws Error at declaration on a name the resource does not declare
+ * @throws Error at declaration on a name the resource does not declare, or on an update naming an attribute that
+ *   fills a value for a missing key
  * @throws RequestConflict on a `data.type` other than the resource's - out of `safeParse` as well, because a throwing
  *   transform escapes it, against what zod documents (zod@4.3.6)
  * @throws RequestForbidden on a `data.id` in a create, or on an attribute or relationship `writes` does not name - out
@@ -258,27 +227,25 @@ export function requestDocumentSchema<
       throw new Error(`"${resource.type}" declares no relationship "${name}".`);
     }
   }
+  if (mode === 'update') {
+    const filling = attributes.find((name) => fillsWhenMissing(resource.attributes.shape[name] as ZodType));
+    if (filling !== undefined) {
+      throw new Error(
+        `The update names "${filling}", whose schema fills a value when the key is missing; a PATCH would overwrite ` +
+          `the stored value. Drop the default from the resource's attribute, or leave "${filling}" out of the update.`,
+      );
+    }
+  }
 
   // A member is left out only where the route names nothing under it that a create must send, or on an update.
   const present = (schema: ZodType, required: boolean): ZodType =>
     mode === 'update' || !required ? schema.optional() : schema;
   const mask: Record<string, true> = Object.fromEntries(attributes.map((name) => [name, true] as const));
   const picked = resource.attributes.pick(mask);
-  const attributesSchema = (
-    mode === 'update'
-      ? picked.extend(
-          Object.fromEntries(
-            Object.entries<ZodType>(picked.shape).map(
-              ([name, schema]) => [name, z.optional(withoutDefault(schema))] as const,
-            ),
-          ),
-        )
-      : picked
-  ).strict();
+  const attributesSchema = (mode === 'update' ? picked.partial() : picked).strict();
   // What zod documents as the test of an optional schema, which is also what an object runs on a missing key.
-  const someAttributeRequired = Object.values<ZodType>(picked.shape).some(
-    (schema) => !schema.safeParse(undefined).success,
-  );
+  const someAttributeRequired =
+    mode === 'create' && Object.values<ZodType>(picked.shape).some((schema) => !schema.safeParse(undefined).success);
   const relationshipsSchema = z
     .object(
       Object.fromEntries(

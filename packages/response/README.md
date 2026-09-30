@@ -291,7 +291,11 @@ const { attributes, relationships } = readRequestDocument(c.req.valid('json'));
 `attributes` and `relationships` name what a client may write, checked against the resource at compile
 time. A `'create'` requires `data.type`, refuses `data.id`, and keeps each named attribute as optional as
 its schema makes it; it requires `attributes` itself only where one named attribute is required. An `'update'` requires `data.type` and `data.id`, and every member is optional: a
-missing one keeps its current value. The schema throws `RequestConflict` for a `type` other than the
+missing one keeps its current value. So an update throws when it is declared if it names an attribute
+whose schema fills a value for a missing key - a `.default()`, a `.prefault()` or a `.catch()`, beneath
+any wrapper - since the fill would overwrite the stored value; drop the default from the resource's
+attribute, or leave the attribute out of the update. An attribute whose schema is async is not checked,
+since a sync parse cannot run it. The schema throws `RequestConflict` for a `type` other than the
 endpoint's, and `RequestForbidden` for a client id on a create or a member the route does not write. It
 throws from its first step, out of `safeParse` as well, so `@zeroxsolutions/server`'s error handler
 answers them 409 and 403. A member that fails its own schema stays the validation hook's 422, at
