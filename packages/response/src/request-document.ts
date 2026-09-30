@@ -172,6 +172,7 @@ function refuseUnsupported(
  * itself only where one named attribute is required, since JSON:API makes the member optional. `'update'` requires
  * `data.type` and `data.id`, and makes every member optional, because JSON:API 1.1 has a server read a missing member
  * as its current value; an attribute the update leaves out stays out of what it parses, even one with a `.default()`.
+ * An attribute schema must parse synchronously.
  *
  * Every other member JSON:API 1.1 defines for a request is accepted and read by nothing: `lid`, `meta` and `links` on
  * the resource object, `meta` and `links` on a relationship object, `lid` and `meta` on an identifier, and the
@@ -215,19 +216,7 @@ export function requestDocumentSchema<
     mode === 'update' || !required ? schema.optional() : schema;
   const mask: Record<string, true> = Object.fromEntries(attributes.map((name) => [name, true] as const));
   const picked = resource.attributes.pick(mask);
-  // zod's `.optional()` still hands a missing key to a `.default()` or `.prefault()` it wraps, which fills it. Behind a
-  // preprocess the wrapped schema no longer takes a missing key, so `.optional()` leaves it out, and an update carries
-  // only what the client sent, which JSON:API 1.1 has the server keep at its current value.
-  const leftOutWhenMissing = (schema: ZodType): ZodType => z.preprocess((value) => value, schema).optional();
-  const attributesSchema = (
-    mode === 'update'
-      ? picked.extend(
-          Object.fromEntries(
-            Object.entries<ZodType>(picked.shape).map(([name, schema]) => [name, leftOutWhenMissing(schema)] as const),
-          ),
-        )
-      : picked
-  ).strict();
+  const attributesSchema = (mode === 'update' ? picked.partial() : picked).strict();
   // What zod documents as the test of an optional schema, which is also what an object runs on a missing key.
   const someAttributeRequired = Object.values<ZodType>(picked.shape).some(
     (schema) => !schema.safeParse(undefined).success,
@@ -274,12 +263,33 @@ export function requestDocumentSchema<
       jsonapi: jsonApiObjectSchema.optional(),
     })
     .strict();
+  // The attributes object the body being parsed carried, read by the transform below. A parse runs its preprocess and
+  // its transform in order, so this holds while every attribute schema parses synchronously; an async one would let a
+  // second parse's preprocess replace it before the first parse's transform reads it.
+  let sentAttributes: Record<string, unknown> = {};
   const checked = z.preprocess((body) => {
     refuseUnsupported(body, resource.type, mode, { attributes, relationships });
+    sentAttributes =
+      isRecord(body) && isRecord(body['data']) && isRecord(body['data']['attributes'])
+        ? body['data']['attributes']
+        : {};
     return body;
   }, document);
+  // `.partial()` fills a `.default()` or `.prefault()` for an attribute the update left out, which the handler would
+  // then write over the stored value that JSON:API 1.1 has the server keep.
+  const read =
+    mode === 'update'
+      ? checked.transform((parsed) => {
+          const carried = sentAttributes;
+          sentAttributes = {};
+          const sent = parsed.data.attributes;
+          if (!isRecord(sent)) return parsed;
+          const kept = Object.fromEntries(Object.entries(sent).filter(([name]) => Object.hasOwn(carried, name)));
+          return { ...parsed, data: { ...parsed.data, attributes: kept } };
+        })
+      : checked;
   // zod types a preprocessed input as `unknown`; what a client sends is the document itself, which a typed client reads.
-  return checked as unknown as RequestDocumentSchema<R, M, AK, RK>;
+  return read as unknown as RequestDocumentSchema<R, M, AK, RK>;
 }
 
 /** What {@link readRequestDocument} reads: any document {@link requestDocumentSchema} produced. */
