@@ -7,6 +7,8 @@ import {
   BASE_ERROR_CODES,
   JsonApiError,
   JSON_API_MEDIA_TYPE,
+  RequestConflict,
+  RequestForbidden,
   toErrorDocument,
   toErrorObject,
   type ErrorObject,
@@ -29,7 +31,7 @@ for (const [name, meta] of Object.entries(BASE_ERROR_CODES)) {
 const ANSWERED_LINE = 'http.error.answered {method} {path} {status} {claimedBy}';
 
 /** The step of the handler's dispatch that answered a failure. */
-type ClaimingStep = 'query' | 'resolve' | 'auth' | 'validation' | 'jsonapi' | 'status';
+type ClaimingStep = 'query' | 'request' | 'resolve' | 'auth' | 'validation' | 'jsonapi' | 'status';
 
 /** A failure's answer, the step that claimed it, and what only the log is told. */
 interface ClaimedError {
@@ -72,8 +74,9 @@ export interface ErrorHandlerOptions extends SurfaceVocabulary {
   authenticationChallenge: string;
 }
 
-// Asks each step of the dispatch in turn: a query the permit-list refused, `resolve`, a guard's refusal, a request
-// the validation hook rejected, a `JsonApiError` as thrown, the HTTP status alone.
+// Asks each step of the dispatch in turn: a query the permit-list refused, a request document the route does not
+// accept, `resolve`, a guard's refusal, a request the validation hook rejected, a `JsonApiError` as thrown, the HTTP
+// status alone.
 function claimError(err: Error, c: Context, options: ErrorHandlerOptions): ClaimedError {
   if (err instanceof QueryNotPermitted) {
     const error = {
@@ -84,6 +87,18 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
       source: { parameter: err.parameter },
     };
     return { claimedBy: 'query', resolved: { status: 400, errors: [error] } };
+  }
+  if (err instanceof RequestConflict || err instanceof RequestForbidden) {
+    const conflict = err instanceof RequestConflict;
+    const { status, title } = conflict ? BASE_ERROR_CODES.CONFLICT : BASE_ERROR_CODES.FORBIDDEN;
+    const error = {
+      status: String(status),
+      code: `${options.namespace}.${conflict ? 'request_conflict' : 'request_forbidden'}`,
+      title,
+      detail: err.message,
+      source: { pointer: err.pointer },
+    };
+    return { claimedBy: 'request', resolved: { status, errors: [error] } };
   }
   const resolved = options.resolve?.(err, c);
   if (resolved) {
@@ -129,9 +144,10 @@ function withChallenge(claimed: ClaimedError, authenticationChallenge: string): 
 
 /**
  * The one central `onError` a transport installs, rendering every failure as one `application/vnd.api+json`
- * `errors[]` document. It asks, in order: a query the permit-list refused, then `resolve`, then a guard's own
- * refusal, then a request the validation hook rejected, then a {@link JsonApiError} as thrown, then the HTTP
- * status alone.
+ * `errors[]` document. It asks, in order: a query the permit-list refused, then a request document the route does not
+ * accept (`RequestConflict` as 409, `RequestForbidden` as 403, each naming its member in `source.pointer`), then
+ * `resolve`, then a guard's own refusal, then a request the validation hook rejected, then a {@link JsonApiError} as
+ * thrown, then the HTTP status alone.
  *
  * Every answer is written to the log before it goes out, at the level its status class decides: a 5xx at error,
  * because this side went wrong, anything else at warn, because the request was refused. Without the line, a

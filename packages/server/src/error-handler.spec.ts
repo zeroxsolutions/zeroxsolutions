@@ -2,7 +2,7 @@ import { configureSync, resetSync, type LogRecord } from '@logtape/logtape';
 import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { QueryNotPermitted } from '@zeroxsolutions/query';
-import { JsonApiError } from '@zeroxsolutions/response';
+import { JsonApiError, RequestConflict, RequestForbidden } from '@zeroxsolutions/response';
 import { createErrorHandler } from './error-handler.js';
 import { PermissionRefused } from './permission-refused.js';
 import { RequestInvalid } from './request-invalid.js';
@@ -86,6 +86,54 @@ describe('createErrorHandler', () => {
       detail: 'Filtering by "secret" is not supported.',
       source: { parameter: 'filter[secret]' },
     });
+  });
+
+  it('answers a request document naming another type or id 409, naming the pointer, before resolve sees it', () => {
+    const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer',
+      resolve,
+    });
+    const { c, calls } = fakeContext();
+
+    void handler(new RequestConflict('/data/type', 'This endpoint writes "items", and the document names "trips".'), c);
+
+    expect(resolve).not.toHaveBeenCalled();
+    expect(calls[0].status).toBe(409);
+    expect(JSON.parse(calls[0].data).errors[0]).toEqual({
+      status: '409',
+      code: 'test.request_conflict',
+      title: 'Conflict',
+      detail: 'This endpoint writes "items", and the document names "trips".',
+      source: { pointer: '/data/type' },
+    });
+    expect(captured[0].properties).toMatchObject({ status: 409, claimedBy: 'request', type: 'RequestConflict' });
+  });
+
+  it('answers a request document asking an unsupported write 403, naming the pointer, before resolve sees it', () => {
+    const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer',
+      resolve,
+    });
+    const { c, calls } = fakeContext();
+
+    void handler(new RequestForbidden('/data/attributes/note', 'This endpoint does not write "note" on "items".'), c);
+
+    expect(resolve).not.toHaveBeenCalled();
+    expect(calls[0].status).toBe(403);
+    expect(JSON.parse(calls[0].data).errors[0]).toEqual({
+      status: '403',
+      code: 'test.request_forbidden',
+      title: 'Forbidden',
+      detail: 'This endpoint does not write "note" on "items".',
+      source: { pointer: '/data/attributes/note' },
+    });
+    expect(captured[0].properties).toMatchObject({ status: 403, claimedBy: 'request', type: 'RequestForbidden' });
   });
 
   it('maps a bare HTTPException by status via the base registry', () => {

@@ -1,0 +1,179 @@
+import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import {
+  errorResponse,
+  JSON_API_MEDIA_TYPE,
+  jsonApiResource,
+  readRequestDocument,
+  requestDocumentSchema,
+  toOne,
+} from '@zeroxsolutions/response';
+import { createErrorHandler } from './error-handler.js';
+import { createValidationHook } from './validation-hook.js';
+
+const placeResource = jsonApiResource('places', z.object({ name: z.string() }));
+const itemResource = jsonApiResource(
+  'items',
+  z.object({
+    startsAt: z.iso.datetime(),
+    durationMinutes: z.number().int().positive().optional(),
+    note: z.string().optional(),
+  }),
+  {
+    relationships: {
+      place: toOne(
+        () => placeResource,
+        (row) => row['place'],
+      ),
+    },
+  },
+);
+
+const createItemDocument = requestDocumentSchema(itemResource, 'create', {
+  attributes: ['startsAt', 'durationMinutes'],
+  relationships: ['place'],
+});
+const updateItemDocument = requestDocumentSchema(itemResource, 'update', {
+  attributes: ['startsAt', 'durationMinutes'],
+});
+
+/** What the handler read, answered back so a spec can see it. */
+const readSchema = z.object({
+  attributes: z.record(z.string(), z.unknown()),
+  relationships: z.record(z.string(), z.unknown()),
+});
+const refusals = {
+  403: errorResponse('A member this route does not write'),
+  409: errorResponse('A type or id other than this endpoint names'),
+  422: errorResponse('A member that fails its schema'),
+};
+
+const createItemRoute = createRoute({
+  method: 'post',
+  path: '/items',
+  request: { body: { required: true, content: { [JSON_API_MEDIA_TYPE]: { schema: createItemDocument } } } },
+  responses: {
+    200: { description: 'What the handler read', content: { 'application/json': { schema: readSchema } } },
+    ...refusals,
+  },
+});
+const updateItemRoute = createRoute({
+  method: 'patch',
+  path: '/items/{itemId}',
+  request: {
+    params: z.object({ itemId: z.string() }),
+    body: { required: true, content: { [JSON_API_MEDIA_TYPE]: { schema: updateItemDocument } } },
+  },
+  responses: {
+    200: { description: 'What the handler read', content: { 'application/json': { schema: readSchema } } },
+    ...refusals,
+  },
+});
+
+const app = new OpenAPIHono({ defaultHook: createValidationHook({ namespace: 'test' }) })
+  .openapi(createItemRoute, (c) => c.json(readRequestDocument(c.req.valid('json')), 200))
+  .openapi(updateItemRoute, (c) =>
+    c.json(readRequestDocument(c.req.valid('json'), { id: c.req.param('itemId') }), 200),
+  );
+app.onError(createErrorHandler({ namespace: 'test', category: ['test', 'http'], authenticationChallenge: 'Session' }));
+
+const send = (method: string, path: string, body: unknown): Promise<Response> =>
+  Promise.resolve(
+    app.request(path, { method, headers: { 'Content-Type': JSON_API_MEDIA_TYPE }, body: JSON.stringify(body) }),
+  );
+
+const START = '2026-10-01T09:00:00Z';
+const PLACE = { data: { type: 'places', id: 'p1' } };
+
+describe('a request document on a route', () => {
+  it('hands the handler the attributes and the relationship ids', async () => {
+    const res = await send('POST', '/items', {
+      data: { type: 'items', attributes: { startsAt: START }, relationships: { place: PLACE } },
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ attributes: { startsAt: START }, relationships: { place: 'p1' } });
+  });
+
+  it('answers another type 409, naming /data/type', async () => {
+    const res = await send('POST', '/items', { data: { type: 'trips', attributes: { startsAt: START } } });
+
+    expect(res.status).toBe(409);
+    const conflict = (await res.json()) as { errors: { status?: string; code?: string; source?: { pointer?: string } }[] };
+    expect(conflict.errors[0]).toMatchObject({
+      status: '409',
+      code: 'test.request_conflict',
+      source: { pointer: '/data/type' },
+    });
+  });
+
+  it('answers a client-generated id on a create 403, naming /data/id', async () => {
+    const res = await send('POST', '/items', {
+      data: { type: 'items', id: 'i1', attributes: { startsAt: START }, relationships: { place: PLACE } },
+    });
+
+    expect(res.status).toBe(403);
+    const forbidden = (await res.json()) as { errors: { code?: string; source?: { pointer?: string } }[] };
+    expect(forbidden.errors[0]).toMatchObject({
+      code: 'test.request_forbidden',
+      source: { pointer: '/data/id' },
+    });
+  });
+
+  it('answers an attribute the route does not write 403, naming it', async () => {
+    const res = await send('POST', '/items', {
+      data: { type: 'items', attributes: { startsAt: START, note: 'n' }, relationships: { place: PLACE } },
+    });
+
+    expect(res.status).toBe(403);
+    const forbidden = (await res.json()) as { errors: { source?: { pointer?: string } }[] };
+    expect(forbidden.errors[0]).toMatchObject({ source: { pointer: '/data/attributes/note' } });
+  });
+
+  it('answers a member that fails its schema 422, pointing at it under data.attributes', async () => {
+    const res = await send('POST', '/items', {
+      data: { type: 'items', attributes: { startsAt: 'nine' }, relationships: { place: PLACE } },
+    });
+
+    expect(res.status).toBe(422);
+    const invalid = (await res.json()) as { errors: { code?: string; source?: { pointer?: string } }[] };
+    expect(invalid.errors[0]).toMatchObject({
+      code: 'test.unprocessable_entity',
+      source: { pointer: '/data/attributes/startsAt' },
+    });
+  });
+
+  it('answers a PATCH naming another id than its URL 409, naming /data/id', async () => {
+    const res = await send('PATCH', '/items/i1', {
+      data: { type: 'items', id: 'i2', attributes: { startsAt: START } },
+    });
+
+    expect(res.status).toBe(409);
+    const conflict = (await res.json()) as { errors: { code?: string; source?: { pointer?: string } }[] };
+    expect(conflict.errors[0]).toMatchObject({
+      code: 'test.request_conflict',
+      source: { pointer: '/data/id' },
+    });
+  });
+
+  it('reads a PATCH naming only its id as no change', async () => {
+    const res = await send('PATCH', '/items/i1', { data: { type: 'items', id: 'i1' } });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ attributes: {}, relationships: {} });
+  });
+
+  it('publishes the request document in the OpenAPI document', () => {
+    const doc = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 'test', version: '1' } });
+    const body = doc.paths?.['/items']?.post?.requestBody as {
+      content: Record<
+        string,
+        { schema: { properties: { data: { properties: Record<string, unknown>; additionalProperties: unknown } } } }
+      >;
+    };
+    const data = body.content[JSON_API_MEDIA_TYPE].schema.properties.data;
+
+    expect(Object.keys(data.properties)).toEqual(['type', 'lid', 'attributes', 'relationships', 'meta', 'links']);
+    // zod-to-openapi renders a `.strict()` object's refusal of an undeclared member as `additionalProperties: false`.
+    expect(data.additionalProperties).toBe(false);
+  });
+});
