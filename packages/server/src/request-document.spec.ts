@@ -1,4 +1,5 @@
 import { createRoute, OpenAPIHono, z } from '@hono/zod-openapi';
+import { toRequestDocument } from '@zeroxsolutions/jsonapi/client';
 import {
   errorResponse,
   JSON_API_MEDIA_TYPE,
@@ -175,5 +176,31 @@ describe('a request document on a route', () => {
     expect(Object.keys(data.properties)).toEqual(['type', 'lid', 'attributes', 'relationships', 'meta', 'links']);
     // zod-to-openapi renders a `.strict()` object's refusal of an undeclared member as `additionalProperties: false`.
     expect(data.additionalProperties).toBe(false);
+  });
+
+  it('takes the create the client builds, typed against the declared body', async () => {
+    const body: z.input<typeof createItemDocument> = toRequestDocument('items', {
+      attributes: { startsAt: START },
+      relationships: { place: { type: 'places', id: 'p1' } },
+    });
+
+    expect((await send('POST', '/items', body)).status).toBe(200);
+  });
+
+  it('takes the update the client builds, typed against the declared body', async () => {
+    const body: z.input<typeof updateItemDocument> = toRequestDocument('items', {
+      id: 'i1',
+      attributes: { durationMinutes: 30 },
+    });
+
+    expect((await send('PATCH', '/items/i1', body)).status).toBe(200);
+  });
+
+  it('refuses at compile time an update the client built with no id', () => {
+    // @ts-expect-error - an update's declared body names its id
+    const body: z.input<typeof updateItemDocument> = toRequestDocument('items', { attributes: { durationMinutes: 30 } });
+
+    void body;
+    expect(true).toBe(true);
   });
 });
