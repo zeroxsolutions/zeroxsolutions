@@ -254,6 +254,31 @@ describe('requestDocumentSchema', () => {
       expect(error).toBeInstanceOf(RequestForbidden);
       expect(error).toMatchObject({ pointer: '/data/attributes/note' });
     });
+
+    it('an update leaves out an attribute with a default', () => {
+      const events = jsonApiResource(
+        'events',
+        z.object({
+          startsAt: z.string(),
+          public: z.boolean().default(false),
+          capacity: z.number().catch(10),
+        }),
+      );
+      const schema = requestDocumentSchema(events, 'update', { attributes: ['startsAt', 'public', 'capacity'] });
+
+      expect(schema.parse({ data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } } })).toEqual({
+        data: { type: 'events', id: 'e1', attributes: { startsAt: 'x' } },
+      });
+    });
+
+    it('an update still reads an attribute with a default that it sends', () => {
+      const events = jsonApiResource('events', z.object({ public: z.boolean().default(false) }));
+      const schema = requestDocumentSchema(events, 'update', { attributes: ['public'] });
+
+      expect(schema.parse({ data: { type: 'events', id: 'e1', attributes: { public: true } } })).toEqual({
+        data: { type: 'events', id: 'e1', attributes: { public: true } },
+      });
+    });
   });
 
   it('throws at declaration on an attribute the resource does not declare', () => {

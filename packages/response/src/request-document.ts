@@ -171,7 +171,7 @@ function refuseUnsupported(
  * and requires each named relationship (a to-one left empty is sent as `{ data: null }`). It requires `attributes`
  * itself only where one named attribute is required, since JSON:API makes the member optional. `'update'` requires
  * `data.type` and `data.id`, and makes every member optional, because JSON:API 1.1 has a server read a missing member
- * as its current value.
+ * as its current value; an attribute the update leaves out stays out of what it parses, even one with a `.default()`.
  *
  * Every other member JSON:API 1.1 defines for a request is accepted and read by nothing: `lid`, `meta` and `links` on
  * the resource object, `meta` and `links` on a relationship object, `lid` and `meta` on an identifier, and the
@@ -215,7 +215,19 @@ export function requestDocumentSchema<
     mode === 'update' || !required ? schema.optional() : schema;
   const mask: Record<string, true> = Object.fromEntries(attributes.map((name) => [name, true] as const));
   const picked = resource.attributes.pick(mask);
-  const attributesSchema = (mode === 'update' ? picked.partial() : picked).strict();
+  // zod's `.optional()` still hands a missing key to a `.default()` or `.prefault()` it wraps, which fills it. Behind a
+  // preprocess the wrapped schema no longer takes a missing key, so `.optional()` leaves it out, and an update carries
+  // only what the client sent, which JSON:API 1.1 has the server keep at its current value.
+  const leftOutWhenMissing = (schema: ZodType): ZodType => z.preprocess((value) => value, schema).optional();
+  const attributesSchema = (
+    mode === 'update'
+      ? picked.extend(
+          Object.fromEntries(
+            Object.entries<ZodType>(picked.shape).map(([name, schema]) => [name, leftOutWhenMissing(schema)] as const),
+          ),
+        )
+      : picked
+  ).strict();
   // What zod documents as the test of an optional schema, which is also what an object runs on a missing key.
   const someAttributeRequired = Object.values<ZodType>(picked.shape).some(
     (schema) => !schema.safeParse(undefined).success,
