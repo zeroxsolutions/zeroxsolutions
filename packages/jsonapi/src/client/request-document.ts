@@ -1,6 +1,8 @@
 /** One relationship as a client writes it: the related resource's identifier, `null` to clear a to-one, or a list. */
 export type RelationshipInput =
-  { readonly type: string; readonly id: string } | null | readonly { readonly type: string; readonly id: string }[];
+  | { readonly type: string; readonly id: string }
+  | null
+  | readonly { readonly type: string; readonly id: string }[];
 
 /**
  * The request document {@link toRequestDocument} returns: the `type`, then each member it was handed and no other, so
