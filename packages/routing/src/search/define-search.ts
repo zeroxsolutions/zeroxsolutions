@@ -1,8 +1,10 @@
 import { parse, type Token } from 'path-to-regexp';
 import type { StaticRoute } from '../lib/create-route.js';
-import { createCodec, type SearchInput } from './codec.js';
+import { buildSearch } from './build.js';
+import { createCodec, type SearchInput, type Values } from './codec.js';
 import type { SearchKey, SearchKeys, SearchRole } from './keys.js';
 import { readSearch } from './read.js';
+import { isFiltered, resetSearch } from './reset.js';
 
 type ValueOf<Key> = Key extends SearchKey<infer Value, SearchRole> ? Value : never;
 
@@ -30,6 +32,9 @@ export type StateOf<Keys extends SearchKeys> = Expand<
   Omit<Flat<Keys>, RecordNameOf<Keys>> & OneOpen<Pick<Flat<Keys>, RecordNameOf<Keys>>>
 >;
 
+/** A partial state for `build`, in which `null` puts a key back to its default and closes a record. */
+export type ChangesOf<Keys extends SearchKeys> = { readonly [Name in keyof Keys]?: ValueOf<Keys[Name]> | null };
+
 /** What `read` answers. */
 export interface ReadOf<Keys extends SearchKeys> {
   readonly state: StateOf<Keys>;
@@ -40,7 +45,10 @@ export interface ReadOf<Keys extends SearchKeys> {
 }
 
 type Members<Keys extends SearchKeys, Params extends unknown[]> = {
+  build(...args: [...Params, state: StateOf<Keys>, changes?: ChangesOf<Keys>]): string;
   read(...args: [...Params, searchParams: SearchInput]): ReadOf<Keys>;
+  reset(...args: [...Params, state: StateOf<Keys>]): string;
+  isFiltered(state: StateOf<Keys>): boolean;
 };
 
 /** A route the root entry builds, static or dynamic. */
@@ -49,13 +57,16 @@ export type AnyRoute = Pick<StaticRoute, 'pathname'> & { readonly build: (...par
 /** What `defineSearch` answers: the route it was given, with its search functions added. */
 export type SearchRoute<Route extends AnyRoute, Keys extends SearchKeys> =
   Parameters<Route['build']> extends [params: infer Params]
-    ? Route & Members<Keys, [params: Params]>
-    : Route & Members<Keys, []>;
+    ? Omit<Route, 'build'> & { build(params: Params): string } & Members<Keys, [params: Params]>
+    : Omit<Route, 'build'> & { build(): string } & Members<Keys, []>;
 
 type KeysOf<Route> = Route extends { read(...args: never[]): ReadOf<infer Keys> } ? Keys : never;
 
 /** The state a route declared with `defineSearch` reads to and builds from. */
 export type SearchState<Route> = StateOf<KeysOf<Route>>;
+
+/** The partial state a route's `build` takes as its changes. */
+export type SearchChanges<Route> = ChangesOf<KeysOf<Route>>;
 
 /** What a route's `read` answers. */
 export type SearchRead<Route> = ReadOf<KeysOf<Route>>;
@@ -95,9 +106,19 @@ export function defineSearch(route: AnyRoute, keys: SearchKeys): unknown {
 
   return {
     ...route,
+    build: (...args: unknown[]): string => {
+      const [path, [state, changes]] = split(args);
+      if (state === undefined) return path;
+      return buildSearch(codec, path, state as Values, changes as Values | undefined);
+    },
     read: (...args: unknown[]): unknown => {
       const [path, [input]] = split(args);
       return readSearch(codec, path, input as SearchInput);
     },
+    reset: (...args: unknown[]): string => {
+      const [path, [state]] = split(args);
+      return resetSearch(codec, path, state as Values);
+    },
+    isFiltered: (state: Values): boolean => isFiltered(codec, state),
   };
 }
