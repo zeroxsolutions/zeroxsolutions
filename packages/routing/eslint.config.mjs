@@ -10,7 +10,7 @@ export default [
         {
           ignoredFiles: ['{projectRoot}/eslint.config.{js,cjs,mjs,ts,cts,mts}'],
           // nuqs/server imports React and declares it a peer, so the app's React is the one it must read; no file here imports 'react' itself.
-          ignoredDependencies: ['nuqs', 'react'],
+          ignoredDependencies: ['react'],
         },
       ],
     },
