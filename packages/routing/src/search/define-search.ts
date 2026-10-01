@@ -2,7 +2,9 @@ import { parse, type Token } from 'path-to-regexp';
 import type { StaticRoute } from '../lib/create-route.js';
 import { buildSearch } from './build.js';
 import { createCodec, type SearchInput, type Values } from './codec.js';
+import { carried, fromForm } from './form.js';
 import type { SearchKey, SearchKeys, SearchRole } from './keys.js';
+import { lastPage } from './paging.js';
 import { readSearch } from './read.js';
 import { isFiltered, resetSearch } from './reset.js';
 
@@ -44,12 +46,23 @@ export interface ReadOf<Keys extends SearchKeys> {
   readonly repeated: boolean;
 }
 
+type HasPaging<Keys extends SearchKeys> = {
+  [Name in keyof Keys]: Keys[Name] extends { readonly paging: { readonly part: 'page' } } ? true : never;
+}[keyof Keys] extends never
+  ? false
+  : true;
+
 type Members<Keys extends SearchKeys, Params extends unknown[]> = {
   build(...args: [...Params, state: StateOf<Keys>, changes?: ChangesOf<Keys>]): string;
   read(...args: [...Params, searchParams: SearchInput]): ReadOf<Keys>;
   reset(...args: [...Params, state: StateOf<Keys>]): string;
+  fromForm(...args: [...Params, formData: FormData]): string;
   isFiltered(state: StateOf<Keys>): boolean;
-};
+  carried(
+    state: StateOf<Keys>,
+    options?: { readonly except?: readonly (keyof Keys & string)[] },
+  ): Array<[name: string, value: string]>;
+} & (HasPaging<Keys> extends true ? { lastPage(state: StateOf<Keys>, total: number): number } : unknown);
 
 /** A route the root entry builds, static or dynamic. */
 export type AnyRoute = Pick<StaticRoute, 'pathname'> & { readonly build: (...params: never[]) => string };
@@ -119,6 +132,13 @@ export function defineSearch(route: AnyRoute, keys: SearchKeys): unknown {
       const [path, [state]] = split(args);
       return resetSearch(codec, path, state as Values);
     },
+    fromForm: (...args: unknown[]): string => {
+      const [path, [formData]] = split(args);
+      return fromForm(codec, path, formData as FormData);
+    },
     isFiltered: (state: Values): boolean => isFiltered(codec, state),
+    carried: (state: Values, options: { readonly except?: readonly string[] } = {}): Array<[string, string]> =>
+      carried(codec, state, options.except),
+    lastPage: (state: Values, total: number): number => lastPage(codec, state, total),
   };
 }
