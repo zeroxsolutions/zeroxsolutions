@@ -18,14 +18,14 @@ both directions — building a link and matching an incoming path:
 import { createStaticRoute, createDynamicRoute } from '@zeroxsolutions/routing';
 
 const home = createStaticRoute('/home', () => '/home');
-home.build();                 // '/home'
-home.matcher('/home');        // truthy
-home.matcher('/elsewhere');   // false
+home.build(); // '/home'
+home.matcher('/home'); // truthy
+home.matcher('/elsewhere'); // false
 
 const student = createDynamicRoute<{ id: string }>('/students/:id', ({ id }) => `/students/${id}`);
 student.build({ id: 'abc' }); // '/students/abc'
-student.matcher('/students/abc');  // { path, params: { id: 'abc' }, ... }
-student.matcher('/teachers/abc');  // false
+student.matcher('/students/abc'); // { path, params: { id: 'abc' }, ... }
+student.matcher('/teachers/abc'); // false
 ```
 
 The builder is passed in rather than derived from the pattern: interpolating the params back into the
@@ -40,6 +40,31 @@ import { isMatch } from '@zeroxsolutions/routing';
 isMatch('/students/:id', '/students/abc'); // true
 isMatch('/students/:id', '/teachers/abc'); // false
 ```
+
+## Search params
+
+`@zeroxsolutions/routing/search` declares a route's search params beside its path. `read` turns a URL
+into a typed state, and `build` turns a state back into the one href it names:
+
+```ts
+import { createStaticRoute } from '@zeroxsolutions/routing';
+import { defineSearch, oneOf, paging, text } from '@zeroxsolutions/routing/search';
+
+const places = defineSearch(
+  createStaticRoute('/places', () => '/places'),
+  {
+    q: text({ max: 200 }),
+    status: oneOf(['draft', 'published']),
+    ...paging({ sizes: [10, 20, 50], default: 10 }),
+  },
+);
+
+const { state } = places.read('?q=hoi&page=3');
+places.build(state, { status: 'draft' }); // '/places?q=hoi&status=draft'
+places.reset(state); // '/places'
+```
+
+The subpath builds on nuqs, which imports React. The root entry imports neither.
 
 ## API reference
 
