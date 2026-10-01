@@ -9,7 +9,8 @@ export function applyChanges(codec: SearchCodec, state: Values, changes: Values 
   let listChanged = false;
 
   for (const [name, change] of Object.entries(changes)) {
-    if (!codec.declared.has(name)) continue;
+    // `undefined` is an absent change (an optional field left unset); `null` is the way back to default.
+    if (change === undefined || !codec.declared.has(name)) continue;
     const key = codec.keyOf(name);
     const value = change === null ? key.defaultValue : normalise(key, change);
     const same = codec.isDefault({ ...key, defaultValue: state[name] }, value);
@@ -21,7 +22,7 @@ export function applyChanges(codec: SearchCodec, state: Values, changes: Values 
     }
   }
 
-  if (listChanged && codec.pageName !== undefined && !(codec.pageName in changes)) next[codec.pageName] = 1;
+  if (listChanged && codec.pageName !== undefined && changes[codec.pageName] === undefined) next[codec.pageName] = 1;
   return next;
 }
 

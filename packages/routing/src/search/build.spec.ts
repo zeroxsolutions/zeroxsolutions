@@ -73,6 +73,18 @@ describe('build', () => {
     expect(places.build({ ...listed, status: 'draft' }, { status: null })).toBe('/places?q=hoi&sort=place&size=50');
   });
 
+  it('turns a flag off and resets the page its change really moved', () => {
+    const state = trip.read({ tripId: 'trip_1' }, '?open=now&page=3').state;
+
+    expect(trip.build({ tripId: 'trip_1' }, state, { open: false })).toBe('/trips/trip_1');
+  });
+
+  it('reads a change set to undefined as no change', () => {
+    expect(places.build(listed, { q: undefined, status: 'draft', page: undefined })).toBe(
+      places.build(listed, { status: 'draft' }),
+    );
+  });
+
   it('builds on a dynamic route path', () => {
     const state = trip.read({ tripId: 'trip_1' }, '').state;
 

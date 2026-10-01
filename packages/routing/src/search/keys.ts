@@ -263,7 +263,8 @@ export function flag<Role extends ListRole = 'filter'>(
     defaultValue: false,
     parser: createParser<boolean>({
       parse: (value) => (value === word ? true : null),
-      serialize: () => word,
+      // Empty for off, so a build that turns the flag off reads back as the default, not as `open=now`.
+      serialize: (value) => (value ? word : ''),
     }),
   };
 }
