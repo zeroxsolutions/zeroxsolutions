@@ -23,7 +23,19 @@
     }
   },
   "dependencies": {
+    "nuqs": "^2.10.1",
     "path-to-regexp": "^8.3.0",
     "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "react": "^19.2.8"
   }
 }
