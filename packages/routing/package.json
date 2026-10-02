@@ -33,9 +33,13 @@
     "tslib": "^2.3.0"
   },
   "peerDependencies": {
+    "@zeroxsolutions/query": "^0.7.1",
     "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
+    "@zeroxsolutions/query": {
+      "optional": true
+    },
     "react": {
       "optional": true
     }
