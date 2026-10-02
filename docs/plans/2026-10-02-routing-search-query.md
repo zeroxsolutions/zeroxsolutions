@@ -17,6 +17,9 @@ Every block of code below ran in this worktree before the plan was written, agai
 - **`toQuery` sends no sort where the map declares no `sort`,** even when the route has a `sortOf` key. The
   spec's sort rule names only the route's key; without this a map that leaves `sort` out would send
   `{ field: undefined }`.
+- **`@zeroxsolutions/query` stays out of `ignoredDependencies`.** The spec says `ignoredDependencies` gains it;
+  it does not, because `@nx/dependency-checks` counts the type-only import as a use and the lint passes without
+  the entry.
 - **`*.testing.ts` files leave the build.** `bind-query.testing.ts` imports zod, a dev dependency, and
   `tsconfig.lib.json` builds every non-spec file into `dist/`. So `tsconfig.lib.json` excludes
   `src/**/*.testing.ts`, `tsconfig.spec.json` includes it, and `@nx/dependency-checks` ignores it with its
@@ -74,10 +77,12 @@ Every block of code below ran in this worktree before the plan was written, agai
 ### Task 1: Align queue's zod with its peer floor
 
 **Files:**
+
 - Modify: `packages/queue/package.json`
 - Modify: `pnpm-lock.yaml` (the `packages/queue` importer's `zod` entry)
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: `packages/queue` resolving `zod@4.3.6`, as every other house package does.
 
@@ -131,11 +136,13 @@ git commit -F "$TMPDIR/routing-query-0.txt" -- packages/queue/package.json pnpm-
 ### Task 2: Add the query package and zod for the specs
 
 **Files:**
+
 - Modify: `packages/routing/package.json`
 - Modify: `pnpm-lock.yaml` (by `pnpm install`, then one pinned line)
 - Modify: `packages/routing/tsconfig.lib.json` (by `nx sync`, if it writes there)
 
 **Interfaces:**
+
 - Consumes: Task 1's lockfile, in which `queue` no longer resolves `zod@4.4.3`.
 - Produces: `@zeroxsolutions/query` and `zod@4.3.6` resolvable from `packages/routing/`.
 
@@ -213,12 +220,14 @@ git commit -F "$TMPDIR/routing-query-1.txt" -- packages/routing/package.json pnp
 ### Task 3: Mark the keys a binding reads
 
 **Files:**
+
 - Modify: `packages/routing/src/search/keys.ts`
 - Modify: `packages/routing/src/search/define-search.ts`
 - Modify: `packages/routing/src/search/index.ts`
 - Test: `packages/routing/src/search/keys.spec.ts`
 
 **Interfaces:**
+
 - Consumes: part 1's `SearchKey`, `PageKey`, `sortOf`, `paging`, `defineSearch`, and the fixture routes
   `places`, `moderation`, `trip` in `define-search.testing.ts`.
 - Produces:
@@ -368,6 +377,7 @@ Expected: the grep prints nothing.
 ### Task 4: Bind a route to its read
 
 **Files:**
+
 - Create: `packages/routing/src/search/bind-query.ts`
 - Create: `packages/routing/src/search/bind-query.testing.ts`
 - Test: `packages/routing/src/search/bind-query.spec.ts`
@@ -377,6 +387,7 @@ Expected: the grep prints nothing.
 - Modify: `packages/routing/eslint.config.mjs`
 
 **Interfaces:**
+
 - Consumes: from Task 3, the route's `keys`, `SearchKey['sorting']`, `SearchKey['paging']` with `sizes`;
   from part 1, `StateOf<Keys>`, `defineSearch`, `text`, `day`, `oneOf`, `paging`, the fixture routes; from
   `@zeroxsolutions/query` (types), `ClientCollectionQuery`, `ClientFieldsets`, `ClientFilterCondition`,
@@ -714,7 +725,7 @@ names it is skipped under `skipLibCheck`.
 
 Create `packages/routing/src/search/bind-query.ts`:
 
-```ts
+````ts
 import type {
   ClientCollectionQuery,
   ClientFieldsets,
@@ -896,7 +907,7 @@ export function bindQuery<P>(): QueryBinder<P> {
     };
   };
 }
-```
+````
 
 - [ ] **Step 7: Run them to see them pass**
 
@@ -949,11 +960,13 @@ Expected: the grep prints nothing.
 ### Task 5: Export the binding from `./search`
 
 **Files:**
+
 - Modify: `packages/routing/src/search/index.ts`
 - Test: `packages/routing/src/search/index.spec.ts`
 - Modify: `packages/routing/README.md`
 
 **Interfaces:**
+
 - Consumes: `bindQuery`, `QueryBinder`, `QueryMapOf`, `SearchQuery` from Task 4.
 - Produces: `@zeroxsolutions/routing/search` exporting `bindQuery` and those three types.
 
@@ -1033,11 +1046,14 @@ const permits = {
   filterable: { name: { operators: ['contains'] }, status: { operators: ['equals'] } },
 } as const;
 
-const places = defineSearch(createStaticRoute('/places', () => '/places'), {
-  q: text({ max: 200 }),
-  status: oneOf(['draft', 'published']),
-  ...paging({ sizes: [10, 20, 50], default: 10 }),
-});
+const places = defineSearch(
+  createStaticRoute('/places', () => '/places'),
+  {
+    q: text({ max: 200 }),
+    status: oneOf(['draft', 'published']),
+    ...paging({ sizes: [10, 20, 50], default: 10 }),
+  },
+);
 const placeQuery = bindQuery<typeof permits>()(places, {
   filter: { q: ['name', 'contains'], status: ['status', 'equals'] },
 });
