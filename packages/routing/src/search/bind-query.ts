@@ -58,7 +58,11 @@ export interface QueryMapOf<Keys extends SearchKeys, P> {
     : { readonly [Column in SortColumnsOf<Keys>]: SortableOf<P> };
   readonly fields?: ClientFieldsets<P>;
   readonly include?: readonly ClientInclude<P>[];
-  /** The permit list's `maxLimit`, where its type is a wide `number` the type cannot compare. */
+  /**
+   * The permit list's `maxLimit`, where its type is a wide `number` the type cannot compare. A fixed `paging({ size })`
+   * is compared only here, at runtime, since a literal `maxLimit` lives only in the type and the fixed size only at
+   * runtime.
+   */
   readonly maxLimit?: number;
 }
 
@@ -68,8 +72,32 @@ export interface SearchQuery<Keys extends SearchKeys, P> {
   toQuery(state: StateOf<Keys>): ClientCollectionQuery<P>;
 }
 
-type Tuple<N extends number, T extends unknown[] = []> = T['length'] extends N ? T : Tuple<N, [...T, unknown]>;
-type AtMost<A extends number, B extends number> = Tuple<B> extends [...Tuple<A>, ...unknown[]] ? true : false;
+/**
+ * Orders two non-negative integers by their decimal digits, so no tuple as long as the number is built: a longer
+ * string is the larger number, and at one length the first digit that differs decides.
+ */
+type Compare<
+  A extends string,
+  B extends string,
+  Decided extends 'lt' | 'eq' | 'gt' = 'eq',
+> = A extends `${infer AHead}${infer ATail}`
+  ? B extends `${infer BHead}${infer BTail}`
+    ? Compare<
+        ATail,
+        BTail,
+        Decided extends 'eq'
+          ? AHead extends BHead
+            ? 'eq'
+            : '0123456789' extends `${string}${AHead}${string}${BHead}${string}`
+              ? 'lt'
+              : 'gt'
+          : Decided
+      >
+    : 'gt'
+  : B extends ''
+    ? Decided
+    : 'lt';
+type AtMost<A extends number, B extends number> = Compare<`${A}`, `${B}`> extends 'gt' ? false : true;
 
 type SizeOf<Keys extends SearchKeys> = {
   [Name in keyof Keys]: Keys[Name] extends { readonly paging: { readonly part: 'size' } } ? ValueOf<Keys[Name]> : never;
@@ -159,7 +187,7 @@ export function bindQuery<P>(): QueryBinder<P> {
         if (filter.length > 0) query['filter'] = filter;
 
         const sort = sortName === undefined || sortMap === undefined ? null : values[sortName];
-        if (sort !== null && sort !== undefined) {
+        if (sort !== null && sort !== undefined && !(Array.isArray(sort) && sort.length === 0)) {
           query['sort'] = (Array.isArray(sort) ? sort : [sort]).map((word: string) => {
             const descending = word.startsWith('-');
             return { field: sortMap?.[descending ? word.slice(1) : word], direction: descending ? 'desc' : 'asc' };

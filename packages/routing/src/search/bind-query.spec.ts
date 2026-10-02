@@ -4,7 +4,7 @@ import { bindQuery } from './bind-query.js';
 import { moderationQueryPermits, placeQueryPermits, tripStopQueryPermits } from './bind-query.testing.js';
 import { defineSearch } from './define-search.js';
 import { moderation, places, trip } from './define-search.testing.js';
-import { text } from './keys.js';
+import { sortOf, text } from './keys.js';
 
 const tripId = { tripId: 'trip_1' };
 
@@ -99,6 +99,18 @@ describe('toQuery', () => {
       { field: 'name', direction: 'asc' },
     ]);
     expect(stopQuery.toQuery(trip.read(tripId, '').state).sort).toBeUndefined();
+  });
+
+  it('sends no order for an empty sort list', () => {
+    const listed = defineSearch(
+      createStaticRoute('/listed', () => '/listed'),
+      { sort: sortOf(['name', 'added'], { several: true, default: [] }) },
+    );
+    const listedQuery = bindQuery<typeof tripStopQueryPermits>()(listed, {
+      sort: { name: 'name', added: 'createdAt' },
+    });
+
+    expect(listedQuery.toQuery(listed.read('').state)).toEqual({});
   });
 
   it('sends no order where the map declares none, even though the route has a sort key', () => {

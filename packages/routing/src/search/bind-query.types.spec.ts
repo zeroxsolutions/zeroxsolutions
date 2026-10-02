@@ -3,7 +3,7 @@ import { bindQuery } from './bind-query.js';
 import { moderationQueryPermits, placeQueryPermits, tripStopQueryPermits } from './bind-query.testing.js';
 import { defineSearch } from './define-search.js';
 import { moderation, places, trip } from './define-search.testing.js';
-import { day, oneOf, paging } from './keys.js';
+import { day, oneOf, paging, text } from './keys.js';
 
 type Places = typeof placeQueryPermits;
 
@@ -29,8 +29,10 @@ bindQuery<typeof moderationQueryPermits>()(moderation, { filter: { type: ['kind'
 bindQuery<Places>()(places, { filter: { q: ['status', 'equals'] } });
 // @ts-expect-error - a record key never maps
 bindQuery<Places>()(places, { filter: { place: ['name', 'equals'] } });
-// @ts-expect-error - the page key never maps
-bindQuery<Places>()(places, { filter: { page: ['name', 'equals'] } });
+// @ts-expect-error - the page key never maps, though its value fits the field
+bindQuery<typeof tripStopQueryPermits>()(trip, { filter: { page: ['entryCost', 'lte'] } });
+// @ts-expect-error - the sort key never maps, though its value fits the field
+bindQuery<Places>()(places, { filter: { sort: ['name', 'equals'] } });
 // @ts-expect-error - a key the route does not declare
 bindQuery<Places>()(places, { filter: { nope: ['name', 'equals'] } });
 bindQuery<Places>()(places, {
@@ -55,14 +57,33 @@ const wide = defineSearch(
   createStaticRoute('/wide', () => '/wide'),
   { ...paging({ sizes: [10, 100], default: 10 }) },
 );
+const paged = defineSearch(
+  createStaticRoute('/paged', () => '/paged'),
+  { q: text({ max: 20 }), ...paging({ sizes: [10, 20], default: 10 }) },
+);
+// @ts-expect-error - the size key never maps, though its value fits the field
+bindQuery<typeof tripStopQueryPermits>()(paged, { filter: { size: ['entryCost', 'lte'] } });
+
 // @ts-expect-error - a size past the permit list's literal maxLimit
 bindQuery<Places>()(wide, {});
+
+const thousand = defineSearch(
+  createStaticRoute('/thousand', () => '/thousand'),
+  { ...paging({ sizes: [10, 1000], default: 10 }) },
+);
+const thousandQuery = bindQuery<{ readonly maxLimit: 1000 }>()(thousand, {});
+const huge = defineSearch(
+  createStaticRoute('/huge', () => '/huge'),
+  { ...paging({ sizes: [10, 1500], default: 10 }) },
+);
+// @ts-expect-error - a size of four digits past a literal maxLimit of three
+bindQuery<{ readonly maxLimit: 100 }>()(huge, {});
 // A wide maxLimit cannot be compared in the type; the runtime option covers it.
 bindQuery<{ readonly maxLimit: number }>()(wide, {});
 
 describe('the binding types', () => {
   it('cost nothing at runtime', () => {
-    void [everyMember, stops];
+    void [everyMember, stops, thousandQuery];
     expect(true).toBe(true);
   });
 });
