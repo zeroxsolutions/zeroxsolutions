@@ -18,14 +18,14 @@ both directions — building a link and matching an incoming path:
 import { createStaticRoute, createDynamicRoute } from '@zeroxsolutions/routing';
 
 const home = createStaticRoute('/home', () => '/home');
-home.build();                 // '/home'
-home.matcher('/home');        // truthy
-home.matcher('/elsewhere');   // false
+home.build(); // '/home'
+home.matcher('/home'); // truthy
+home.matcher('/elsewhere'); // false
 
 const student = createDynamicRoute<{ id: string }>('/students/:id', ({ id }) => `/students/${id}`);
 student.build({ id: 'abc' }); // '/students/abc'
-student.matcher('/students/abc');  // { path, params: { id: 'abc' }, ... }
-student.matcher('/teachers/abc');  // false
+student.matcher('/students/abc'); // { path, params: { id: 'abc' }, ... }
+student.matcher('/teachers/abc'); // false
 ```
 
 The builder is passed in rather than derived from the pattern: interpolating the params back into the
@@ -40,6 +40,67 @@ import { isMatch } from '@zeroxsolutions/routing';
 isMatch('/students/:id', '/students/abc'); // true
 isMatch('/students/:id', '/teachers/abc'); // false
 ```
+
+## Search params
+
+`@zeroxsolutions/routing/search` declares a route's search params beside its path. `read` turns a URL
+into a typed state, and `build` turns a state back into the one href it names:
+
+```ts
+import { createStaticRoute } from '@zeroxsolutions/routing';
+import { defineSearch, oneOf, paging, text } from '@zeroxsolutions/routing/search';
+
+const places = defineSearch(
+  createStaticRoute('/places', () => '/places'),
+  {
+    q: text({ max: 200 }),
+    status: oneOf(['draft', 'published']),
+    ...paging({ sizes: [10, 20, 50], default: 10 }),
+  },
+);
+
+const { state } = places.read('?q=hoi&page=3');
+places.build(state, { status: 'draft' }); // '/places?q=hoi&status=draft'
+places.reset(state); // '/places'
+```
+
+The subpath builds on nuqs, which imports React. The root entry imports neither.
+
+### Binding a route to its read
+
+`bindQuery` maps a route's state onto the collection read a gateway permits. Each field, operator, value
+and sort column is checked against the permit list, imported as a type, and `toQuery` answers what
+`collectionQuery` from `@zeroxsolutions/query` takes:
+
+```ts
+import { collectionQuery } from '@zeroxsolutions/query';
+import { createStaticRoute } from '@zeroxsolutions/routing';
+import { bindQuery, defineSearch, oneOf, paging, text } from '@zeroxsolutions/routing/search';
+
+// In an app: import type { placeQueryPermits } from '<the gateway>/schema';
+const permits = {
+  maxLimit: 50,
+  filterable: { name: { operators: ['contains'] }, status: { operators: ['equals'] } },
+} as const;
+
+const places = defineSearch(
+  createStaticRoute('/places', () => '/places'),
+  {
+    q: text({ max: 200 }),
+    status: oneOf(['draft', 'published']),
+    ...paging({ sizes: [10, 20, 50], default: 10 }),
+  },
+);
+const placeQuery = bindQuery<typeof permits>()(places, {
+  filter: { q: ['name', 'contains'], status: ['status', 'equals'] },
+});
+
+collectionQuery<typeof permits>(placeQuery.toQuery(places.read('?status=draft&page=2').state));
+// { 'page[offset]': '10', 'page[limit]': '10', 'filter[status]': 'draft' }
+```
+
+`@zeroxsolutions/query` is an optional peer: only a screen that calls `bindQuery` installs it. Without the package installed the map compiles
+unchecked, so a screen that binds installs it.
 
 ## API reference
 

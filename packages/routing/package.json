@@ -20,10 +20,33 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./search": {
+      "types": "./dist/search/index.d.ts",
+      "import": "./dist/search/index.js",
+      "default": "./dist/search/index.js"
     }
   },
   "dependencies": {
+    "nuqs": "^2.10.1",
     "path-to-regexp": "^8.3.0",
     "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "@zeroxsolutions/query": "^0.7.1",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@zeroxsolutions/query": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@zeroxsolutions/query": "workspace:*",
+    "react": "^19.2.8",
+    "zod": "^4.3.6"
   }
 }
