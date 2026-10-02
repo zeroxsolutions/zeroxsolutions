@@ -21,15 +21,21 @@ Every block of code below ran in this worktree before the plan was written, agai
   `tsconfig.lib.json` builds every non-spec file into `dist/`. So `tsconfig.lib.json` excludes
   `src/**/*.testing.ts`, `tsconfig.spec.json` includes it, and `@nx/dependency-checks` ignores it with its
   reason beside the entry. Part 1's `define-search.testing.ts` leaves `dist/` with it.
-- **The lockfile pins routing's zod to the copy `@zeroxsolutions/query` resolves, 4.3.6.** `pnpm install`
-  resolves a new `^4.3.6` to 4.4.3, already in the store for another package, and with two zod copies the
-  `ZodType` check inside `query`'s types fails, so an enum field reads as plain text and a boolean as a
-  string: three type cases went green that must be red, and two valid maps went red.
+- **Routing's zod resolves to 4.3.6, the copy `@zeroxsolutions/query` resolves, by the fix `fcdeebd`
+  made for `server`:** the dev dependency sits at the peer floor `^4.3.6` and its lockfile entry names
+  4.3.6. `@cloudflare/vitest-plugin` pins `"zod": "4.4.3"` exactly, so 4.4.3 stays in the lockfile and
+  `pnpm install` resolves any new `^4.3.6` to it. With two zod copies the `ZodType` check inside `query`'s
+  types fails, so an enum field reads as plain text and a boolean as a string: three type cases went green
+  that must be red, and two valid maps went red. `pnpm dedupe` is not the fix: it moves every package to
+  4.4.3 and rewrites some 250 lockfile lines.
+- **Task 1 aligns `queue` the same way.** Its dev dependency is `^4.4.3` against its peer floor `^4.3.6`,
+  the outlier `fcdeebd` fixed in `server`. Nothing in this plan reads `queue`; the user asked for it on
+  this branch.
 - **`tsconfig.lib.json` references `../query/tsconfig.lib.json`,** which `nx sync` writes once routing
   depends on the package, and without which every nx task stops with "The workspace is out of sync".
 - **The barrel exports `QueryBinder`** beside the spec's `QueryMapOf`, `SearchQuery` and `SizeKey`: it is
   `bindQuery`'s return type, so a consumer emitting declarations must be able to name it.
-- **A `keys.spec.ts` pins the three marks** part 1 gains, so Task 2 has a test cycle of its own.
+- **A `keys.spec.ts` pins the three marks** part 1 gains, so Task 3 has a test cycle of its own.
 
 ## Global Constraints
 
@@ -44,7 +50,7 @@ Every block of code below ran in this worktree before the plan was written, agai
   its default.
 - Prettier runs on the files a task touches, never on a folder: `pnpm prettier --write` over
   `packages/routing/src` reformats `src/lib/create-route.spec.ts`, which no task owns.
-- The lockfile change lands in its own `chore` commit. Every `feat(routing)` commit touches only
+- The lockfile changes land in commits of their own (`build(queue)`, `chore(routing)`). Every `feat(routing)` commit touches only
   `packages/routing/`.
 - Every authored character is ASCII: `LC_ALL=C grep -nP '[^\x00-\x7F]' <files>` prints nothing.
 - Commit messages go through a file (`git commit -F <file> -- <paths>`), carry a `Why:`, `Refs: #9`, and a
@@ -55,17 +61,74 @@ Every block of code below ran in this worktree before the plan was written, agai
 ## Review Focus
 
 - A map that leaves `sort` out on a route whose sort has a default: no `sort` member, not
-  `{ field: undefined }`. Pinned in Task 3.
+  `{ field: undefined }`. Pinned in Task 4.
 - A `oneOf` key at its default (`/moderation`'s `status: 'open'`): still sent, because it narrows the read.
-  Pinned in Task 3.
-- A `numeric` key at `0`: sent, because `0` is a value and not an empty one. Pinned in Task 3.
+  Pinned in Task 4.
+- A `numeric` key at `0`: sent, because `0` is a value and not an empty one. Pinned in Task 4.
 - `where` answering a condition while every mapped key is empty: the `filter` member holds that condition
-  alone. Pinned in Task 3.
-- A route that declares no paging: no `offset` or `limit` member at all. Pinned in Task 3.
+  alone. Pinned in Task 4.
+- A route that declares no paging: no `offset` or `limit` member at all. Pinned in Task 4.
 
 ---
 
-### Task 1: Add the query package and zod for the specs
+### Task 1: Align queue's zod with its peer floor
+
+**Files:**
+- Modify: `packages/queue/package.json`
+- Modify: `pnpm-lock.yaml` (the `packages/queue` importer's `zod` entry)
+
+**Interfaces:**
+- Consumes: nothing.
+- Produces: `packages/queue` resolving `zod@4.3.6`, as every other house package does.
+
+- [ ] **Step 1: Move the dev dependency to the peer floor**
+
+In `packages/queue/package.json`, change `"zod": "^4.4.3"` in `devDependencies` to `"zod": "^4.3.6"`.
+
+- [ ] **Step 2: Point its lockfile entry at 4.3.6**
+
+```bash
+python3 - <<'PY'
+p = 'pnpm-lock.yaml'
+s = open(p).read()
+old = "      zod:\n        specifier: ^4.4.3\n        version: 4.4.3\n"
+assert s.count(old) == 1, 'the queue importer no longer reads ^4.4.3 / 4.4.3'
+open(p, 'w').write(s.replace(old, "      zod:\n        specifier: ^4.3.6\n        version: 4.3.6\n"))
+PY
+pnpm install --frozen-lockfile
+readlink packages/queue/node_modules/zod
+```
+
+Expected: `pnpm install` accepts the lockfile, and `readlink` ends in `zod@4.3.6/node_modules/zod`. The
+lockfile's own `zod@4.4.3` entries stay: `@cloudflare/vitest-plugin` depends on that exact version.
+
+- [ ] **Step 3: Run queue's gate**
+
+Run: `pnpm nx run-many -t lint typecheck build test --projects=@zeroxsolutions/queue --skip-nx-cache`
+Expected: `Successfully ran targets lint, typecheck, build, test for project @zeroxsolutions/queue`, 17
+tests.
+
+- [ ] **Step 4: Commit**
+
+```bash
+cat > "$TMPDIR/routing-query-0.txt" <<'MSG'
+build(queue): align the zod devdependency with its peer floor
+
+Why: left at ^4.4.3 while this package's own peerDependencies.zod and
+every sibling stay at ^4.3.6, pnpm resolved queue a second zod, the
+outlier fcdeebd removed from server. Nothing crosses types with queue
+today, so nothing broke; the next package that does would.
+
+Refs: #9
+
+Co-Authored-By: <the model writing this commit> <noreply@anthropic.com>
+MSG
+git commit -F "$TMPDIR/routing-query-0.txt" -- packages/queue/package.json pnpm-lock.yaml
+```
+
+---
+
+### Task 2: Add the query package and zod for the specs
 
 **Files:**
 - Modify: `packages/routing/package.json`
@@ -73,7 +136,7 @@ Every block of code below ran in this worktree before the plan was written, agai
 - Modify: `packages/routing/tsconfig.lib.json` (by `nx sync`, if it writes there)
 
 **Interfaces:**
-- Consumes: nothing.
+- Consumes: Task 1's lockfile, in which `queue` no longer resolves `zod@4.4.3`.
 - Produces: `@zeroxsolutions/query` and `zod@4.3.6` resolvable from `packages/routing/`.
 
 - [ ] **Step 1: Declare the dev dependencies**
@@ -131,9 +194,10 @@ chore(routing): add the query package and zod for the binding's specs
 
 Why: binding a route to its read types the map against query's
 permit-list types, and the specs build permit lists with zod. Routing's
-zod is pinned to the copy query resolves, 4.3.6: with two copies the
-ZodType check in query's types fails and every typed field reads as
-text. The lockfile rides in a chore commit of its own.
+zod sits at the peer floor and resolves 4.3.6, the copy query reads, by
+the fix fcdeebd made for server: with two copies the ZodType check in
+query's types fails and every typed field reads as text. The lockfile
+rides in a chore commit of its own.
 
 Refs: #9
 
@@ -146,7 +210,7 @@ git commit -F "$TMPDIR/routing-query-1.txt" -- packages/routing/package.json pnp
 
 ---
 
-### Task 2: Mark the keys a binding reads
+### Task 3: Mark the keys a binding reads
 
 **Files:**
 - Modify: `packages/routing/src/search/keys.ts`
@@ -301,7 +365,7 @@ Expected: the grep prints nothing.
 
 ---
 
-### Task 3: Bind a route to its read
+### Task 4: Bind a route to its read
 
 **Files:**
 - Create: `packages/routing/src/search/bind-query.ts`
@@ -313,7 +377,7 @@ Expected: the grep prints nothing.
 - Modify: `packages/routing/eslint.config.mjs`
 
 **Interfaces:**
-- Consumes: from Task 2, the route's `keys`, `SearchKey['sorting']`, `SearchKey['paging']` with `sizes`;
+- Consumes: from Task 3, the route's `keys`, `SearchKey['sorting']`, `SearchKey['paging']` with `sizes`;
   from part 1, `StateOf<Keys>`, `defineSearch`, `text`, `day`, `oneOf`, `paging`, the fixture routes; from
   `@zeroxsolutions/query` (types), `ClientCollectionQuery`, `ClientFieldsets`, `ClientFilterCondition`,
   `ClientInclude`, `SortableOf`, and in the spec the runtime `collectionQuery`.
@@ -882,7 +946,7 @@ Expected: the grep prints nothing.
 
 ---
 
-### Task 4: Export the binding from `./search`
+### Task 5: Export the binding from `./search`
 
 **Files:**
 - Modify: `packages/routing/src/search/index.ts`
@@ -890,7 +954,7 @@ Expected: the grep prints nothing.
 - Modify: `packages/routing/README.md`
 
 **Interfaces:**
-- Consumes: `bindQuery`, `QueryBinder`, `QueryMapOf`, `SearchQuery` from Task 3.
+- Consumes: `bindQuery`, `QueryBinder`, `QueryMapOf`, `SearchQuery` from Task 4.
 - Produces: `@zeroxsolutions/routing/search` exporting `bindQuery` and those three types.
 
 - [ ] **Step 1: Write the failing spec**
@@ -1053,7 +1117,7 @@ ends with `Successfully ran targets lint, typecheck, build, test` for every proj
 
 ---
 
-### Task 5: Open the stacked pull request
+### Task 6: Open the stacked pull request
 
 **Files:** none.
 
