@@ -53,6 +53,8 @@ type HasPaging<Keys extends SearchKeys> = {
   : true;
 
 type Members<Keys extends SearchKeys, Params extends unknown[]> = {
+  /** The declarations the route was defined with. */
+  readonly keys: Keys;
   build(...args: [...Params, state: StateOf<Keys>, changes?: ChangesOf<Keys>]): string;
   read(...args: [...Params, searchParams: SearchInput]): ReadOf<Keys>;
   reset(...args: [...Params, state: StateOf<Keys>]): string;
@@ -119,6 +121,7 @@ export function defineSearch(route: AnyRoute, keys: SearchKeys): unknown {
 
   return {
     ...route,
+    keys,
     build: (...args: unknown[]): string => {
       const [path, [state, changes]] = split(args);
       if (state === undefined) return path;
