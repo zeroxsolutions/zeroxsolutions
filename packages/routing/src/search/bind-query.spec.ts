@@ -151,6 +151,28 @@ describe('toQuery', () => {
       include: 'region',
     });
   });
+
+  it('is rendered by the query package with a list as one comma list', () => {
+    const { state } = moderation.read('?type=post,comment');
+
+    expect(collectionQuery<typeof moderationQueryPermits>(queueQuery.toQuery(state))).toEqual({
+      'filter[status]': 'open',
+      'filter[kind]': 'post,comment',
+      'page[offset]': '0',
+      'page[limit]': '10',
+    });
+  });
+});
+
+describe('a filter map built as a variable', () => {
+  it('sends no condition for a name the route does not declare', () => {
+    const widened = { q: ['name', 'contains'], bogus: ['name', 'equals'] };
+    const bound = bindQuery<typeof placeQueryPermits>()(places, { filter: widened as never });
+
+    expect(bound.toQuery(places.read('?q=hoi').state).filter).toEqual([
+      { field: 'name', operator: 'contains', value: 'hoi' },
+    ]);
+  });
 });
 
 describe('bindQuery', () => {

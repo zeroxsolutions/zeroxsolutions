@@ -3,7 +3,7 @@ import { bindQuery } from './bind-query.js';
 import { moderationQueryPermits, placeQueryPermits, tripStopQueryPermits } from './bind-query.testing.js';
 import { defineSearch } from './define-search.js';
 import { moderation, places, trip } from './define-search.testing.js';
-import { day, oneOf, paging, text } from './keys.js';
+import { day, oneOf, paging, sortOf, text } from './keys.js';
 
 type Places = typeof placeQueryPermits;
 
@@ -80,6 +80,18 @@ const huge = defineSearch(
 bindQuery<{ readonly maxLimit: 100 }>()(huge, {});
 // A wide maxLimit cannot be compared in the type; the runtime option covers it.
 bindQuery<{ readonly maxLimit: number }>()(wide, {});
+
+const onlyPaged = defineSearch(
+  createStaticRoute('/only-paged', () => '/only-paged'),
+  { sort: sortOf(['name'], { default: 'name' }), ...paging({ sizes: [10, 20], default: 10 }) },
+);
+// @ts-expect-error - a filter on a route with no key a filter may map
+bindQuery<Places>()(onlyPaged, { filter: { bogus: ['name', 'contains'] } });
+
+// A literal maxLimit of 100 holds a size of 100: the digit counts match and the digits tie.
+bindQuery<{ readonly maxLimit: 100 }>()(wide, {});
+// @ts-expect-error - a size past a literal maxLimit of 99, one digit short of the size's three
+bindQuery<{ readonly maxLimit: 99 }>()(wide, {});
 
 describe('the binding types', () => {
   it('cost nothing at runtime', () => {

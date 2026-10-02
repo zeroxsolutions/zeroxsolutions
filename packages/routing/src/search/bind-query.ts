@@ -50,7 +50,9 @@ type SortColumnsOf<Keys extends SearchKeys> = [SortNameOf<Keys>] extends [never]
 
 /** How a route's state maps onto the collection read whose permit list is `P`. */
 export interface QueryMapOf<Keys extends SearchKeys, P> {
-  readonly filter?: { readonly [Name in FilterNameOf<Keys>]?: PairFor<P, Present<Keys[Name]>> };
+  readonly filter?: [FilterNameOf<Keys>] extends [never]
+    ? never
+    : { readonly [Name in FilterNameOf<Keys>]?: PairFor<P, Present<Keys[Name]>> };
   /** Conditions no single key holds, appended after `filter`'s. */
   readonly where?: (state: StateOf<Keys>) => readonly ClientFilterCondition<P>[];
   readonly sort?: [SortColumnsOf<Keys>] extends [never]
@@ -132,7 +134,13 @@ type Values = Record<string, unknown>;
 type Pair = readonly [field: string, operator: string];
 
 function isEmpty(value: unknown): boolean {
-  return value === null || value === '' || value === false || (Array.isArray(value) && value.length === 0);
+  return (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    value === false ||
+    (Array.isArray(value) && value.length === 0)
+  );
 }
 
 function sizesOf(key: SearchKey<unknown> | undefined): readonly number[] {

@@ -99,7 +99,8 @@ collectionQuery<typeof permits>(placeQuery.toQuery(places.read('?status=draft&pa
 // { 'page[offset]': '10', 'page[limit]': '10', 'filter[status]': 'draft' }
 ```
 
-`@zeroxsolutions/query` is an optional peer: only a screen that calls `bindQuery` installs it.
+`@zeroxsolutions/query` is an optional peer: only a screen that calls `bindQuery` installs it. Without the package installed the map compiles
+unchecked, so a screen that binds installs it.
 
 ## API reference
 
