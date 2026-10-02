@@ -30,12 +30,21 @@ export interface SearchKey<Value, Role extends SearchRole = SearchRole> {
   readonly role: Role;
   readonly parser: SearchParser;
   readonly defaultValue: Value;
-  readonly paging?: { readonly part: 'page'; readonly fixedSize: number | null } | { readonly part: 'size' };
+  readonly paging?:
+    | { readonly part: 'page'; readonly fixedSize: number | null }
+    | { readonly part: 'size'; readonly sizes: readonly number[] };
+  /** Marks the key `sortOf()` declares, which `bindQuery` maps through its column table. */
+  readonly sorting?: true;
 }
 
 /** The page key `paging()` declares, which `lastPage` is offered on. */
 export type PageKey = SearchKey<number, 'view'> & {
   readonly paging: { readonly part: 'page'; readonly fixedSize: number | null };
+};
+
+/** The size key `paging()` declares where it offers a choice of sizes. */
+export type SizeKey<Size extends number> = SearchKey<Size, 'view'> & {
+  readonly paging: { readonly part: 'size'; readonly sizes: readonly Size[] };
 };
 
 /** A route's declarations, keyed by the name each takes in the URL. */
@@ -130,15 +139,15 @@ function sortParser<Column extends string>(columns: readonly Column[]) {
 export function sortOf<const Column extends string>(
   columns: readonly Column[],
   options: { readonly default: SortOf<Column>; readonly several?: false; readonly role?: ListRole },
-): SearchKey<SortOf<Column>, 'view'>;
+): SearchKey<SortOf<Column>, 'view'> & { readonly sorting: true };
 export function sortOf<const Column extends string>(
   columns: readonly Column[],
   options?: { readonly several?: false; readonly role?: ListRole },
-): SearchKey<SortOf<Column> | null, 'view'>;
+): SearchKey<SortOf<Column> | null, 'view'> & { readonly sorting: true };
 export function sortOf<const Column extends string>(
   columns: readonly Column[],
   options: { readonly default?: SortOf<Column>[]; readonly several: true; readonly role?: ListRole },
-): SearchKey<SortOf<Column>[] | null, 'view'>;
+): SearchKey<SortOf<Column>[] | null, 'view'> & { readonly sorting: true };
 export function sortOf<const Column extends string>(
   columns: readonly Column[],
   options: {
@@ -146,13 +155,14 @@ export function sortOf<const Column extends string>(
     readonly several?: boolean;
     readonly role?: ListRole;
   } = {},
-): SearchKey<SortOf<Column> | SortOf<Column>[] | null, 'view'> {
+): SearchKey<SortOf<Column> | SortOf<Column>[] | null, 'view'> & { readonly sorting: true } {
   const one = sortParser(columns);
   const role = (options.role ?? 'view') as 'view';
 
   if (options.several !== true) {
     return {
       role,
+      sorting: true,
       defaultValue: options.default ?? null,
       parser: createParser<SortOf<Column>>({ parse: one, serialize: (value) => value }),
     };
@@ -160,6 +170,7 @@ export function sortOf<const Column extends string>(
 
   return {
     role,
+    sorting: true,
     defaultValue: options.default ?? null,
     parser: createParser<SortOf<Column>[]>({
       parse: (value) => {
@@ -204,11 +215,11 @@ function pageKey(fixedSize: number | null): PageKey {
 export function paging<const Size extends number>(options: {
   readonly sizes: readonly Size[];
   readonly default: NoInfer<Size>;
-}): { page: PageKey; size: SearchKey<Size, 'view'> };
+}): { page: PageKey; size: SizeKey<Size> };
 export function paging(options: { readonly size: number }): { page: PageKey };
 export function paging<const Size extends number>(
   options: { readonly sizes: readonly Size[]; readonly default: Size } | { readonly size: number },
-): { page: PageKey; size?: SearchKey<Size, 'view'> } {
+): { page: PageKey; size?: SizeKey<Size> } {
   if ('size' in options) return { page: pageKey(options.size) };
 
   return {
@@ -216,7 +227,7 @@ export function paging<const Size extends number>(
     size: {
       role: 'view',
       defaultValue: options.default,
-      paging: { part: 'size' },
+      paging: { part: 'size', sizes: options.sizes },
       parser: parseAsNumberLiteral(options.sizes),
     },
   };

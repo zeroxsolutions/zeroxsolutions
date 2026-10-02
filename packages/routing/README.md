@@ -66,6 +66,42 @@ places.reset(state); // '/places'
 
 The subpath builds on nuqs, which imports React. The root entry imports neither.
 
+### Binding a route to its read
+
+`bindQuery` maps a route's state onto the collection read a gateway permits. Each field, operator, value
+and sort column is checked against the permit list, imported as a type, and `toQuery` answers what
+`collectionQuery` from `@zeroxsolutions/query` takes:
+
+```ts
+import { collectionQuery } from '@zeroxsolutions/query';
+import { createStaticRoute } from '@zeroxsolutions/routing';
+import { bindQuery, defineSearch, oneOf, paging, text } from '@zeroxsolutions/routing/search';
+
+// In an app: import type { placeQueryPermits } from '<the gateway>/schema';
+const permits = {
+  maxLimit: 50,
+  filterable: { name: { operators: ['contains'] }, status: { operators: ['equals'] } },
+} as const;
+
+const places = defineSearch(
+  createStaticRoute('/places', () => '/places'),
+  {
+    q: text({ max: 200 }),
+    status: oneOf(['draft', 'published']),
+    ...paging({ sizes: [10, 20, 50], default: 10 }),
+  },
+);
+const placeQuery = bindQuery<typeof permits>()(places, {
+  filter: { q: ['name', 'contains'], status: ['status', 'equals'] },
+});
+
+collectionQuery<typeof permits>(placeQuery.toQuery(places.read('?status=draft&page=2').state));
+// { 'page[offset]': '10', 'page[limit]': '10', 'filter[status]': 'draft' }
+```
+
+`@zeroxsolutions/query` is an optional peer: only a screen that calls `bindQuery` installs it. Without the package installed the map compiles
+unchecked, so a screen that binds installs it.
+
 ## API reference
 
 The version-accurate API **is the shipped types** — every export (`createStaticRoute`,
