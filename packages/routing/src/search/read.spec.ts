@@ -1,6 +1,6 @@
 import { createDynamicRoute, createStaticRoute } from '../lib/create-route.js';
 import { defineSearch } from './define-search.js';
-import { record, text } from './keys.js';
+import { numeric, record, text } from './keys.js';
 import { moderation, places, trip } from './define-search.testing.js';
 
 const tripId = { tripId: 'trip_1' };
@@ -144,5 +144,29 @@ describe('read', () => {
     );
 
     expect(byQuery.read(tripId, '?q=hoi').state).toEqual({ q: 'hoi' });
+  });
+});
+
+describe('a number key', () => {
+  const priced = defineSearch(createStaticRoute('/priced', () => '/priced'), {
+    price: numeric({ min: -1e30, max: 1e30 }),
+  });
+  const priceOf = (value: string): number | null => priced.read(`?price=${encodeURIComponent(value)}`).state.price;
+
+  it.each(['5', '-5', '2.5', '1e-7', '1e+21'])('reads %s, a spelling String writes', (value) => {
+    expect(priceOf(value)).toBe(Number(value));
+  });
+
+  it.each(['0x10', '0b1', '1e3', '1E5', '+5', '.5', '5.', ' 5', '5 ', 'Infinity'])(
+    'reads %s, a spelling String never writes, as absent',
+    (value) => {
+      expect(priceOf(value)).toBeNull();
+    },
+  );
+
+  it('reads back a value it writes in exponent form', () => {
+    const { state } = priced.read('?price=1e%2B21');
+
+    expect(priced.read(priced.build(state).split('?')[1] ?? '').state).toEqual(state);
   });
 });
