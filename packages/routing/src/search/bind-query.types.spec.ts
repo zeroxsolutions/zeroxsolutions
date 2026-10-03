@@ -103,6 +103,8 @@ bindQuery<typeof tripStopQueryPermits>()(twoHundred, {});
 bindQuery()(twoHundred, {});
 // A size of 100 fits the default cap.
 const defaultCapped = bindQuery<typeof tripStopQueryPermits>()(wide, {});
+// @ts-expect-error - a size past an optional literal maxLimit, which caps the page wherever it is given
+bindQuery<{ readonly maxLimit?: 50 }>()(twoHundred, {});
 // An optional wide maxLimit cannot be compared in the type; the runtime option covers it.
 const optionalWide = bindQuery<{ readonly maxLimit?: number }>()(twoHundred, {});
 

@@ -110,12 +110,13 @@ type SizeOf<Keys extends SearchKeys> = {
 type EachAtMost<Sizes extends number, Max extends number> = Sizes extends number ? AtMost<Sizes, Max> : never;
 
 /** The cap a size is held to: `P`'s own `maxLimit`, or the parser's default where `P` names none. */
-type LimitOf<P> = 'maxLimit' extends keyof P ? P['maxLimit' & keyof P] : typeof DEFAULT_MAX_LIMIT;
+type LimitOf<P> = 'maxLimit' extends keyof P
+  ? Exclude<P['maxLimit' & keyof P], undefined>
+  : typeof DEFAULT_MAX_LIMIT;
 
 /**
  * `unknown` where every offered size fits the literal cap `LimitOf<P>` names, and a named error where one does not. A
- * route offering no choice of sizes has none to compare, and a wide or optional `maxLimit` cannot be compared; both
- * pass.
+ * route offering no choice of sizes has none to compare, and a wide `maxLimit` cannot be compared; both pass.
  */
 type SizesWithin<Keys extends SearchKeys, P> = [LimitOf<P>] extends [infer Max extends number]
   ? number extends Max
