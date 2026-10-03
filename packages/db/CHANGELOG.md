@@ -1,3 +1,7 @@
+## 9.3.2 (2026-10-03)
+
+This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
+
 ## 9.3.1 (2026-09-29)
 
 This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.

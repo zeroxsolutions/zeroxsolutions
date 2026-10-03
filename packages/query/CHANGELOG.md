@@ -1,3 +1,14 @@
+## 0.7.2 (2026-10-03)
+
+### 🚀 Features
+
+- **query:** export the page size cap a permit list defaults to ([9ddcc87](https://github.com/zeroxsolutions/zeroxsolutions/commit/9ddcc87))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- luongvantuit
+
 ## 0.7.1 (2026-09-29)
 
 ### 🩹 Fixes

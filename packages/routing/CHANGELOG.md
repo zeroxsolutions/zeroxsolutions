@@ -1,3 +1,20 @@
+## 0.0.9 (2026-10-03)
+
+### 🩹 Fixes
+
+- **routing:** hold offered sizes to an optional literal maxLimit ([094f73a](https://github.com/zeroxsolutions/zeroxsolutions/commit/094f73a))
+- **routing:** read a number only in the spelling String writes ([58cb439](https://github.com/zeroxsolutions/zeroxsolutions/commit/58cb439))
+- **routing:** give each route factory's build the arity its type has ([8f17fb0](https://github.com/zeroxsolutions/zeroxsolutions/commit/8f17fb0))
+- **routing:** answer a page a link reads back from lastPage ([5e4f313](https://github.com/zeroxsolutions/zeroxsolutions/commit/5e4f313))
+- **routing:** read only the number spellings a number key writes ([0b21713](https://github.com/zeroxsolutions/zeroxsolutions/commit/0b21713))
+- **routing:** decide a route's path params from its build ([e846ddc](https://github.com/zeroxsolutions/zeroxsolutions/commit/e846ddc))
+- **routing:** hold offered sizes to query's default page cap ([fe100fe](https://github.com/zeroxsolutions/zeroxsolutions/commit/fe100fe))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- luongvantuit
+
 ## 0.0.8 (2026-10-02)
 
 ### 🚀 Features
