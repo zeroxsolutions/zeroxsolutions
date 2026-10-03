@@ -137,6 +137,28 @@ describe('read', () => {
     expect(pinned.read('?q=hoi')).toEqual({ state: { q: 'hoi' }, canonicalHref: '/trips/trip_1?q=hoi', repeated: false });
   });
 
+  it('reads a dynamic route whose builder takes its params with a default, as its type says', () => {
+    const current = defineSearch(
+      createDynamicRoute<{ tripId: string }>('/trips/:tripId', ({ tripId } = { tripId: 'current' }) => `/trips/${tripId}`),
+      { q: text({ max: 20 }) },
+    );
+
+    expect(current.read(tripId, '?q=hoi')).toEqual({
+      state: { q: 'hoi' },
+      canonicalHref: '/trips/trip_1?q=hoi',
+      repeated: false,
+    });
+  });
+
+  it('reads a static route whose builder declares a parameter it never takes, as its type says', () => {
+    const home = defineSearch(
+      createStaticRoute('/home', (locale?: string) => (locale === undefined ? '/home' : `/${locale}/home`)),
+      { q: text({ max: 20 }) },
+    );
+
+    expect(home.read('?q=hoi').state).toEqual({ q: 'hoi' });
+  });
+
   it('reads a dynamic route whose pattern names no param, as its type says', () => {
     const byQuery = defineSearch(
       createDynamicRoute<{ tripId: string }>('/trips', ({ tripId }) => `/trips?trip=${tripId}`),
