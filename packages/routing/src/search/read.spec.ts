@@ -179,7 +179,7 @@ describe('a number key', () => {
     expect(priceOf(value)).toBe(Number(value));
   });
 
-  it.each(['0x10', '0b1', '1e3', '1E5', '+5', '.5', '5.', ' 5', '5 ', 'Infinity'])(
+  it.each(['0x10', '0b1', '1e3', '1e+5', '1E5', '007', '1.50', '-0', '+5', '.5', '5.', ' 5', '5 ', '', 'Infinity', 'NaN'])(
     'reads %s, a spelling String never writes, as absent',
     (value) => {
       expect(priceOf(value)).toBeNull();

@@ -306,9 +306,6 @@ export function day<Role extends ListRole = 'filter'>(
   };
 }
 
-/** The spellings `String` writes for a finite number, the only ones a number key reads. */
-const DECIMAL = /^-?\d+(\.\d+)?(e[+-]\d+)?$/u;
-
 /** A number between `min` and `max`, which every number key declares; one outside them is clamped. */
 export function numeric<Role extends ListRole = 'filter'>(options: {
   readonly min: number;
@@ -321,10 +318,10 @@ export function numeric<Role extends ListRole = 'filter'>(options: {
     defaultValue: null,
     parser: createParser<number>({
       parse: (value) => {
-        if (!DECIMAL.test(value)) return null;
         const read = Number(value);
-        // `1e+400` is spelled like a number and reads as Infinity.
-        if (!Number.isFinite(read) || (options.integer === true && !Number.isInteger(read))) return null;
+        // Only the spelling `String` writes for the number reads, so `0x10`, `007` and `1e3` are absent, not 16, 7
+        // and 1000.
+        if (String(read) !== value || !Number.isFinite(read) || (options.integer === true && !Number.isInteger(read))) return null;
         return Math.min(options.max, Math.max(options.min, read));
       },
       serialize: String,
