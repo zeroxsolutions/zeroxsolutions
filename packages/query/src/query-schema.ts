@@ -15,6 +15,7 @@ import {
 } from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
 import {
+  DEFAULT_MAX_LIMIT,
   type CollectionQueryPermits,
   type DeclaredFilter,
   type FilterableField,
@@ -133,7 +134,7 @@ export function collectionQuerySchema(
   z.ZodObject<Record<string, z.ZodOptional<z.ZodString>>, z.core.$loose>,
   z.ZodTransform<GuardedCollectionQuery<unknown>, Record<string, string | undefined>>
 > {
-  const { defaultLimit = 20, maxLimit = 100 } = permits;
+  const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = permits;
   const shape: Record<string, z.ZodOptional<z.ZodString>> = {
     'page[offset]': param('Zero-based record offset.').meta(documentedAs(z.number().int().min(0))),
     'page[limit]': param(`Page size (1-${maxLimit}, default ${defaultLimit}).`).meta(
