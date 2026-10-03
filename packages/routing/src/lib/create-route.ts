@@ -33,7 +33,8 @@ export interface DynamicRoute<P extends Record<string, string>> {
 export function createStaticRoute(path: string, buildFn: () => string): StaticRoute {
   return {
     pathname: path,
-    build: buildFn,
+    // Wrapped so `build.length` is the 0 the type declares, whatever `buildFn` lists; `defineSearch` reads it.
+    build: () => buildFn(),
     matcher: match(path, { decode: decodeURIComponent, end: true }),
   };
 }
@@ -56,7 +57,8 @@ export function createDynamicRoute<P extends Record<string, string>>(
 ): DynamicRoute<P> {
   return {
     pathname: path,
-    build: buildFn,
+    // Wrapped so `build.length` is the 1 the type declares, even for a default parameter; `defineSearch` reads it.
+    build: (params: P) => buildFn(params),
     matcher: match<P>(path, { decode: decodeURIComponent, end: true }),
   };
 }

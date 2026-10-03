@@ -1,3 +1,6 @@
+import { createDynamicRoute, createStaticRoute } from '../lib/create-route.js';
+import { defineSearch } from './define-search.js';
+import { text } from './keys.js';
 import { COMMENT_ID, moderation, PLACE_ID, places, trip } from './define-search.testing.js';
 import type { SearchState } from './define-search.js';
 
@@ -91,5 +94,24 @@ describe('build', () => {
     expect(trip.build({ tripId: 'trip_1' }, state, { open: true, from: '2026-10-01' })).toBe(
       '/trips/trip_1?from=2026-10-01&open=now',
     );
+  });
+});
+
+describe('build on a route whose pattern and build disagree', () => {
+  it('builds a static route whose pattern names a param from its state', () => {
+    const pinned = defineSearch(createStaticRoute('/trips/:tripId', () => '/trips/trip_1'), { q: text({ max: 20 }) });
+
+    expect(pinned.build({ q: 'hoi' })).toBe('/trips/trip_1?q=hoi');
+  });
+
+  it('builds a dynamic route whose pattern names no param from its params and state', () => {
+    const byQuery = defineSearch(
+      createDynamicRoute<{ tripId: string }>('/trips', ({ tripId }) => `/trips?trip=${tripId}`),
+      { q: text({ max: 20 }) },
+    );
+    const [path, query] = byQuery.build({ tripId: 'trip_1' }, { q: 'hoi' }).split('?');
+
+    expect(path).toBe('/trips');
+    expect(Object.fromEntries(new URLSearchParams(query))).toEqual({ trip: 'trip_1', q: 'hoi' });
   });
 });

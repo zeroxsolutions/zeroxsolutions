@@ -8,7 +8,12 @@ import {
 } from './collection-query.js';
 import { guardCollectionQuery, guardResourceQuery } from './guard-query.js';
 import { MalformedQueryParam, QueryNotPermitted } from './query-error.js';
-import { type CollectionQueryPermits, type PaginationBounds, type ResourceQueryPermits } from './query-permits.js';
+import {
+  DEFAULT_MAX_LIMIT,
+  type CollectionQueryPermits,
+  type PaginationBounds,
+  type ResourceQueryPermits,
+} from './query-permits.js';
 import { parseFilterTree } from './filter-params.js';
 import { unprocessableQueryParams } from './bracket-params.js';
 
@@ -23,7 +28,7 @@ const LIMIT = /^[1-9]\d*$/u;
  * @throws {@link QueryNotPermitted} naming the member that is not such an integer
  */
 function parsePagination(raw: Record<string, string | undefined>, bounds: PaginationBounds = {}): Pagination {
-  const { defaultLimit = 20, maxLimit = 100 } = bounds;
+  const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = bounds;
   const offset = raw['page[offset]'];
   const limit = raw['page[limit]'];
   if (offset !== undefined && !OFFSET.test(offset)) {

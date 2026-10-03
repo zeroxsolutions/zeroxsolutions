@@ -1,6 +1,6 @@
-import { createStaticRoute } from '../lib/create-route.js';
+import { createDynamicRoute, createStaticRoute } from '../lib/create-route.js';
 import { defineSearch } from './define-search.js';
-import { record } from './keys.js';
+import { numeric, record, text } from './keys.js';
 import { moderation, places, trip } from './define-search.testing.js';
 
 const tripId = { tripId: 'trip_1' };
@@ -129,5 +129,66 @@ describe('read', () => {
 
   it('builds the canonical href of a dynamic route on its path', () => {
     expect(trip.read(tripId, '?open=now').canonicalHref).toBe('/trips/trip_1?open=now');
+  });
+
+  it('reads a static route whose pattern names a param, as its type says', () => {
+    const pinned = defineSearch(createStaticRoute('/trips/:tripId', () => '/trips/trip_1'), { q: text({ max: 20 }) });
+
+    expect(pinned.read('?q=hoi')).toEqual({ state: { q: 'hoi' }, canonicalHref: '/trips/trip_1?q=hoi', repeated: false });
+  });
+
+  it('reads a dynamic route whose builder takes its params with a default, as its type says', () => {
+    const current = defineSearch(
+      createDynamicRoute<{ tripId: string }>('/trips/:tripId', ({ tripId } = { tripId: 'current' }) => `/trips/${tripId}`),
+      { q: text({ max: 20 }) },
+    );
+
+    expect(current.read(tripId, '?q=hoi')).toEqual({
+      state: { q: 'hoi' },
+      canonicalHref: '/trips/trip_1?q=hoi',
+      repeated: false,
+    });
+  });
+
+  it('reads a static route whose builder declares a parameter it never takes, as its type says', () => {
+    const home = defineSearch(
+      createStaticRoute('/home', (locale?: string) => (locale === undefined ? '/home' : `/${locale}/home`)),
+      { q: text({ max: 20 }) },
+    );
+
+    expect(home.read('?q=hoi').state).toEqual({ q: 'hoi' });
+  });
+
+  it('reads a dynamic route whose pattern names no param, as its type says', () => {
+    const byQuery = defineSearch(
+      createDynamicRoute<{ tripId: string }>('/trips', ({ tripId }) => `/trips?trip=${tripId}`),
+      { q: text({ max: 20 }) },
+    );
+
+    expect(byQuery.read(tripId, '?q=hoi').state).toEqual({ q: 'hoi' });
+  });
+});
+
+describe('a number key', () => {
+  const priced = defineSearch(createStaticRoute('/priced', () => '/priced'), {
+    price: numeric({ min: -1e30, max: 1e30 }),
+  });
+  const priceOf = (value: string): number | null => priced.read(`?price=${encodeURIComponent(value)}`).state.price;
+
+  it.each(['5', '-5', '2.5', '1e-7', '1e+21'])('reads %s, a spelling String writes', (value) => {
+    expect(priceOf(value)).toBe(Number(value));
+  });
+
+  it.each(['0x10', '0b1', '1e3', '1e+5', '1E5', '007', '1.50', '-0', '+5', '.5', '5.', ' 5', '5 ', '', 'Infinity', 'NaN'])(
+    'reads %s, a spelling String never writes, as absent',
+    (value) => {
+      expect(priceOf(value)).toBeNull();
+    },
+  );
+
+  it('reads back a value it writes in exponent form', () => {
+    const { state } = priced.read('?price=1e%2B21');
+
+    expect(priced.read(priced.build(state).split('?')[1] ?? '').state).toEqual(state);
   });
 });

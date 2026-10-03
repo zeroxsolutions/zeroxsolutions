@@ -1,6 +1,9 @@
 import type { ZodType } from 'zod';
 import type { FilterTreeBounds } from './filter.js';
 
+/** The page size a permit list with no `maxLimit` is capped at, by the parser and in the published schema. */
+export const DEFAULT_MAX_LIMIT = 100;
+
 /** Defaults and caps applied when resolving a page window. */
 export interface PaginationBounds {
   defaultLimit?: number;

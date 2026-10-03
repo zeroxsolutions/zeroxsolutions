@@ -93,9 +93,24 @@ bindQuery<{ readonly maxLimit: 100 }>()(wide, {});
 // @ts-expect-error - a size past a literal maxLimit of 99, one digit short of the size's three
 bindQuery<{ readonly maxLimit: 99 }>()(wide, {});
 
+const twoHundred = defineSearch(
+  createStaticRoute('/two-hundred', () => '/two-hundred'),
+  { ...paging({ sizes: [50, 200], default: 50 }) },
+);
+// @ts-expect-error - a size past the parser's default cap, where the permit list names no maxLimit
+bindQuery<typeof tripStopQueryPermits>()(twoHundred, {});
+// @ts-expect-error - no permit list at all is held to the same default cap
+bindQuery()(twoHundred, {});
+// A size of 100 fits the default cap.
+const defaultCapped = bindQuery<typeof tripStopQueryPermits>()(wide, {});
+// @ts-expect-error - a size past an optional literal maxLimit, which caps the page wherever it is given
+bindQuery<{ readonly maxLimit?: 50 }>()(twoHundred, {});
+// An optional wide maxLimit cannot be compared in the type; the runtime option covers it.
+const optionalWide = bindQuery<{ readonly maxLimit?: number }>()(twoHundred, {});
+
 describe('the binding types', () => {
   it('cost nothing at runtime', () => {
-    void [everyMember, stops, thousandQuery];
+    void [everyMember, stops, thousandQuery, defaultCapped, optionalWide];
     expect(true).toBe(true);
   });
 });

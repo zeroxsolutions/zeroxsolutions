@@ -57,7 +57,7 @@ export type SortOf<Column extends string> = Column | `-${Column}`;
  * The highest page a screen reads. Past it a page was typed rather than walked to, and `(page - 1) *
  * size` stops being an offset any database reads.
  */
-const MAX_PAGE = 1_000_000;
+export const MAX_PAGE = 1_000_000;
 
 function sameList<Item>(a: readonly Item[], b: readonly Item[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
@@ -318,10 +318,10 @@ export function numeric<Role extends ListRole = 'filter'>(options: {
     defaultValue: null,
     parser: createParser<number>({
       parse: (value) => {
-        // `Number('')` and `Number(' ')` are 0, which nobody typed.
-        if (value.trim() === '') return null;
         const read = Number(value);
-        if (!Number.isFinite(read) || (options.integer === true && !Number.isInteger(read))) return null;
+        // Only the spelling `String` writes for the number reads, so `0x10`, `007` and `1e3` are absent, not 16, 7
+        // and 1000.
+        if (String(read) !== value || !Number.isFinite(read) || (options.integer === true && !Number.isInteger(read))) return null;
         return Math.min(options.max, Math.max(options.min, read));
       },
       serialize: String,
