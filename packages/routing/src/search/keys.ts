@@ -57,7 +57,7 @@ export type SortOf<Column extends string> = Column | `-${Column}`;
  * The highest page a screen reads. Past it a page was typed rather than walked to, and `(page - 1) *
  * size` stops being an offset any database reads.
  */
-const MAX_PAGE = 1_000_000;
+export const MAX_PAGE = 1_000_000;
 
 function sameList<Item>(a: readonly Item[], b: readonly Item[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
