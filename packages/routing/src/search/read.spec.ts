@@ -1,6 +1,6 @@
-import { createStaticRoute } from '../lib/create-route.js';
+import { createDynamicRoute, createStaticRoute } from '../lib/create-route.js';
 import { defineSearch } from './define-search.js';
-import { record } from './keys.js';
+import { record, text } from './keys.js';
 import { moderation, places, trip } from './define-search.testing.js';
 
 const tripId = { tripId: 'trip_1' };
@@ -129,5 +129,20 @@ describe('read', () => {
 
   it('builds the canonical href of a dynamic route on its path', () => {
     expect(trip.read(tripId, '?open=now').canonicalHref).toBe('/trips/trip_1?open=now');
+  });
+
+  it('reads a static route whose pattern names a param, as its type says', () => {
+    const pinned = defineSearch(createStaticRoute('/trips/:tripId', () => '/trips/trip_1'), { q: text({ max: 20 }) });
+
+    expect(pinned.read('?q=hoi')).toEqual({ state: { q: 'hoi' }, canonicalHref: '/trips/trip_1?q=hoi', repeated: false });
+  });
+
+  it('reads a dynamic route whose pattern names no param, as its type says', () => {
+    const byQuery = defineSearch(
+      createDynamicRoute<{ tripId: string }>('/trips', ({ tripId }) => `/trips?trip=${tripId}`),
+      { q: text({ max: 20 }) },
+    );
+
+    expect(byQuery.read(tripId, '?q=hoi').state).toEqual({ q: 'hoi' });
   });
 });

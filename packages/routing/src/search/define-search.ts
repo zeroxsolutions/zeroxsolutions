@@ -1,4 +1,3 @@
-import { parse, type Token } from 'path-to-regexp';
 import type { StaticRoute } from '../lib/create-route.js';
 import { buildSearch } from './build.js';
 import { createCodec, type SearchInput, type Values } from './codec.js';
@@ -86,16 +85,12 @@ export type SearchChanges<Route> = ChangesOf<KeysOf<Route>>;
 /** What a route's `read` answers. */
 export type SearchRead<Route> = ReadOf<KeysOf<Route>>;
 
-function hasParams(tokens: readonly Token[]): boolean {
-  return tokens.some(
-    (token) =>
-      token.type === 'param' || token.type === 'wildcard' || (token.type === 'group' && hasParams(token.tokens)),
-  );
-}
-
 /**
  * Adds a route's search params to the route: what each key reads as, what Reset does to it, and the
  * functions that read the URL into a state and build an href back out of one.
+ *
+ * A route takes path params where its `build` declares a parameter. A `build` that takes them through a rest
+ * parameter (`(...args) => ...`) declares none at runtime, so such a wrapper is not a route this takes.
  *
  * @example
  * ```ts
@@ -114,8 +109,9 @@ export function defineSearch<Route extends AnyRoute, const Keys extends SearchKe
 export function defineSearch(route: AnyRoute, keys: SearchKeys): unknown {
   const codec = createCodec(keys);
   const build = route.build as (...params: unknown[]) => string;
-  // A dynamic route's functions take its path params first; whether it has any is in its pattern.
-  const dynamic = hasParams(parse(route.pathname).tokens);
+  // A dynamic route's functions take its path params first. It has them where its `build` declares a parameter,
+  // the question `SearchRoute` asks of the type; the pattern can say otherwise.
+  const dynamic = route.build.length > 0;
   const split = (args: unknown[]): [path: string, rest: unknown[]] =>
     dynamic ? [build(args[0]), args.slice(1)] : [build(), args];
 
