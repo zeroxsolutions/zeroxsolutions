@@ -19,7 +19,8 @@ compiles, and the gateway clamps every `size=200` page to 100 rows while the pag
   | `P` | Compared with |
   | --- | --- |
   | names `maxLimit` with a literal type | that literal, as today |
-  | names `maxLimit` with a wide `number`, required or optional | nothing in the type; the map's runtime `maxLimit`, as today |
+  | names `maxLimit` with a literal type, optional | that literal, which caps the page wherever it is given |
+| names `maxLimit` with a wide `number`, required or optional | nothing in the type; the map's runtime `maxLimit`, as today |
   | does not name `maxLimit` at all | `typeof DEFAULT_MAX_LIMIT` |
 
   `bind-query.ts` takes the constant with `import type` and `typeof`, so `dist/search/` still loads
@@ -61,9 +62,9 @@ repository is written that way.
 is typed by anyone, and a value the screen never writes should read as absent, as every other key's
 does.
 
-- `numeric` reads exactly the spellings `String` writes for a finite number:
-  `/^-?\d+(\.\d+)?(e[+-]\d+)?$/u`. `1e-7` and `1e+21`, which `String` writes, still read back; `1e3`,
-  `0x10`, `0b1`, `+5`, `.5`, `5.` and surrounding spaces read as absent. Clamping and `integer` are
+- `numeric` reads a value only where `String` writes the number it parses to exactly as the value
+  arrived. `1e-7` and `1e+21`, which `String` writes, still read back; `1e3`, `1e+5`, `0x10`, `0b1`,
+  `007`, `1.50`, `-0`, `+5`, `.5`, `5.` and surrounding spaces read as absent. Clamping and `integer` are
   unchanged.
 - `lastPage(state, total)` answers 1 for a total that is not a finite number, and never more than the
   highest page the page key reads (`MAX_PAGE`, 1 000 000). A page past it reads as page 1, so a pager
