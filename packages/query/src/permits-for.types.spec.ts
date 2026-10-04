@@ -51,9 +51,35 @@ const refusedDeclarations = (): void => {
 const regionSchema = collectionQuerySchema({ filterable: { ...q.relationship('region', ['equals', 'in']) } });
 const regionOk: input<typeof regionSchema> = { 'filter[region]': 'region_1' };
 
+// A permit list names an attribute as deep as the depth it is declared with, and no deeper.
+const reportAttributes = z.object({
+  appeal: z.object({ review: z.object({ attributes: z.object({ outcome: z.enum(['upheld', 'reversed']) }) }) }),
+});
+const shallow = permitsFor(reportAttributes);
+const deep = permitsFor(reportAttributes, { depth: 4 });
+const deepPermits = {
+  filterable: {
+    ...deep.filter('appeal.review.attributes.outcome', ['equals'], { requires: ['appeal.review.attributes.outcome'] }),
+  },
+  ...deep.sort([{ path: 'appeal.review.attributes.outcome', requires: ['appeal.review.attributes.outcome'] }]),
+} as const;
+const deepSortable: readonly 'appeal.review.attributes.outcome'[] = deepPermits.sortable;
+// Never called: these cases are for the type check alone.
+const refusedPastDepth = (): void => {
+  // @ts-expect-error - four segments is past the default depth of 3
+  shallow.filter('appeal.review.attributes.outcome', ['equals']);
+  // @ts-expect-error - a required path is held to the same depth
+  shallow.filter('appeal.review', ['equals'], { requires: ['appeal.review.attributes.outcome'] });
+  // @ts-expect-error - a sort path is held to the same depth
+  shallow.sort(['appeal.review.attributes.outcome']);
+  const shallower = permitsFor(reportAttributes, { depth: 2 });
+  // @ts-expect-error - a depth below the default lowers it
+  shallower.filter('appeal.review.attributes', ['equals']);
+};
+
 describe('a permit list declared through permitsFor', () => {
   it('costs nothing at runtime', () => {
-    void [placeQueryPermits, refusedDeclarations, regionSchema, regionOk];
+    void [placeQueryPermits, refusedDeclarations, regionSchema, regionOk, deepSortable, refusedPastDepth];
     expect(true).toBe(true);
   });
 });

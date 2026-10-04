@@ -132,24 +132,28 @@ type RelationshipFilter<N extends string, Op extends string> = {
 };
 
 /** The sort names and their requirements, spread beside the rest of a permit list. */
-interface PathSort<T, Name extends string> {
+interface PathSort<T, Name extends string, D extends number> {
   sortable: Name[];
-  sortRequires: Partial<Record<Name, readonly AttributePath<T>[]>>;
+  sortRequires: Partial<Record<Name, readonly AttributePath<T, D>[]>>;
 }
 
 /**
- * The families `permitsFor` declares over the attributes `T`, each name a path into them, and over the relationships
- * `Rel`, each name one of its keys.
+ * The families `permitsFor` declares over the attributes `T`, each name a path into them of at most `D` segments, and
+ * over the relationships `Rel`, each name one of its keys.
  */
-export interface AttributePermits<T, Rel extends Readonly<Record<string, unknown>> = Record<never, never>> {
+export interface AttributePermits<
+  T,
+  Rel extends Readonly<Record<string, unknown>> = Record<never, never>,
+  D extends number = 3,
+> {
   /**
    * One filterable path with the operators it grants. `requires` names the filter paths that must stand beside it in
    * the same `and` group.
    */
-  filter<const P extends AttributePath<T>, const Op extends string>(
+  filter<const P extends AttributePath<T, D>, const Op extends string>(
     path: P,
     operators: readonly Op[],
-    options?: { requires?: readonly AttributePath<T>[] },
+    options?: { requires?: readonly AttributePath<T, D>[] },
   ): PathFilter<T, P, Op>;
   /** One relationship filterable by the id of what it points at, which is the only field a relationship filter reads. */
   relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in'>(
@@ -157,7 +161,7 @@ export interface AttributePermits<T, Rel extends Readonly<Record<string, unknown
     operators: readonly Op[],
   ): RelationshipFilter<N, Op>;
   /** The sortable paths, in order; an entry with `requires` names the filter paths that order needs in the root group. */
-  sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<T, SortName<E>>;
+  sort<const E extends SortEntry<AttributePath<T, D>>>(entries: readonly E[]): PathSort<T, SortName<E>, D>;
 }
 
 /**
@@ -167,6 +171,9 @@ export interface AttributePermits<T, Rel extends Readonly<Record<string, unknown
  * so a relationship filter names a relationship the document publishes. Only what this answers compiles as a
  * `collectionQuerySchema` filter.
  *
+ * `depth` is how many segments a path may run to, three unless it is given. It is read by the type checker alone: the
+ * schema walk at declaration takes a path of any length.
+ *
  * @throws Error at declaration on a path, or a required path, that the schema does not hold or that lands on an object,
  *   on a filter path whose value no query-string text can spell (a date, a bigint), or on a relationship name the
  *   `relationships` map does not hold, before any request reaches it
@@ -174,13 +181,14 @@ export interface AttributePermits<T, Rel extends Readonly<Record<string, unknown
 export function permitsFor<
   S extends ZodObject,
   const Rel extends Readonly<Record<string, unknown>> = Record<never, never>,
->(schema: S, options: { relationships?: Rel } = {}): AttributePermits<z.output<S>, Rel> {
+  const D extends number = 3,
+>(schema: S, options: { relationships?: Rel; depth?: D } = {}): AttributePermits<z.output<S>, Rel, D> {
   type T = z.output<S>;
   return {
-    filter<const P extends AttributePath<T>, const Op extends string>(
+    filter<const P extends AttributePath<T, D>, const Op extends string>(
       path: P,
       operators: readonly Op[],
-      options: { requires?: readonly AttributePath<T>[] } = {},
+      options: { requires?: readonly AttributePath<T, D>[] } = {},
     ): PathFilter<T, P, Op> {
       const entry: FilterableField<Op> = { operators, type: wireType(leafAt(schema, path), path) };
       if (options.requires !== undefined) {
@@ -199,7 +207,7 @@ export function permitsFor<
       const entry: FilterableField<Op> = { operators, type: z.string() };
       return { [name]: entry } as RelationshipFilter<N, Op>;
     },
-    sort<const E extends SortEntry<AttributePath<T>>>(entries: readonly E[]): PathSort<T, SortName<E>> {
+    sort<const E extends SortEntry<AttributePath<T, D>>>(entries: readonly E[]): PathSort<T, SortName<E>, D> {
       const sortable: string[] = [];
       const sortRequires: Record<string, readonly string[]> = {};
       for (const entry of entries) {
@@ -210,7 +218,7 @@ export function permitsFor<
         for (const required of entry.requires) leafAt(schema, required);
         sortRequires[path] = entry.requires;
       }
-      return { sortable, sortRequires } as PathSort<T, SortName<E>>;
+      return { sortable, sortRequires } as PathSort<T, SortName<E>, D>;
     },
   };
 }
