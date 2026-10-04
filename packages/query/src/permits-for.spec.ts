@@ -94,6 +94,13 @@ describe('permitsFor', () => {
     );
     expect(() => p.sort([{ path: 'name', requires: ['costs.entry.currenc' as never] }])).toThrow('costs.entry.currenc');
   });
+
+  it('reads a path past three segments where the declaration raises the depth', () => {
+    const appeal = z.object({ review: z.object({ attributes: z.object({ rank: z.number() }) }) });
+    const deep = permitsFor(z.object({ appeal }), { depth: 4 });
+    expect(deep.filter('appeal.review.attributes.rank', ['lte'])['appeal.review.attributes.rank'].type.parse('2')).toBe(2);
+    expect(deep.sort(['appeal.review.attributes.rank']).sortable).toEqual(['appeal.review.attributes.rank']);
+  });
 });
 
 describe('a relationship filter', () => {

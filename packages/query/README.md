@@ -44,6 +44,10 @@ at. A hand-typed `filterable` entry does not compile there, so a schema cannot g
 document never publishes. `guardCollectionQuery` and `parseCollectionQuery` still take a plain
 permit list.
 
+A path runs to three segments unless the declaration says otherwise: `permitsFor(schema, { depth: 4 })`
+lets `.filter`, its `requires` and `.sort` name `appeal.review.attributes.outcome`. The depth bounds the
+type checker's work alone; the declaration walks the schema for a path of any length.
+
 `collectionLinks` repeats the request as the client sent it, each of the five links the same request
 with only `page[offset]` changed - so a filter, sort, fieldset or computed field the client asked for
 rides along unchanged, and the page a collection has none of is `null` rather than a link to itself.
