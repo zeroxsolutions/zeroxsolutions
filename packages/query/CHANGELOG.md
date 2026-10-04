@@ -1,3 +1,14 @@
+## 0.7.3 (2026-10-04)
+
+### 🚀 Features
+
+- **query:** let a permit list name a path past three segments ([4d56ce7](https://github.com/zeroxsolutions/zeroxsolutions/commit/4d56ce7))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- luongvantuit
+
 ## 0.7.2 (2026-10-03)
 
 ### 🚀 Features
