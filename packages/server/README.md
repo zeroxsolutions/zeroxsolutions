@@ -121,14 +121,21 @@ app.onError(
 );
 ```
 
-`jsonApiNotFound({ namespace })` is `app.notFound(...)` - the answer for a route nobody declared. hono
-runs `notFound` outside `onError`, so this renders the same 404 error document without writing an
-`http.error.answered` line or stamping a request id: there is no failure here for the log line to join
-to, since nothing was thrown.
+`jsonApiNotFound({ namespace, routes })` is `app.notFound(...)` - the answer for a request no route
+matched. It throws rather than rendering, so `createErrorHandler` answers it, writes its
+`http.error.answered` line and stamps its request id; an app installing it installs
+`createErrorHandler` too, or hono answers the throw with a text 500.
+
+A PATCH to a path one of `routes` serves for another method throws `RequestForbidden` at `/data`,
+answered `403` as `<namespace>.request_forbidden`, because JSON:API 1.1 answers an update a resource
+does not support 403. Anything else, and every request when `routes` is left out, throws a 404
+`HTTPException`, answered as `<namespace>.not_found`. `routes` is the app's own `app.routes`, read on
+the first unmatched request; middleware (method `ALL`) serves no path, and a trailing slash the app
+does not serve stays a 404.
 
 ```ts
-// entrypoints/http/app.ts
-app.notFound(jsonApiNotFound({ namespace: 'api' }));
+// entrypoints/http/app.ts, after app.onError(createErrorHandler(...))
+app.notFound(jsonApiNotFound({ namespace: 'api', routes: app.routes }));
 ```
 
 ## Why a binder rather than a ready middleware
