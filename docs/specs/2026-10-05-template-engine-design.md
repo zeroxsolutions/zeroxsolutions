@@ -113,8 +113,8 @@ const renderer = createEmailRenderer({
 
 renderer.render({ blocks, subject, preheader, locale, variables, variableTypes, layoutProps });
 // -> { subject, preheader, html, text, problems }
-renderer.parseContent(type, content);    // the strict write check, for every type the renderer knows
-renderer.parseAttributes(type, value);
+renderer.contentOf(type, content);       // the strict write check: the parsed value, or null where refused
+renderer.attributesOf(type, value);
 renderer.translateContent(type, content, translateOne);
 ```
 
@@ -178,9 +178,13 @@ interface DefaultLayoutProps {
 ```
 
 **Level 3, a new type.** `extraBlocks` takes whole definitions, `defineBlock({ type, attributes,
-content, holdsText, holdsLanes, translate, render })`. A type that collides with a default or with
+content, readAttributes, readContent, holdsText, holdsLanes, translate, render, sample })`. `attributes`
+and `content` are the strict write schemas; `readAttributes` and `readContent` are the render's lenient
+reads, which degrade what they cannot read to empty. `sample` is a block of the type that
+`checkEmailRenderer` renders: attributes, content naming at least one variable where the type holds
+text, those variables' types, and lanes for a type that holds them. A type that collides with a default or with
 another extra is refused when the renderer is composed. The block-type union of the composed renderer
-widens with them, so `parseContent('itinerary', ...)` type-checks on that renderer and on no other.
+widens with them, so `contentOf('itinerary', ...)` type-checks on that renderer and on no other.
 
 ### `./email`: what a block renderer may not do
 
@@ -192,7 +196,7 @@ interface RenderContext {
   readonly locale: string;
   html(template: string): string;   // interpolated, every value escaped
   text(template: string): string;   // interpolated, nothing escaped
-  href(template: string): string;   // see below
+  href(template: string): RenderedBlock; // see below: escaped for the html arm, as is for the text arm
   lane(index: number): RenderedBlock; // a columns block's lane, rendered through the same renderer
 }
 
@@ -201,13 +205,17 @@ interface RenderedBlock { readonly html: string; readonly text: string }
 
 - **Escaping is the context's.** `ctx.html` is the only way a block's text reaches the html arm, so a
   product's block cannot print a traveller's display name unescaped. The one exception is the `html`
-  block, whose authored markup is printed as written and whose variable values are still escaped. That
+  block, whose authored markup is printed as written and whose variable values are still escaped; its
+  text arm is the same text with the authored tags dropped before the values are filled. That
   is the behaviour today. It is why travel#140 isolates the preview in the staff app, and that stays in
   the staff app.
 - **A link comes from a url variable.** `ctx.href` answers a template that is exactly one token, and only
-  when the variable declared under that name is a `url`; anything else renders as an empty href and a
+  when the variable declared under that name is a `url` and its value starts `http:`, `https:` or
+  `mailto:`; anything else renders as an empty href and a
   `problems` entry. The design's rule ("only ever the href of a button block. Never printed into a
-  paragraph") is then the engine's, not every block author's.
+  paragraph") is then the engine's, not every block author's. The scheme check is what keeps a
+  `javascript:` value, which a webmail tab would run, out of a link. It answers both arms because the
+  text arm prints the link too, and a block that took the html arm's value there would print `&amp;`.
 - **Both arms are required.** `RenderedBlock` has no optional field, so a block without a text twin
   does not compile. The text arm is what a client with html off shows, and a mail without one is filed
   as spam by a large share of receivers, as `@zeroxsolutions/mail` states for the same reason.
@@ -242,11 +250,12 @@ const failures = checkEmailRenderer(renderer, { layoutProps });   // [] when it 
 ```
 
 It renders every type the renderer knows, the defaults, the replaced ones and the extras, from fixture
-content. Every string holds `<`, `&`, `"` and a token whose value holds them too. It reports:
+each definition's `sample`, every variable's value a piece of markup holding `<`, `&` and `"`, and every
+`url` variable's value a fixed probe url. It reports:
 
 - a value that reached the html arm unescaped
 - an empty text arm on a block that holds text
-- an href other than the fixture url variable's value or an empty one, which is how an href a block
+- an href other than the probe url or an empty one, which is how an href a block
   wrote itself, or interpolated with `ctx.html`, shows up
 - a render that threw
 
@@ -315,4 +324,5 @@ changelog comes out empty.
 - `checkEmailRenderer` on the defaults answers `[]`. On a fixture renderer that prints a value raw, drops
   the text arm, or hard-codes an href, it answers one failure for each.
 - `ctx.href` answers the value for a template that is one `url` token, and an empty href plus a
-  `problems` entry for prose, two tokens, or one token declared `string`.
+  `problems` entry for prose, two tokens, one token declared `string`, or a value whose scheme is not
+  `http:`, `https:` or `mailto:`.
