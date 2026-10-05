@@ -116,7 +116,7 @@ app.onError(
     category: LOG_CATEGORY,
     resolve: createDomainErrorResolver(apiErrors),
     requestId: (c) => c.var.requestId,
-    authenticationChallenge: 'Bearer',
+    authenticationChallenge: 'Session realm="api"',
   }),
 );
 ```

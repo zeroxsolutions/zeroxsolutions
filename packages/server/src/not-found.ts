@@ -13,7 +13,7 @@ export interface NotFoundOptions extends SurfaceVocabulary {
 
 /**
  * The `notFound` handler a JSON:API surface installs; it throws, so the surface's `onError` renders and logs the
- * answer. A surface installing it installs {@link createErrorHandler} as its `onError`, or hono answers the throw
+ * answer. A surface installing it installs `createErrorHandler` as its `onError`, or hono answers the throw
  * with its own text 500.
  *
  * A PATCH to a path some route in {@link NotFoundOptions.routes} serves for another method throws
