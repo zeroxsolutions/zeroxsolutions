@@ -1,0 +1,44 @@
+{
+  "name": "@zeroxsolutions/template",
+  "version": "0.0.0",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "Message templates: the token grammar, an SMS render, and an email renderer a product themes, overrides per block and layout, and extends with block types. Knows nothing of template storage, keys or locales - those stay in the product.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./sms": {
+      "types": "./dist/lib/sms/index.d.ts",
+      "import": "./dist/lib/sms/index.js",
+      "default": "./dist/lib/sms/index.js"
+    },
+    "./email": {
+      "types": "./dist/lib/email/index.d.ts",
+      "import": "./dist/lib/email/index.js",
+      "default": "./dist/lib/email/index.js"
+    },
+    "./email/testing": {
+      "types": "./dist/lib/email/testing/index.d.ts",
+      "import": "./dist/lib/email/testing/index.js",
+      "default": "./dist/lib/email/testing/index.js"
+    }
+  },
+  "dependencies": {
+    "get-east-asian-width": "1.6.0",
+    "tslib": "^2.3.0"
+  }
+}
