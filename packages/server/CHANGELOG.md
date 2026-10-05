@@ -1,3 +1,21 @@
+## 0.6.0 (2026-10-05)
+
+### 🚀 Features
+
+- ⚠️  **server:** answer an update a resource does not support 403 ([7607c77](https://github.com/zeroxsolutions/zeroxsolutions/commit/7607c77))
+
+### ⚠️  Breaking Changes
+
+- **server:** answer an update a resource does not support 403  ([7607c77](https://github.com/zeroxsolutions/zeroxsolutions/commit/7607c77))
+  jsonApiNotFound throws instead of rendering, so a surface
+  installing it installs createErrorHandler as its onError.
+  Refs: zeroxsolutions/travel#283
+
+### ❤️ Thank You
+
+- Claude Opus 5.5 (1M context)
+- Lương Văn Tú
+
 ## 0.5.3 (2026-10-03)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.
