@@ -10,6 +10,24 @@ function state(overrides: Partial<RenderState> = {}): RenderState {
 const NO_LANES = (): RenderedBlock => ({ html: '', text: '' });
 
 describe('createRenderContext', () => {
+  it("escapes the template's own text on the html arm, so authored text is never markup", () => {
+    const ctx = createRenderContext(state({ variables: { name: '<i>' } }), 'b1', NO_LANES);
+    expect(ctx.html('a < b & {{name}}')).toBe('a &lt; b &amp; &lt;i&gt;');
+  });
+
+  it('prints authored markup as written through markup, escaping only its values', () => {
+    const ctx = createRenderContext(state({ variables: { name: '<i>' } }), 'b1', NO_LANES);
+    expect(ctx.markup('<p class="x">{{name}}</p>')).toBe('<p class="x">&lt;i&gt;</p>');
+  });
+
+  it('treats a token named after an Object member as unfilled rather than throwing', () => {
+    const problems: RenderProblem[] = [];
+    const ctx = createRenderContext(state({ problems }), 'b1', NO_LANES);
+    expect(ctx.html('{{constructor}}{{__proto__}}')).toBe('');
+    expect(ctx.href('{{toString}}')).toEqual({ html: '', text: '' });
+    expect(problems.map((problem) => problem.name)).toEqual(['constructor', '__proto__', 'toString']);
+  });
+
   it('escapes a value on the html arm and prints it as it is on the text arm', () => {
     const ctx = createRenderContext(state({ variables: { name: '<b>Mai</b>' } }), 'b1', NO_LANES);
     expect(ctx.html('Hi {{name}}')).toBe('Hi &lt;b&gt;Mai&lt;/b&gt;');

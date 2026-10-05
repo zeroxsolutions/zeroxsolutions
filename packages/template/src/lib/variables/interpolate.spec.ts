@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { interpolate } from './interpolate.js';
 
 describe('interpolate', () => {
+  it('fills a token named after an Object member as empty', () => {
+    expect(interpolate('{{constructor}}{{__proto__}}', {}, 'html')).toBe('');
+    expect(interpolate('{{toString}}', {}, 'text')).toBe('');
+  });
+
   it('escapes a value on the html arm', () => {
     const rendered = interpolate('Hi {{name}},', { name: '<script>x</script>' }, 'html');
     expect(rendered).toBe('Hi &lt;script&gt;x&lt;/script&gt;,');

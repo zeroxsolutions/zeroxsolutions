@@ -31,15 +31,24 @@ export function createRenderContext(
   const report = (kind: RenderProblem['kind'], name?: string): void => {
     state.problems.push(name === undefined ? { blockId, kind } : { blockId, kind, name });
   };
+  // Own entries only: a token named after an Object member must read as unfilled, not as that member.
+  const valueOf = (name: string): string | null => {
+    const held = Object.hasOwn(state.variables, name) ? state.variables[name] : null;
+    return typeof held === 'string' ? held : null;
+  };
   const reportMissing = (template: string): void => {
     for (const name of variableTokens(template)) {
-      if (state.variables[name] === undefined || state.variables[name] === null) report('variable-missing', name);
+      if (valueOf(name) === null) report('variable-missing', name);
     }
   };
   return {
     theme: state.theme,
     locale: state.locale,
     html(template): string {
+      reportMissing(template);
+      return escapeHtml(interpolate(template, state.variables, 'text'));
+    },
+    markup(template): string {
       reportMissing(template);
       return interpolate(template, state.variables, 'html');
     },
@@ -49,12 +58,12 @@ export function createRenderContext(
     },
     href(template): RenderedBlock {
       const name = SINGLE_TOKEN.exec(template.trim())?.[1];
-      if (name === undefined || state.variableTypes[name] !== 'url') {
+      if (name === undefined || !Object.hasOwn(state.variableTypes, name) || state.variableTypes[name] !== 'url') {
         report('href-not-url-variable', name);
         return NO_LINK;
       }
-      const value = state.variables[name];
-      if (value === undefined || value === null) {
+      const value = valueOf(name);
+      if (value === null) {
         report('variable-missing', name);
         return NO_LINK;
       }

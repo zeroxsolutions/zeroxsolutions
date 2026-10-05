@@ -28,7 +28,9 @@ export function interpolate(
   arm: 'html' | 'text',
 ): string {
   return template.replace(VARIABLE_TOKEN, (_token, name: string) => {
-    const value = variables[name] ?? '';
+    // Own string values only: `{{constructor}}` would otherwise read a function off the prototype.
+    const held = Object.hasOwn(variables, name) ? variables[name] : null;
+    const value = typeof held === 'string' ? held : '';
     return arm === 'html' ? escapeHtml(value) : value;
   });
 }

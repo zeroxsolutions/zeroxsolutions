@@ -40,8 +40,10 @@ export interface RenderProblem {
 export interface RenderContext {
   readonly theme: EmailTheme;
   readonly locale: string;
-  /** The template with every value escaped; the template's own markup is printed as written. */
+  /** The template's text and every value, escaped: authored text in a block is text, never markup. */
   html(template: string): string;
+  /** The template's own markup as written, every value escaped: the `html` block's arm, and no other's. */
+  markup(template: string): string;
   /** The template with every value printed as it is. */
   text(template: string): string;
   /** A link: the value of the one `url` variable `template` names, escaped for the html arm; empty otherwise. */

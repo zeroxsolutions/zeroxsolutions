@@ -135,7 +135,8 @@ A render reaches a value only through its `RenderContext`:
 
 | Call | Answers |
 | --- | --- |
-| `ctx.html(template)` | the template with every value escaped; its own markup printed as written |
+| `ctx.html(template)` | the template's text and every value, escaped: authored text is text, never a tag |
+| `ctx.markup(template)` | the template's own markup as written, every value escaped; the `html` block's arm and no other's |
 | `ctx.text(template)` | the template with every value printed as it is |
 | `ctx.href(template)` | `{ html, text }` for a template that is exactly one token declared `url` whose value starts `http:`, `https:` or `mailto:`; empty otherwise |
 | `ctx.lane(index)` | a lane-holding block's lane, rendered through the same renderer |

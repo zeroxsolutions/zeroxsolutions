@@ -28,6 +28,12 @@ function render(
 }
 
 describe('the default blocks', () => {
+  it('print authored text in a text block as text, so no link or tag can be authored outside the html block', () => {
+    const { html } = render('paragraph', {}, { text: 'Prices < 100 <a href="{{name}}">x</a>' }, { name: 'javascript:alert(1)' });
+    expect(html).toContain('Prices &lt; 100 &lt;a href=&quot;javascript:alert(1)&quot;&gt;x&lt;/a&gt;');
+    expect(html).not.toContain('<a ');
+  });
+
   it('render a paragraph in the theme font and foreground, escaping its value on the html arm only', () => {
     const { html, text } = render('paragraph', {}, { text: 'Hi {{name}},' }, { name: '<Mai>' });
     expect(html).toContain('font-family:Inter, Arial, Helvetica, sans-serif');

@@ -48,6 +48,18 @@ function input(
 }
 
 describe('createEmailRenderer', () => {
+  it('renders around stored blocks and lanes of a shape it cannot read, rather than throwing', () => {
+    const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
+    const hostile = [
+      null,
+      paragraph('p1', 'kept'),
+      { id: 'c1', type: 'columns', attributes: { ratio: [1, 1] }, content: {}, lanes: 'ab' },
+      { id: 'c2', type: 'columns', attributes: { ratio: [1, 1] }, content: {}, lanes: [[null], 'x'] },
+    ] as unknown as EmailBlock[];
+    const rendered = renderer.render(input(hostile));
+    expect(rendered.text).toContain('kept');
+  });
+
   it('level 1: paints the default blocks and layout in the theme it is given', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
     const rendered = renderer.render(

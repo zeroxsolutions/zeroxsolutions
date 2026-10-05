@@ -68,6 +68,16 @@ export interface EmailRenderer<Type extends string, Props> {
 
 const EMPTY: RenderedBlock = { html: '', text: '' };
 
+/** A stored entry with the two fields a render routes by; anything else is skipped. */
+function isBlock(value: unknown): value is EmailBlock {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { id?: unknown }).id === 'string' &&
+    typeof (value as { type?: unknown }).type === 'string'
+  );
+}
+
 /** `problems` without a repeat: a block reads its text on both arms, and reports a missing value on each. */
 function distinct(problems: readonly RenderProblem[]): RenderProblem[] {
   const seen = new Set<string>();
@@ -119,8 +129,10 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
         variableTypes: input.variableTypes,
         problems,
       };
-      const renderList = (blocks: readonly EmailBlock[], inLane: boolean): RenderedBlock => {
-        const parts = blocks.map((block) => renderOne(block, inLane));
+      // Stored JSON is read, not trusted: a list or lane of another shape renders as empty.
+      const renderList = (blocks: unknown, inLane: boolean): RenderedBlock => {
+        const readable = Array.isArray(blocks) ? (blocks as unknown[]).filter(isBlock) : [];
+        const parts = readable.map((block) => renderOne(block, inLane));
         return { html: parts.map((part) => part.html).join(''), text: parts.map((part) => part.text).join('') };
       };
       const renderOne = (block: EmailBlock, inLane: boolean): RenderedBlock => {
@@ -133,9 +145,9 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
           problems.push({ blockId: block.id, kind: 'block-nested-too-deep' });
           return EMPTY;
         }
-        const lanes = block.lanes ?? [];
+        const lanes: readonly unknown[] = Array.isArray(block.lanes) ? block.lanes : [];
         const ctx = createRenderContext(state, block.id, (index) =>
-          definition.holdsLanes ? renderList(lanes[index] ?? [], true) : EMPTY,
+          definition.holdsLanes ? renderList(lanes[index], true) : EMPTY,
         );
         return definition.render(
           { id: block.id, attributes: definition.readAttributes(block.attributes), content: definition.readContent(block.content) },

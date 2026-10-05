@@ -194,7 +194,8 @@ A renderer, default or a product's, never sees a raw value:
 interface RenderContext {
   readonly theme: EmailTheme;
   readonly locale: string;
-  html(template: string): string;   // interpolated, every value escaped
+  html(template: string): string;   // interpolated, the template's text and every value escaped
+  markup(template: string): string; // interpolated, the template's markup as written, every value escaped
   text(template: string): string;   // interpolated, nothing escaped
   href(template: string): RenderedBlock; // see below: escaped for the html arm, as is for the text arm
   lane(index: number): RenderedBlock; // a columns block's lane, rendered through the same renderer
@@ -203,12 +204,14 @@ interface RenderContext {
 interface RenderedBlock { readonly html: string; readonly text: string }
 ```
 
-- **Escaping is the context's.** `ctx.html` is the only way a block's text reaches the html arm, so a
-  product's block cannot print a traveller's display name unescaped. The one exception is the `html`
-  block, whose authored markup is printed as written and whose variable values are still escaped; its
-  text arm is the same text with the authored tags dropped before the values are filled. That
-  is the behaviour today. It is why travel#140 isolates the preview in the staff app, and that stays in
-  the staff app.
+- **Escaping is the context's.** `ctx.html` is the way a block's text reaches the html arm, and it
+  escapes the authored text as well as every value, so a product's block cannot print a traveller's
+  display name unescaped, and a staff member's "Prices < 100" or an authored `<a href="{{name}}">` in a
+  paragraph is text, not a tag. travel's renderer printed authored text as markup in every block; no
+  stored template relied on it. The one exception is the `html` block, which renders through
+  `ctx.markup`: its authored markup is printed as written and its variable values are still escaped;
+  its text arm is the same text with the authored tags dropped before the values are filled. That
+  block is why travel#140 isolates the preview in the staff app, and that stays in the staff app.
 - **A link comes from a url variable.** `ctx.href` answers a template that is exactly one token, and only
   when the variable declared under that name is a `url` and its value starts `http:`, `https:` or
   `mailto:`; anything else renders as an empty href and a

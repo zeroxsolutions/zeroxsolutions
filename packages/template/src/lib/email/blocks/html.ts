@@ -24,7 +24,7 @@ export const html = defineBlock({
     return { ...source };
   },
   render({ attributes: a, content: c }, ctx) {
-    return { html: row(a, ctx.html(c.html)), text: `${ctx.text(withoutTags(c.html))}\n\n` };
+    return { html: row(a, ctx.markup(c.html)), text: `${ctx.text(withoutTags(c.html))}\n\n` };
   },
   sample: { attributes: {}, content: { html: '<p>Offer for {{name}}</p>' }, variableTypes: { name: 'string' } },
 });
