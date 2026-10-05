@@ -111,12 +111,16 @@ const renderer = createEmailRenderer({
   extraBlocks: [itinerary],    // level 3, optional: types the defaults do not have
 });
 
-renderer.render({ blocks, subject, preheader, locale, variables, layoutProps });
+renderer.render({ blocks, subject, preheader, locale, variables, variableTypes, layoutProps });
 // -> { subject, preheader, html, text, problems }
 renderer.parseContent(type, content);    // the strict write check, for every type the renderer knows
 renderer.parseAttributes(type, value);
 renderer.translateContent(type, content, translateOne);
 ```
+
+`variables` is the send's values, `Record<string, string | null>` as travel passes them today, and
+`variableTypes` the template's declarations, `Record<string, VariableType>`. The render needs both: a
+value says what to print, and only a declaration says which name may fill a link.
 
 One composed renderer answers the render, the write checks and the translation. A product composes it
 once, as a constant in its `lib/`, and every caller imports that constant: the sender, the preview, the
@@ -163,7 +167,15 @@ type EmailLayout<Props> = (input: {
 ```
 
 The layout is the frame around the body: the 600px table, the preheader, the header and the footer.
-`layoutProps` is typed by the layout the renderer was composed with.
+`layoutProps` is typed by the layout the renderer was composed with. The default layout's props are:
+
+```ts
+interface DefaultLayoutProps {
+  readonly logo: { readonly url: string; readonly alt: string; readonly width: number };
+  /** In the send's locale, top to bottom: legal name and address, support address, the notice. */
+  readonly footer: readonly string[];
+}
+```
 
 **Level 3, a new type.** `extraBlocks` takes whole definitions, `defineBlock({ type, attributes,
 content, holdsText, holdsLanes, translate, render })`. A type that collides with a default or with
@@ -234,9 +246,12 @@ content. Every string holds `<`, `&`, `"` and a token whose value holds them too
 
 - a value that reached the html arm unescaped
 - an empty text arm on a block that holds text
-- an href not produced by `ctx.href`
+- an href other than the fixture url variable's value or an empty one, which is how an href a block
+  wrote itself, or interpolated with `ctx.html`, shows up
 - a render that threw
-- a colour in the html that is not one of the theme's
+
+It checks what a block may not get wrong and leaves what a block looks like alone. A colour outside the
+theme is a product's choice at level 2, which is the reason level 2 exists.
 
 It returns failures rather than asserting, so it runs under any test runner; a product's spec asserts
 the list is empty. The package's own specs run it on the defaults with a fixture theme.
@@ -299,3 +314,5 @@ changelog comes out empty.
   is not hex is refused at composition.
 - `checkEmailRenderer` on the defaults answers `[]`. On a fixture renderer that prints a value raw, drops
   the text arm, or hard-codes an href, it answers one failure for each.
+- `ctx.href` answers the value for a template that is one `url` token, and an empty href plus a
+  `problems` entry for prose, two tokens, or one token declared `string`.
