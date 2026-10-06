@@ -40,10 +40,13 @@ export type ErrorObject = z.infer<typeof errorObjectSchema>;
  * Nothing here renders the top-level `meta` or `links`. They are declared so the schema `errorResponse` publishes is
  * the whole document, and a client parsing another server's document keeps them.
  */
-export const errorDocumentSchema = z.strictObject({
-  errors: z.array(errorObjectSchema).min(1),
-  meta: metaSchema.optional(),
-  links: z.object({ self: linkSchema, describedby: linkSchema }).partial().optional(),
-  jsonapi: jsonApiObjectSchema.optional(),
-});
+export const errorDocumentSchema = z
+  .strictObject({
+    errors: z.array(errorObjectSchema).min(1),
+    meta: metaSchema.optional(),
+    links: z.object({ self: linkSchema, describedby: linkSchema }).partial().optional(),
+    jsonapi: jsonApiObjectSchema.optional(),
+  })
+  // Every failure status of every route answers this document, so it is published once, as a component.
+  .meta({ id: 'ErrorDocument' });
 export type ErrorDocument = z.infer<typeof errorDocumentSchema>;
