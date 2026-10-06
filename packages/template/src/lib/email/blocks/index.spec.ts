@@ -48,6 +48,17 @@ describe('the default blocks', () => {
     expect(html).toContain('padding:0 0 20px');
   });
 
+  it('draw a muted paragraph in the muted foreground, and one with no tone in the foreground', () => {
+    expect(render('paragraph', { tone: 'muted' }, { text: 'x' }).html).toContain('color:#63636D');
+    expect(render('paragraph', { tone: 'default' }, { text: 'x' }).html).toContain('color:#09090B');
+    expect(render('paragraph', {}, { text: 'x' }).html).toContain('color:#09090B');
+  });
+
+  it('refuse a tone the paragraph does not draw, and read a stored one leniently', () => {
+    expect(defaultBlocks.paragraph.attributes.safeParse({ tone: 'loud' }).success).toBe(false);
+    expect(render('paragraph', { tone: 'loud' }, { text: 'x' }).html).toContain('color:#09090B');
+  });
+
   it('render a button in the primary colours and radius, its href from the url variable', () => {
     const { html, text } = render(
       'button',

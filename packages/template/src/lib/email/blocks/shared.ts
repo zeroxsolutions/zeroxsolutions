@@ -24,9 +24,9 @@ export const spaceAfter = z.enum(SPACES).optional();
 /** The monospace list a code block sets its digits in, so each digit takes the same width. */
 const MONOSPACE = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace";
 
-/** Body text: 14px in the theme's font and foreground. */
-export function textStyle(theme: EmailTheme): string {
-  return `font-family:${fontStack(theme)};font-size:14px;line-height:20px;color:${theme.colors.foreground};`;
+/** Body text: 14px in the theme's font, in `color`, the theme's foreground unless a block names another. */
+export function textStyle(theme: EmailTheme, color: string = theme.colors.foreground): string {
+  return `font-family:${fontStack(theme)};font-size:14px;line-height:20px;color:${color};`;
 }
 
 export function monospaceStyle(): string {
