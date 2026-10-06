@@ -1,3 +1,7 @@
+## 0.6.1 (2026-10-06)
+
+No code changes. It depends on @zeroxsolutions/response, so its version follows response 0.14.4.
+
 ## 0.6.0 (2026-10-05)
 
 ### 🚀 Features
