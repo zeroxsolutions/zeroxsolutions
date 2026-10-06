@@ -57,4 +57,21 @@ describe('defaultLayout', () => {
   it('sets the lang attribute from the locale', () => {
     expect(layout({ locale: 'zh-Hans' }).html).toContain('<html lang="zh-Hans">');
   });
+
+  it('sizes the card by style alone, so a phone client does not scale a 600px table down to fit', () => {
+    // Outlook's own fixed table sits in a conditional comment every other client skips.
+    const html = layout().html.replace(/<!--\[if mso\]>.*?<!\[endif\]-->/g, '');
+    expect(html).not.toMatch(/<table[^>]*\swidth="600"/);
+    expect(html).toContain('width:100%;max-width:600px');
+  });
+
+  it('carries the narrow-screen rules in a head style, keyed by class as Gmail keeps them', () => {
+    const { html } = layout();
+    const head = html.slice(0, html.indexOf('</head>'));
+    expect(head).toContain('@media only screen and (max-width:600px)');
+    expect(head).toContain('.zx-card{border:0 !important;border-radius:0 !important;}');
+    expect(html).toContain('class="zx-card"');
+    expect(html).toContain('class="zx-outer"');
+    expect(html).toContain('class="zx-inner"');
+  });
 });

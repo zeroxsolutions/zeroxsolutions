@@ -1,5 +1,6 @@
 import { escapeHtml } from '../variables/interpolate.js';
 import type { RenderedBlock } from './block.js';
+import { NARROW, NARROW_SCREEN_STYLE } from './narrow-screen.js';
 import { fontStack, type EmailTheme } from './theme.js';
 
 /** What a layout frames: the blocks already rendered, the inbox lines, and the product's own props. */
@@ -13,7 +14,7 @@ export interface LayoutInput<Props> {
   readonly props: Props;
 }
 
-/** The frame around the body: the document, the 600px table, the preheader, the header and the footer. */
+/** The frame around the body: the document, the card at most 600px wide, the preheader, the header and the footer. */
 export type EmailLayout<Props> = (input: LayoutInput<Props>) => RenderedBlock;
 
 /** What the default layout prints that only the product knows. */
@@ -39,18 +40,22 @@ export const defaultLayout: EmailLayout<DefaultLayoutProps> = ({ body, subject, 
   const html = [
     '<!doctype html>',
     `<html lang="${escapeHtml(locale)}">`,
-    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>`,
+    `<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title><style>${NARROW_SCREEN_STYLE}</style></head>`,
     `<body style="margin:0;padding:0;background:${colors.background};">`,
     preheader === ''
       ? ''
       : `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${escapeHtml(preheader)}</div>`,
-    `<table ${TABLE} width="100%" style="background:${colors.background};"><tr><td align="center" style="padding:24px 12px;">`,
-    `<table ${TABLE} width="600" style="width:100%;max-width:600px;background:${colors.background};border:1px solid ${colors.border};border-radius:${radius}px;">`,
-    `<tr><td style="padding:16px;"><table ${TABLE} width="100%">`,
+    `<table ${TABLE} width="100%" style="background:${colors.background};"><tr><td align="center" class="${NARROW.outer}" style="padding:24px 12px;">`,
+    // Outlook on Windows reads no max-width, so it alone gets a fixed 600px table around the card. Every
+    // other client sizes the card by style, so a phone client never sees a 600px width to scale down.
+    '<!--[if mso]><table role="presentation" width="600" align="center" cellpadding="0" cellspacing="0"><tr><td><![endif]-->',
+    `<table ${TABLE} class="${NARROW.card}" style="width:100%;max-width:600px;background:${colors.background};border:1px solid ${colors.border};border-radius:${radius}px;">`,
+    `<tr><td class="${NARROW.inner}" style="padding:16px;"><table ${TABLE} width="100%">`,
     `<tr><td style="padding:0 0 10px;">${logo}</td></tr>`,
     body.html,
     `<tr><td style="padding:10px 0 0;border-top:1px solid ${colors.border};">${footer}</td></tr>`,
     '</table></td></tr></table>',
+    '<!--[if mso]></td></tr></table><![endif]-->',
     '</td></tr></table>',
     '</body></html>',
   ].join('');
