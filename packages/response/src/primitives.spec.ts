@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   countedCollectionMetaSchema,
   linkSchema,
@@ -51,6 +52,15 @@ describe('linkSchema', () => {
 
   it('refuses a link object with no href, the one member the standard requires', () => {
     expect(linkSchema.safeParse({ title: 'Next page' }).success).toBe(false);
+  });
+
+  // Every resource, relationship and error carries links, so a document inlining this shape repeats it thousands of
+  // times, and a generator walking each copy takes seconds to emit it.
+  it('publishes as one component named Link, which every member it types refers to', () => {
+    const published = z.toJSONSchema(z.object({ self: linkSchema, next: linkSchema.optional() }));
+
+    expect(published.properties).toStrictEqual({ self: { $ref: '#/$defs/Link' }, next: { $ref: '#/$defs/Link' } });
+    expect(published.$defs).toHaveProperty('Link');
   });
 });
 
