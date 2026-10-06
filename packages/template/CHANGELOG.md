@@ -1,3 +1,14 @@
+## 0.1.1 (2026-10-06)
+
+### 🩹 Fixes
+
+- **template:** fill a phone's screen with the default mail layout ([#30](https://github.com/zeroxsolutions/zeroxsolutions/pull/30))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú @luongvantuit
+
 ## 0.1.0 (2026-10-05)
 
 ### 🚀 Features
