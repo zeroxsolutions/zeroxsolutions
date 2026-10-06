@@ -1,3 +1,14 @@
+## 0.1.2 (2026-10-06)
+
+### 🚀 Features
+
+- **template:** mute a paragraph through its tone ([f769b74](https://github.com/zeroxsolutions/zeroxsolutions/commit/f769b74))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 0.1.1 (2026-10-06)
 
 ### 🩹 Fixes
