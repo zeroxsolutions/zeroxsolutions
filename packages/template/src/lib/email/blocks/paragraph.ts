@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineBlock } from '../block.js';
+import { NARROW } from '../narrow-screen.js';
 import { align, blockText, readOr, row, spaceAfter, textStyle } from './shared.js';
 
 const attributes = z.object({ align, spaceAfter }).strict();
@@ -19,7 +20,7 @@ export const paragraph = defineBlock({
     return { text: await translateOne(source.text) };
   },
   render({ attributes: a, content: c }, ctx) {
-    return { html: row(a, `<div style="${textStyle(ctx.theme)}">${ctx.html(c.text)}</div>`), text: `${ctx.text(c.text)}\n\n` };
+    return { html: row(a, `<div class="${NARROW.text}" style="${textStyle(ctx.theme)}">${ctx.html(c.text)}</div>`), text: `${ctx.text(c.text)}\n\n` };
   },
   sample: { attributes: {}, content: { text: 'Hi {{name}},' }, variableTypes: { name: 'string' } },
 });

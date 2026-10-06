@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineBlock } from '../block.js';
+import { NARROW } from '../narrow-screen.js';
 import { readOr, row, spaceAfter } from './shared.js';
 
 /** The most lanes, and the heaviest one lane may weigh against its siblings: a twelve-column grid. */
@@ -31,7 +32,7 @@ export const columns = defineBlock({
     const cells = lanes
       .map(
         ({ weight, rendered }, index) =>
-          `<td width="${Math.round((weight / total) * 100)}%" valign="top" style="padding:0 ${index < lanes.length - 1 ? 8 : 0}px 0 0;">` +
+          `<td width="${Math.round((weight / total) * 100)}%" valign="top" class="${NARROW.lane}" style="padding:0 ${index < lanes.length - 1 ? 8 : 0}px 0 0;">` +
           `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rendered.html}</table></td>`,
       )
       .join('');

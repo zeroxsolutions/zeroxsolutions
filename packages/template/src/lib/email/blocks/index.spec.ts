@@ -167,4 +167,15 @@ describe('the default blocks', () => {
       .map((definition) => definition.type);
     expect(holding.sort()).toEqual(['button', 'callout', 'code', 'html', 'list', 'paragraph']);
   });
+
+  it('mark body text, a button and each lane for the layout to resize on a narrow screen', () => {
+    expect(render('paragraph', {}, { text: 'Hi' }).html).toContain('class="zx-text"');
+    expect(render('callout', {}, { text: 'Hi' }).html).toContain('class="zx-text"');
+    expect(render('list', {}, { items: ['a'] }).html).toContain('class="zx-text"');
+    expect(render('button', {}, { label: 'Go', href: '{{u}}' }, { u: 'https://x.test' }, { u: 'url' }).html).toContain(
+      'class="zx-button"',
+    );
+    const lanes = [{ html: '<tr><td>L</td></tr>', text: 'L\n' }, { html: '<tr><td>R</td></tr>', text: 'R\n' }];
+    expect(render('columns', { ratio: [1, 1] }, {}, {}, {}, lanes).html.match(/class="zx-lane"/g)).toHaveLength(2);
+  });
 });

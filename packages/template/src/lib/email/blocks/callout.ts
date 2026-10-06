@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineBlock } from '../block.js';
+import { NARROW } from '../narrow-screen.js';
 import { align, blockText, readOr, row, spaceAfter, textStyle } from './shared.js';
 
 const attributes = z.object({ align, spaceAfter }).strict();
@@ -21,7 +22,7 @@ export const callout = defineBlock({
   render({ attributes: a, content: c }, ctx) {
     const { colors, radius } = ctx.theme;
     const style = `background:${colors.muted};border-left:4px solid ${colors.primary};border-radius:${radius}px;padding:12px 16px;${textStyle(ctx.theme)}`;
-    const box = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="${style}">${ctx.html(c.text)}</td></tr></table>`;
+    const box = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="${NARROW.text}" style="${style}">${ctx.html(c.text)}</td></tr></table>`;
     return { html: row(a, box), text: `${ctx.text(c.text)}\n\n` };
   },
   sample: { attributes: {}, content: { text: '{{place}} is closed today.' }, variableTypes: { place: 'string' } },
