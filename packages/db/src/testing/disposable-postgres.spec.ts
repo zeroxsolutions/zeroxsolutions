@@ -1,12 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
 import postgres from 'postgres';
-import {
-  CONTAINER_TIMEOUT_MS,
-  type DisposablePostgres,
-  fakeUuidV7,
-  startDisposablePostgres,
-} from './index.js';
+import { CONTAINER_TIMEOUT_MS, type DisposablePostgres, fakeUuidV7, startDisposablePostgres } from './index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 
 const notes = pgTable('notes', { id: text('id').primaryKey(), body: text('body') });
@@ -106,4 +101,23 @@ describe('the notices the server raises', () => {
 
     expect(warn.mock.calls).toEqual([['postgres 01000: disk nearly full']]);
   });
+});
+
+describe('stopping the container', () => {
+  it(
+    'leaves nothing answering on the address it published',
+    async () => {
+      const own = await startDisposablePostgres(schema, POSTGRES_IMAGE);
+
+      await own.stop();
+
+      const client = postgres(own.connectionString, { connect_timeout: 5 });
+      try {
+        await expect(client`select 1`).rejects.toThrow();
+      } finally {
+        await client.end();
+      }
+    },
+    CONTAINER_TIMEOUT_MS,
+  );
 });
