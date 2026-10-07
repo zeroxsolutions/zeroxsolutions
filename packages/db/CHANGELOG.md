@@ -1,3 +1,14 @@
+## 9.3.4 (2026-10-07)
+
+### 🩹 Fixes
+
+- **db:** remove a disposable container in one forced call ([7abc4cb](https://github.com/zeroxsolutions/zeroxsolutions/commit/7abc4cb))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 9.3.2 (2026-10-03)
 
 This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
