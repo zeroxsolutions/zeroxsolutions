@@ -103,9 +103,10 @@ shares that class.
 Twilio documents no create-time code for an exhausted balance: an account whose balance falls to zero
 is suspended and answers `20005`, which is `SmsSendFailed`. `SmsBalanceExhausted` stays eSMS's.
 
-A `429` answers `SmsRateLimited` whatever its body. A `5xx`, a body that is not JSON, and a `fetch`
-that rejects or times out are `SmsProviderUnavailable`. A `4xx` whose body is not a JSON object with a
-numeric `code`, and a `201` without a string `sid`, are `SmsSendFailed`.
+A `429` answers `SmsRateLimited` whatever its body. A `5xx`, a body that is not JSON at any status,
+and a `fetch` that rejects or times out are `SmsProviderUnavailable`. A `code` reads the same as a
+number or as a string. A `4xx` whose JSON carries no `code`, and a `2xx` without a string `sid`, are
+`SmsSendFailed`.
 
 Every refusal keeps Twilio's body in `cause` and a constant message, because Twilio's `message` can
 name the number.
