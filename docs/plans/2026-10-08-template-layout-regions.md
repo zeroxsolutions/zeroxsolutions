@@ -32,7 +32,7 @@
 ### Task 1: Pin today's output
 
 **Files:**
-- Create: `packages/template/src/lib/email/regionless.spec.ts`
+- Create: `packages/template/src/lib/email/renderer.regionless.spec.ts`
 
 **Interfaces:**
 - Consumes: `createEmailRenderer`, `FIXTURE_THEME`, `FIXTURE_LAYOUT_PROPS` as they stand at `0.1.2`.
@@ -73,19 +73,28 @@ describe('a render with no regions', () => {
 
 - [ ] **Step 2: Fill the snapshot from 0.1.2's code**
 
-Run: `pnpm nx test @zeroxsolutions/template -- src/lib/email/regionless.spec.ts -u`
+Run: `pnpm nx test @zeroxsolutions/template -- src/lib/email/renderer.regionless.spec.ts -u`
 Expected: PASS, and vitest writes both strings into the two `toMatchInlineSnapshot()` calls.
 
 - [ ] **Step 3: Run it again without `-u`**
 
-Run: `pnpm nx test @zeroxsolutions/template -- src/lib/email/regionless.spec.ts`
+Run: `pnpm nx test @zeroxsolutions/template -- src/lib/email/renderer.regionless.spec.ts`
 Expected: PASS.
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add packages/template/src/lib/email/regionless.spec.ts
-git commit -m "test(template): pin the mail a render answers with no regions"
+MSG="$(mktemp)"
+cat > "$MSG" <<'EOF'
+test(template): pin the mail a render answers with no regions
+
+Why: the regions change rewrites the layout and every text block's style, and a
+render that passes no regions must keep answering 0.1.2's mail byte for byte.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+EOF
+git add packages/template/src/lib/email/renderer.regionless.spec.ts
+git commit -F "$MSG" -- packages/template/src/lib/email/renderer.regionless.spec.ts
 ```
 
 ### Task 2: Render a header and a footer region
@@ -98,7 +107,8 @@ git commit -m "test(template): pin the mail a render answers with no regions"
 - Modify: `packages/template/src/lib/email/layout.ts` (`LayoutInput`, `defaultLayout`)
 - Modify: `packages/template/src/lib/email/index.ts`
 - Modify: `packages/template/src/lib/email/layout.spec.ts`, `packages/template/src/lib/email/renderer.spec.ts`
-- Modify: `packages/template/README.md` (the Level 2 section)
+- Modify: `packages/template/src/lib/email/context.spec.ts`, `packages/template/src/lib/email/blocks/index.spec.ts` (each builds a `RenderState`)
+- Modify: `packages/template/README.md` (the Level 2 section and the `RenderContext` table)
 
 **Interfaces:**
 - Produces:
@@ -147,13 +157,12 @@ Append inside `describe('createEmailRenderer', ...)` in `renderer.spec.ts`:
     ]);
   });
 
-  it('reports one block id missing a value in the body and in a region as two problems', () => {
+  it('reports one block id missing a value in the header and in the body as two problems, header first', () => {
     const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
       input([paragraph('x', '{{gone}}')], {
         regions: { header: { blocks: [paragraph('x', '{{gone}}')], variables: {}, variableTypes: {} } },
       }),
     );
-    // The header renders before the body, so its problem comes first.
     expect(problems).toEqual([
       { blockId: 'x', kind: 'variable-missing', name: 'gone', region: 'header' },
       { blockId: 'x', kind: 'variable-missing', name: 'gone' },
@@ -170,7 +179,7 @@ Append inside `describe('createEmailRenderer', ...)` in `renderer.spec.ts`:
     expect(rendered.html).toContain('Hi');
   });
 
-  it('hands a custom layout both regions, and one that ignores them still renders the body', () => {
+  it('hands a custom layout both regions, an absent one empty', () => {
     const seen: string[] = [];
     const renderer = createEmailRenderer<{ tag: string }>({
       theme: FIXTURE_THEME,
@@ -195,7 +204,10 @@ Append inside `describe('createEmailRenderer', ...)` in `renderer.spec.ts`:
 In `layout.spec.ts`, change the helper so every call passes regions, and append:
 
 ```ts
-const NO_REGIONS = { header: { html: '', text: '' }, footer: { html: '', text: '' } } as const;
+const NO_REGIONS = {
+  header: { html: '', text: '' },
+  footer: { html: '', text: '' },
+} as const satisfies LayoutInput<DefaultLayoutProps>['regions'];
 
 function layout(overrides: Partial<LayoutInput<DefaultLayoutProps>> = {}): RenderedBlock {
   return defaultLayout({
@@ -232,7 +244,7 @@ function layout(overrides: Partial<LayoutInput<DefaultLayoutProps>> = {}): Rende
 - [ ] **Step 3: Run them to verify they fail**
 
 Run: `pnpm nx test @zeroxsolutions/template -- src/lib/email/renderer.spec.ts src/lib/email/layout.spec.ts`
-Expected: FAIL. TypeScript-stripped specs run, so the failures are on `regions` being ignored (missing `Header for Header`, missing `region: 'footer'`, `regions` undefined in the custom layout).
+Expected: FAIL. The runner strips types without checking them, so the failures are on `regions` being ignored: missing `Header for Header`, a missing `region: 'footer'` problem, one problem where two are expected, `regions` undefined in the custom layout, and the layout spec's order and text. `renders a region of a shape it cannot read as empty` passes already, because nothing reads `regions` yet; it turns red on a `renderRegion` that calls `given.blocks.filter` or `.map` without the array check.
 
 - [ ] **Step 4: Declare the regions**
 
@@ -301,6 +313,12 @@ replace `report` with:
 ```
 
 and add `region: state.region,` after `locale: state.locale,` in the returned context.
+
+Two specs build a `RenderState` by hand and stop compiling once `region` is required (`typecheck` fails
+TS2322 and TS2345; `test` stays green because the runner strips types). In `context.spec.ts`, change the
+`state()` helper's literal to `{ theme: FIXTURE_THEME, locale: 'en', variables: {}, variableTypes: {}, problems: [], region: 'body', ...overrides }`.
+In `blocks/index.spec.ts`, change the `render()` helper's first argument to
+`{ theme: FIXTURE_THEME, locale: 'en', variables, variableTypes, problems, region: 'body' }`.
 
 - [ ] **Step 6: Render the regions**
 
@@ -424,7 +442,7 @@ In `defaultLayout`, destructure `regions`, and:
 
 - [ ] **Step 8: Export the regions**
 
-In `packages/template/src/lib/email/index.ts` add:
+In `packages/template/src/lib/email/index.ts` add, between the `./layout.js` and `./renderer.js` exports:
 
 ```ts
 export { REGIONS, type Region, type RegionInput } from './region.js';
@@ -433,7 +451,7 @@ export { REGIONS, type Region, type RegionInput } from './region.js';
 - [ ] **Step 9: Run the specs**
 
 Run: `pnpm nx test @zeroxsolutions/template`
-Expected: PASS, `regionless.spec.ts` included.
+Expected: PASS, `renderer.regionless.spec.ts` included.
 
 - [ ] **Step 10: Document the regions in the README**
 
@@ -444,7 +462,16 @@ In `packages/template/README.md`'s "Level 2: a block's render, or the layout" se
 `variables` and `variableTypes`. A region renders through the same blocks and rules as the body and
 never reads the body's values. A problem a region's block reports carries `region`. A layout receives
 both regions rendered, in `regions`; the default layout draws the header after the logo and the footer
-blocks above the footer lines.
+blocks above the footer lines. A layout that does not read `regions` draws no region blocks.
+```
+
+In the same section's example, change the layout's parameter to
+`({ body, regions, subject, preheader, locale, theme, props })`.
+
+In "What a block render may do", add a row after `ctx.lane(index)`:
+
+```md
+| `ctx.region` | `'header'`, `'footer'` or `'body'`: where the block renders |
 ```
 
 - [ ] **Step 11: Gate and commit**
@@ -453,12 +480,15 @@ Run: `pnpm nx run-many -t lint typecheck build test -p @zeroxsolutions/template`
 Expected: all four succeed.
 
 ```bash
-git add packages/template
-git commit -F - <<'EOF'
+MSG="$(mktemp)"
+cat > "$MSG" <<'EOF'
 feat(template)!: render a header and a footer region around the body
 
-A region is a list of blocks with its own values, rendered through the same blocks
-and rules as the body. A problem a region's block reports names its region.
+Why: a product whose staff edit a mail's header and footer as blocks had to render
+them through a second renderer, a preview that can disagree with the mail, or pass
+them as one html block that is never translated. A region is a list of blocks with
+its own values, rendered through the same blocks and rules as the body, so a send's
+values never reach a footer. A problem a region's block reports names its region.
 
 BREAKING CHANGE: `LayoutInput` gains a required `regions`, and `RenderContext` a
 required `region`. Code that builds either one must add it. A custom `EmailLayout`
@@ -467,22 +497,35 @@ the same mail as before.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 EOF
+P=packages/template
+git add "$P/src/lib/email/region.ts"
+git commit -F "$MSG" -- "$P/README.md" "$P/src/lib/email/region.ts" "$P/src/lib/email/block.ts" \
+  "$P/src/lib/email/context.ts" "$P/src/lib/email/renderer.ts" "$P/src/lib/email/layout.ts" \
+  "$P/src/lib/email/index.ts" "$P/src/lib/email/layout.spec.ts" "$P/src/lib/email/renderer.spec.ts" \
+  "$P/src/lib/email/context.spec.ts" "$P/src/lib/email/blocks/index.spec.ts"
+git status --short
 ```
+
+Expected: `git status --short` prints nothing under `packages/template`.
 
 ### Task 3: Draw footer text small and muted
 
 **Files:**
-- Modify: `packages/template/src/lib/email/blocks/shared.ts` (`textStyle`, new `textClass`)
+- Modify: `packages/template/src/lib/email/blocks/shared.ts` (`textStyle`, new `textClassAttribute`)
 - Modify: `packages/template/src/lib/email/blocks/paragraph.ts`, `list.ts`, `callout.ts`
+- Modify: `packages/template/README.md` (the Level 2 paragraph Task 2 added)
 - Test: `packages/template/src/lib/email/blocks/index.spec.ts`
 
 **Interfaces:**
 - Consumes: `RenderContext.region` (Task 2).
-- Produces: `textStyle(theme: EmailTheme, region: Region | 'body', color?: string): string`; `textClass(region: Region | 'body'): string`.
+- Produces: `textStyle(theme: EmailTheme, region: Region | 'body', color?: string): string`; `textClassAttribute(region: Region | 'body'): string`.
 
 - [ ] **Step 1: Write the failing specs**
 
-Append to `blocks/index.spec.ts` (import `createEmailRenderer` from `../renderer.js` and the fixtures from `../fixtures.fixture.js` if the file does not already):
+In `blocks/index.spec.ts`, change the imports to
+`import type { EmailBlock, RenderedBlock, RenderProblem } from '../block.js';` and
+`import { FIXTURE_LAYOUT_PROPS, FIXTURE_THEME } from '../fixtures.fixture.js';`, add
+`import { createEmailRenderer } from '../renderer.js';`, and append:
 
 ```ts
 describe('text in the footer region', () => {
@@ -508,7 +551,7 @@ describe('text in the footer region', () => {
   ])('draws a $type 12px over 17px in the muted foreground, with no phone resize', (block) => {
     const html = footerHtml(block);
     expect(html).toContain('font-size:12px;line-height:17px;color:#63636D;');
-    expect(html).not.toContain('zx-text');
+    expect(html).not.toContain('class="zx-text"');
   });
 
   it('draws a paragraph in a footer lane at the footer size', () => {
@@ -533,15 +576,18 @@ describe('text in the footer region', () => {
       layoutProps: FIXTURE_LAYOUT_PROPS,
     }).html;
     expect(html).toContain('font-size:14px;line-height:20px;color:#63636D;');
-    expect(html).toContain('zx-text');
+    expect(html).toContain('class="zx-text"');
   });
 });
 ```
 
+The class is asserted with its attribute because the default layout's `<style>` names `.zx-text` in
+every mail, so a bare `'zx-text'` is in every render.
+
 - [ ] **Step 2: Run them to verify they fail**
 
 Run: `pnpm nx test @zeroxsolutions/template -- src/lib/email/blocks/index.spec.ts`
-Expected: FAIL: the footer blocks draw `font-size:14px` and carry `zx-text`.
+Expected: FAIL: the footer blocks draw `font-size:14px` and carry `class="zx-text"`. `keeps a muted paragraph muted in the body` passes already; it turns red on a `textStyle` that sizes or classes body text by anything but `region`.
 
 - [ ] **Step 3: Size text by region**
 
@@ -559,30 +605,39 @@ export function textStyle(theme: EmailTheme, region: Region | 'body', color?: st
   return `font-family:${fontStack(theme)};${size}color:${fill};`;
 }
 
-/** The class a phone grows text by; footer text stays small on a phone, as the footer lines do. */
-export function textClass(region: Region | 'body'): string {
+/**
+ * The class attribute, with its leading space, that a phone grows text by; empty in the footer, whose text
+ * stays small on a phone as the footer lines do.
+ */
+export function textClassAttribute(region: Region | 'body'): string {
   return region === 'footer' ? '' : ` class="${NARROW.text}"`;
 }
 ```
 
-In `paragraph.ts`, replace the render's two lines with:
+In `paragraph.ts`, replace the `const color = ...` line and the `html:` line with:
 
 ```ts
     const color = a.tone === 'muted' ? ctx.theme.colors.mutedForeground : undefined;
     return {
-      html: row(a, `<div${textClass(ctx.region)} style="${textStyle(ctx.theme, ctx.region, color)}">${ctx.html(c.text)}</div>`),
+      html: row(a, `<div${textClassAttribute(ctx.region)} style="${textStyle(ctx.theme, ctx.region, color)}">${ctx.html(c.text)}</div>`),
 ```
 
-and import `textClass` beside `textStyle`, dropping the `NARROW` import if nothing else uses it.
+In `list.ts`, replace `` `<ul class="${NARROW.text}" style="margin:0;padding-left:20px;${textStyle(ctx.theme)}">` `` with `` `<ul${textClassAttribute(ctx.region)} style="margin:0;padding-left:20px;${textStyle(ctx.theme, ctx.region)}">` ``.
 
-In `list.ts`, replace `` `<ul class="${NARROW.text}" style="margin:0;padding-left:20px;${textStyle(ctx.theme)}">` `` with `` `<ul${textClass(ctx.region)} style="margin:0;padding-left:20px;${textStyle(ctx.theme, ctx.region)}">` ``, and import `textClass`.
+In `callout.ts`, replace `${textStyle(ctx.theme)}` in `style` with `${textStyle(ctx.theme, ctx.region)}`, and `` `<td class="${NARROW.text}" style="${style}">` `` with `` `<td${textClassAttribute(ctx.region)} style="${style}">` ``.
 
-In `callout.ts`, use `textStyle(ctx.theme, ctx.region)` in `style`, and replace `` `<td class="${NARROW.text}" style="${style}">` `` with `` `<td${textClass(ctx.region)} style="${style}">` ``, and import `textClass`.
+In all three, add `textClassAttribute` to the `./shared.js` import and delete
+`import { NARROW } from '../narrow-screen.js';`, which nothing else in those files uses; `lint` fails
+on the unused import otherwise.
+
+In the README paragraph Task 2 added, append: "A default text block in the footer draws 12px in the
+muted foreground, as the footer lines do, and does not grow on a phone; an override reads
+`ctx.region` to do the same."
 
 - [ ] **Step 4: Run the package's specs**
 
 Run: `pnpm nx test @zeroxsolutions/template`
-Expected: PASS, `regionless.spec.ts` included: the body draws as before.
+Expected: PASS, `renderer.regionless.spec.ts` included: the body draws as before.
 
 - [ ] **Step 5: Gate and commit**
 
@@ -590,10 +645,17 @@ Run: `pnpm nx run-many -t lint typecheck build test -p @zeroxsolutions/template`
 Expected: all four succeed.
 
 ```bash
-git add packages/template
-git commit -m "feat(template): draw footer text small and muted, as the footer lines are
+MSG="$(mktemp)"
+cat > "$MSG" <<'EOF'
+feat(template): draw footer text small and muted, as the footer lines are
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+Why: a paragraph in the footer region drew at body size and grew to 16px on a
+phone, louder than the footer lines printed under it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+EOF
+P=packages/template/src/lib/email/blocks
+git commit -F "$MSG" -- packages/template/README.md "$P/shared.ts" "$P/paragraph.ts" "$P/list.ts" "$P/callout.ts" "$P/index.spec.ts"
 ```
 
 ### Task 4: Check an override in every region
@@ -617,7 +679,7 @@ Append to `testing/index.spec.ts`:
       blocks: {
         paragraph: ({ content }, ctx) =>
           ctx.region === 'footer'
-            ? { html: `<tr><td>${content.text}</td></tr>`, text: '' }
+            ? { html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }
             : { html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: ctx.text(content.text) },
       },
     });
@@ -644,8 +706,10 @@ In `testing/index.ts`, import `{ REGIONS, type Region }` from `../region.js`, ad
       try {
         rendered = renderer.render({
           blocks: place === 'body' ? [block] : [],
-          subject: 'Probe {{probe_subject}}',
-          preheader: 'Probe {{probe_subject}}',
+          // The subject and preheader are the layout's to escape, so only the body place probes them; a
+          // region place probing them too would blame a region for the layout's fault.
+          subject: place === 'body' ? 'Probe {{probe_subject}}' : 'Probe',
+          preheader: place === 'body' ? 'Probe {{probe_subject}}' : 'Probe',
           locale: 'en',
           variables,
           variableTypes: probeVariableTypes,
@@ -666,9 +730,24 @@ In `testing/index.ts`, import `{ REGIONS, type Region }` from `../region.js`, ad
     }
 ```
 
-The subject and preheader print the probe in every place, so a layout that prints the subject raw fails once per place. Update the existing spec `'fails a layout that prints the subject raw'` if it asserts an exact list rather than `toContainEqual`.
+A render that throws now throws once per place, so in `testing/index.spec.ts` change the expected list of
+`'fails a block whose render throws, and checks the rest'` to:
 
-Update the docblock of `checkEmailRenderer` to say it renders each sample in the body and in each region.
+```ts
+    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([
+      { type: 'code', problem: 'render-threw', detail: 'boom' },
+      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'header' },
+      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'footer' },
+    ]);
+```
+
+In the docblock of `checkEmailRenderer`, replace "It renders every type the renderer knows from that
+type's sample" with "It renders every type the renderer knows from that type's sample, once in the body
+and once in each region,". Add `/** The region the rule broke in; absent where it broke in the body. */`
+above `ConformanceFailure.region`.
+
+In the README's "Conformance" section, after "a render that threw.", add: "Each sample renders once in
+the body and once in each region, and a rule broken in a region carries `region`."
 
 - [ ] **Step 4: Run the package's specs**
 
@@ -681,10 +760,17 @@ Run: `pnpm nx run-many -t lint typecheck build test -p @zeroxsolutions/template`
 Expected: all four succeed.
 
 ```bash
-git add packages/template
-git commit -m "feat(template): check a renderer's blocks in every region
+MSG="$(mktemp)"
+cat > "$MSG" <<'EOF'
+feat(template): check a renderer's blocks in every region
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+Why: the check rendered each sample in the body alone, so a block override that
+prints a value raw only in the footer passed it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+EOF
+P=packages/template/src/lib/email/testing
+git commit -F "$MSG" -- packages/template/README.md "$P/index.ts" "$P/index.spec.ts"
 ```
 
 ### Task 5: Pull request and release
@@ -697,8 +783,8 @@ Ask the coordinator for the gate first (`XIN GATE feat/template-layout-regions: 
 
 ```bash
 git push -u origin feat/template-layout-regions
-gh pr create --title "feat(template)!: header and footer regions" --body "$(cat <<'EOF'
-Adds `regions` to `render()`: a header and a footer, each a list of blocks with its own values, rendered through the same blocks and rules as the body. The default layout draws them around the body; footer text draws 12px and muted. A render with no regions answers the same mail as 0.1.2 (pinned in `regionless.spec.ts`).
+gh pr create --title "feat(template)!: render a header and a footer region around the body" --body "$(cat <<'EOF'
+Adds `regions` to `render()`: a header and a footer, each a list of blocks with its own values, rendered through the same blocks and rules as the body. The default layout draws them around the body; footer text draws 12px and muted. A render with no regions answers the same mail as 0.1.2 (pinned in `renderer.regionless.spec.ts`).
 
 Breaking: `LayoutInput.regions` and `RenderContext.region` are required members.
 
@@ -718,4 +804,33 @@ gh pr merge --merge
 
 - [ ] **Step 3: Release from a clean master**
 
-Follow `CLAUDE.md`'s "Releasing" section from a clean checkout of `master` at the merge commit: delete `packages/template/dist`, run the release, and read the version from the run's versioning output. That version is `<REGIONS_RELEASE>` in the travel plan.
+In this worktree, at the merge commit, with no stale incremental compiler state:
+
+```bash
+SCRATCH="$(mktemp -d)"
+git fetch origin
+git switch --detach origin/master
+git status --short
+find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
+pnpm nx release --projects=@zeroxsolutions/template --dry-run 2>&1 | tee "$SCRATCH/release-dry.log"
+```
+
+Expected: `git status --short` prints nothing. The versioning half of the dry run bumps
+`@zeroxsolutions/template` alone, as a breaking change; no package depends on it, so nothing fans out.
+Any other project bumping stops the task until its cause is read (`CLAUDE.md`, "Two things widen a
+release").
+
+```bash
+pnpm nx release --projects=@zeroxsolutions/template --yes 2>&1 | tee "$SCRATCH/release.log"
+```
+
+Expected: one version written, one changelog entry, a `chore(release): publish` commit, one tag, one
+publish. The `preVersionCommand` clears every `dist/` and rebuilds with no cache. In the tarball listing,
+the file count matches `packages/template/dist` and there is a `dist/lib/email/region.js`. Read the
+version off the log; 0.x shifts a breaking bump down a place, so it is not predicted here. That version
+is `<REGIONS_RELEASE>` in the travel plan.
+
+```bash
+git push origin HEAD:master
+git push origin '@zeroxsolutions/template@<the version the run printed>'
+```
