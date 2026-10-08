@@ -1,6 +1,7 @@
 # @zeroxsolutions/sms
 
-The SMS seam: a composed message, the port that sends it, and its typed refusals.
+The SMS seam: a composed message, the port that sends it, its typed refusals, and the eSMS and
+Twilio adapters behind it.
 
 What it does not own is the reason an SMS exists at all - templates, message keys, locales, delivery
 records, queues and retries are product decisions and stay in the product. This package takes a
@@ -45,7 +46,8 @@ takes a name and an address pair. `to` is in E.164 and is not validated here: wh
 accepts, and how it normalises one, is the product's own decision.
 
 `reference` is optional: the caller's own id for the message. An adapter whose provider refuses a
-repeated id sends it, so a send retried after a lost answer cannot deliver and charge twice.
+repeated id sends it, so a send retried after a lost answer cannot deliver and charge twice. Twilio
+takes no such id, so its adapter ignores `reference`.
 
 ## eSMS
 
@@ -116,6 +118,57 @@ const report = parseEsmsDeliveryReport(new URL(request.url).searchParams);
 eSMS signs nothing. The route that receives the callback checks the secret in its own path and the
 caller's address against `ESMS_CALLBACK_SOURCE_ADDRESSES`, redacts the query in its access log (it
 carries the number), and answers quickly. A query it cannot read throws `SmsDeliveryReportInvalid`.
+
+## Twilio
+
+`@zeroxsolutions/sms/twilio` sends through [Twilio](https://www.twilio.com)'s Messages API, for
+numbers outside the countries a local provider covers. It posts a form body with Basic auth over the
+runtime's own `fetch`, so it installs nothing and runs on workerd as on Node.
+
+```ts
+import { TwilioSmsSender } from '@zeroxsolutions/sms/twilio';
+
+const sender = new TwilioSmsSender({
+  accountSid: env.TWILIO_ACCOUNT_SID,
+  authToken: env.TWILIO_AUTH_TOKEN,
+});
+
+const { messageId } = await sender.send({
+  from: 'MG0123456789abcdef0123456789abcdef',
+  to: '+821012345678',
+  text: 'Your code is 123456.',
+});
+```
+
+`from` is a Messaging Service id (`MG` and 32 hex digits), sent as `MessagingServiceSid`, or a Twilio
+number or alphanumeric sender id, sent as `From`. A Messaging Service picks the sender per destination
+from a pool the account configures. A `to` that is not E.164 is refused before any request is made.
+
+`send` resolving means Twilio queued the message, not that the handset received it.
+
+| Twilio error `code`                 | Refusal                   |
+| ----------------------------------- | ------------------------- |
+| `21211`, `21614`                    | `SmsRecipientInvalid`     |
+| `21612`, `21610`                    | `SmsRecipientUnreachable` |
+| `21212`, `21606`, `21408`           | `SmsSenderNotRegistered`  |
+| `21617`                             | `SmsMessageRejected`      |
+| `20429`, `21611`, or HTTP 429       | `SmsRateLimited`          |
+| 5xx, not JSON, or no answer in time | `SmsProviderUnavailable`  |
+| any other                           | `SmsSendFailed`           |
+
+`21610` is a recipient who replied STOP. `21408` is the account's geographic permissions refusing the
+destination country. Twilio has no code for an empty balance: a suspended account answers `20005`,
+which is `SmsSendFailed`.
+
+Twilio takes no idempotency key. `SmsProviderUnavailable` may follow a send Twilio already queued, and
+retrying it can deliver and charge twice.
+
+The account has to meet four conditions no code can check:
+
+1. Each destination country is enabled in its geographic permissions, or Twilio answers `21408`.
+2. The sender suits each destination. The United States accepts no alphanumeric sender id.
+3. A trial account sends only to numbers verified in it.
+4. Test credentials, with `+15005550006` as `from`, send nothing and charge nothing.
 
 ## Refusals
 
