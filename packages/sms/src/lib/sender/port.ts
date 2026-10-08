@@ -2,7 +2,9 @@
 
 /**
  * One message, already composed. `from` is a single string where a mailbox takes a name and an
- * address pair, because an SMS sender is a brandname or a short code registered with the carriers.
+ * address pair. Its form depends on the provider: a brandname or short code registered with the
+ * carriers, or through Twilio an E.164 number, an alphanumeric sender id or an `MG...` Messaging
+ * Service id.
  *
  * `to` is in E.164 and is not branded: which numbers a product accepts, and how it normalises one,
  * is the product's decision and not something this package can hold for it.

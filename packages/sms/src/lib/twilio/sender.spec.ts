@@ -12,7 +12,7 @@ import {
 import type { SmsMessage } from '../sender/port.js';
 import { TwilioSmsSender } from './sender.js';
 
-/** Twilio's send call for the account below, spelled here so a changed URL turns this file red. */
+/** Twilio's send call for the account below. */
 const SEND_URL = 'https://api.twilio.com/2010-04-01/Accounts/AC0123456789abcdef0123456789abcdef/Messages.json';
 
 const server = setupServer();
@@ -46,12 +46,18 @@ function answerSend(respond: () => Response | Promise<Response>, url: string = S
 /** A Twilio refusal carrying `code`, shaped as Twilio's error dictionary prints one. */
 function refusal(code: number | string, status = 400): Response {
   return HttpResponse.json(
-    { code, message: 'The number +84901234567 is refused', more_info: `https://www.twilio.com/docs/errors/${code}`, status },
+    {
+      code,
+      message: 'The number +84901234567 is refused',
+      more_info: `https://www.twilio.com/docs/errors/${code}`,
+      status,
+    },
     { status },
   );
 }
 
-const queued = (): Response => HttpResponse.json({ sid: 'SM0123456789abcdef0123456789abcdef', status: 'queued' }, { status: 201 });
+const queued = (): Response =>
+  HttpResponse.json({ sid: 'SM0123456789abcdef0123456789abcdef', status: 'queued' }, { status: 201 });
 
 const message: SmsMessage = { from: 'TRIPVN', to: '+821012345678', text: 'Your code is 123456.' };
 
@@ -122,12 +128,12 @@ describe('TwilioSmsSender', () => {
     },
   );
 
-  it('sends to the configured endpoint, a trailing slash trimmed', async () => {
+  it('sends to the configured origin, a trailing slash trimmed', async () => {
     const sent = answerSend(
       queued,
       'https://relay.example/2010-04-01/Accounts/AC0123456789abcdef0123456789abcdef/Messages.json',
     );
-    const relayed = new TwilioSmsSender({ ...options, endpoint: 'https://relay.example/' });
+    const relayed = new TwilioSmsSender({ ...options, origin: 'https://relay.example/' });
 
     await relayed.send(message);
 
@@ -164,14 +170,26 @@ describe('TwilioSmsSender', () => {
     await expect(sender.send(message)).rejects.toBeInstanceOf(SmsRecipientInvalid);
   });
 
-  it('answers 429 as rate limited whatever its body', async () => {
+  it('answers 429 as rate limited whatever its body, keeping the body as its cause', async () => {
     answerSend(() => new HttpResponse('slow down', { status: 429 }));
 
-    await expect(sender.send(message)).rejects.toBeInstanceOf(SmsRateLimited);
+    const error = await sender.send(message).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SmsRateLimited);
+    expect((error as Error).cause).toMatchObject({ status: 429, body: 'slow down' });
   });
 
-  it('answers a 5xx as the provider failing', async () => {
+  it('answers a 5xx as the provider failing, keeping its status and body as its cause', async () => {
     answerSend(() => refusal(20500, 503));
+
+    const error = await sender.send(message).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SmsProviderUnavailable);
+    expect((error as Error).cause).toMatchObject({ status: 503, body: expect.stringContaining('20500') });
+  });
+
+  it('answers a 4xx whose body is not JSON as the provider failing', async () => {
+    answerSend(() => new HttpResponse('<html>bad request</html>', { status: 400 }));
 
     await expect(sender.send(message)).rejects.toBeInstanceOf(SmsProviderUnavailable);
   });

@@ -9,8 +9,8 @@ import {
 } from '../sender/errors.js';
 import type { ISmsSender, SendSmsResult, SmsMessage } from '../sender/port.js';
 
-/** Twilio's REST host; the default `endpoint`. */
-const TWILIO_API = 'https://api.twilio.com';
+/** Twilio's REST host; the default `origin`. */
+const TWILIO_ORIGIN = 'https://api.twilio.com';
 
 /** A Messaging Service id, which Twilio takes as `MessagingServiceSid` rather than `From`. */
 const MESSAGING_SERVICE_SID = /^MG[0-9a-fA-F]{32}$/;
@@ -53,8 +53,8 @@ export interface TwilioSmsSenderOptions {
   readonly accountSid: string;
   /** The account's auth token: the Basic-auth password. */
   readonly authToken: string;
-  /** Where the send call goes, Twilio's own host by default. */
-  readonly endpoint?: string;
+  /** Scheme and host the API path is appended to, Twilio's own by default. */
+  readonly origin?: string;
   /** How long a send waits for Twilio before refusing with `SmsProviderUnavailable`, 10 000 by default. */
   readonly timeoutMs?: number;
 }
@@ -87,12 +87,12 @@ export class TwilioSmsSender implements ISmsSender {
 
     const response = await this.post(form);
     if (response.status === TOO_MANY_REQUESTS) {
-      await response.text().catch(() => undefined);
-      throw new SmsRateLimited({ cause: new Error(`Twilio answered ${response.status}`) });
+      const body = await response.text().catch(() => undefined);
+      throw new SmsRateLimited({ cause: { status: response.status, body } });
     }
     if (response.status >= 500) {
-      await response.text().catch(() => undefined);
-      throw new SmsProviderUnavailable({ cause: new Error(`Twilio answered ${response.status}`) });
+      const body = await response.text().catch(() => undefined);
+      throw new SmsProviderUnavailable({ cause: { status: response.status, body } });
     }
 
     let answer: unknown;
@@ -112,9 +112,9 @@ export class TwilioSmsSender implements ISmsSender {
 
   /** Sends `form` to the account's Messages resource; a rejected or timed-out call is the provider failing. */
   private async post(form: URLSearchParams): Promise<Response> {
-    const endpoint = (this.options.endpoint ?? TWILIO_API).replace(/\/+$/, '');
+    const origin = (this.options.origin ?? TWILIO_ORIGIN).replace(/\/+$/, '');
     try {
-      return await fetch(`${endpoint}/2010-04-01/Accounts/${this.options.accountSid}/Messages.json`, {
+      return await fetch(`${origin}/2010-04-01/Accounts/${encodeURIComponent(this.options.accountSid)}/Messages.json`, {
         method: 'POST',
         headers: {
           authorization: `Basic ${btoa(`${this.options.accountSid}:${this.options.authToken}`)}`,
