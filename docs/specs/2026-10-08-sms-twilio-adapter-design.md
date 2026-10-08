@@ -31,8 +31,8 @@ export interface TwilioSmsSenderOptions {
   readonly accountSid: string;
   /** The account's auth token; the Basic-auth password. */
   readonly authToken: string;
-  /** Where the send call goes, `https://api.twilio.com` by default. */
-  readonly endpoint?: string;
+  /** Scheme and host the API path is appended to, Twilio's own by default. */
+  readonly origin?: string;
   /** How long a send waits for Twilio before `SmsProviderUnavailable`, 10 000 by default. */
   readonly timeoutMs?: number;
 }
@@ -49,7 +49,7 @@ a form body, which `fetch` and `btoa` cover on workerd and on Node 18 and later.
 dependency.
 
 One `send` is one
-`POST {endpoint}/2010-04-01/Accounts/{accountSid}/Messages.json`, with
+`POST {origin}/2010-04-01/Accounts/{accountSid}/Messages.json`, with
 `authorization: Basic base64(accountSid:authToken)` and an `application/x-www-form-urlencoded` body:
 
 | Field | Value |
@@ -129,7 +129,7 @@ four account facts a deploy depends on and no code can check.
   the request the adapter built (URL, Basic auth, form fields) and the result or refusal it made of
   Twilio's answer: every row of the refusal table, `429` with an unrelated body, a `5xx`, a non-JSON
   body, a `4xx` without a `code`, a `201` without a `sid`, a rejected `fetch`, the E.164 rule,
-  `MessagingServiceSid` against `From`, `reference` absent from the body, and `endpoint` and
+  `MessagingServiceSid` against `From`, `reference` absent from the body, and `origin` and
   `timeoutMs` honoured.
 - **A live case against Twilio's test credentials**, which runs only when `TWILIO_TEST_ACCOUNT_SID`
   and `TWILIO_TEST_AUTH_TOKEN` are set and is skipped otherwise, so CI needs no credential. From

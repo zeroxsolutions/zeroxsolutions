@@ -163,12 +163,13 @@ which is `SmsSendFailed`.
 Twilio takes no idempotency key. `SmsProviderUnavailable` may follow a send Twilio already queued, and
 retrying it can deliver and charge twice.
 
-The account has to meet four conditions no code can check:
+The account has to meet three conditions no code can check:
 
 1. Each destination country is enabled in its geographic permissions, or Twilio answers `21408`.
 2. The sender suits each destination. The United States accepts no alphanumeric sender id.
 3. A trial account sends only to numbers verified in it.
-4. Test credentials, with `+15005550006` as `from`, send nothing and charge nothing.
+
+Test credentials, with `+15005550006` as `from`, send nothing and charge nothing.
 
 ## Refusals
 
@@ -179,7 +180,7 @@ code, no envelope. A caller maps them by class.
 | -------------------------- | --------------------------------------------------------- |
 | `SmsRecipientInvalid`      | the number is not routable                                |
 | `SmsRecipientUnreachable`  | the carrier would not deliver to the subscriber           |
-| `SmsSenderNotRegistered`   | the sender is not a brandname this account may send under |
+| `SmsSenderNotRegistered`   | the account may not send from this sender or to this destination |
 | `SmsMessageRejected`       | the text breaks a provider or carrier rule                |
 | `SmsRateLimited`           | the provider is throttling this account                   |
 | `SmsBalanceExhausted`      | the account has no credit left                            |

@@ -368,12 +368,12 @@ export class TwilioSmsSender implements ISmsSender {
 
     const response = await this.post(form);
     if (response.status === TOO_MANY_REQUESTS) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new SmsRateLimited({ cause: new Error(`Twilio answered ${response.status}`) });
+      const body = await response.text().catch(() => undefined);
+      throw new SmsRateLimited({ cause: { status: response.status, body } });
     }
     if (response.status >= 500) {
-      await response.body?.cancel().catch(() => undefined);
-      throw new SmsProviderUnavailable({ cause: new Error(`Twilio answered ${response.status}`) });
+      const body = await response.text().catch(() => undefined);
+      throw new SmsProviderUnavailable({ cause: { status: response.status, body } });
     }
 
     let answer: unknown;
