@@ -25,6 +25,11 @@
       "types": "./dist/lib/esms/index.d.ts",
       "import": "./dist/lib/esms/index.js",
       "default": "./dist/lib/esms/index.js"
+    },
+    "./twilio": {
+      "types": "./dist/lib/twilio/index.d.ts",
+      "import": "./dist/lib/twilio/index.js",
+      "default": "./dist/lib/twilio/index.js"
     }
   },
   "dependencies": {
