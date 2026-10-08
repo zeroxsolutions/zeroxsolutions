@@ -16,7 +16,8 @@ product.
 
 ## What changes
 
-`0.2.0`, a minor release. Every change is additive: no export changes shape.
+`0.1.2`. Every change is additive: no export changes shape. Under `0.x` the release tool shifts a
+feature down to a patch, so a caret range on `0.1` takes the adapter.
 
 ### A new subpath, `@zeroxsolutions/sms/twilio`
 
@@ -140,7 +141,7 @@ four account facts a deploy depends on and no code can check.
 
 ## Release
 
-`@zeroxsolutions/sms@0.2.0`, cut with the three release subcommands (`version --git-tag=false`,
+`@zeroxsolutions/sms@0.1.2`, cut with the three release subcommands (`version --git-tag=false`,
 `changelog --from @zeroxsolutions/sms@0.1.1`, `publish`), and the tag pushed by name.
 
 ## Not in this change

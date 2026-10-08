@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Release `0.2.0`, minor; every change additive; nothing from `./twilio` reaches the root entry.
+- Released as `0.1.2` (the tool shifts a feature to a patch under `0.x`); every change additive; nothing from `./twilio` reaches the root entry.
 - No new dependency: global `fetch`, `btoa`, `URLSearchParams`, `AbortSignal.timeout` only.
 - Request: `POST {endpoint}/2010-04-01/Accounts/{accountSid}/Messages.json`, `authorization: Basic base64(accountSid:authToken)`, `content-type: application/x-www-form-urlencoded`, fields `To`, `MessagingServiceSid` or `From`, `Body`.
 - `endpoint` defaults to `https://api.twilio.com`; `timeoutMs` defaults to `10_000`.
@@ -594,5 +594,5 @@ git commit -F <message file>   # docs(sms): document the twilio adapter and its 
 ## After both tasks (controller, not a task)
 
 - Whole-branch review, PR to `master`, CI or the local gate green, merge with `--merge`.
-- Release `@zeroxsolutions/sms@0.2.0`: `version --git-tag=false`, `changelog --from @zeroxsolutions/sms@0.1.1`, `publish`, push the tag by name. Read the released number off the run.
+- Release `@zeroxsolutions/sms` (shipped as `0.1.2`): `version --git-tag=false`, `changelog --from @zeroxsolutions/sms@0.1.1`, `publish`, push the tag by name. Read the released number off the run.
 - Then travel#575's own spec and plan: bump `@zeroxsolutions/sms` in `packages/notification`, route `+84` to eSMS and the rest to Twilio, the secret pair, and the country list.
