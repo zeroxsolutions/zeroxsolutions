@@ -44,10 +44,12 @@ export interface RenderEmailInput<Props> {
   renders as empty.
 - **`RenderProblem` gains `region?: Region`**, set on every problem a region's block reports. On a body
   problem it is absent, so 0.1.x callers that compare problems read the same values.
-- **`RenderContext` gains `region: Region | 'body'`.** `textStyle(theme, color, region)` uses 12px
-  over 17px in `footer` and 14px over 20px elsewhere. In the footer, a text block's default colour is
-  `mutedForeground`. A block that names `tone: 'muted'` draws `mutedForeground` in every region, as
-  it does today. Size and colour stay outside a block's attributes, so staff still pick neither.
+- **`RenderContext` gains `region: Region | 'body'`.** `textStyle(theme, region, color)` uses 12px
+  over 17px in `footer` and 14px over 20px elsewhere, and its default colour is `mutedForeground` in
+  `footer` and `foreground` elsewhere. A block that names `tone: 'muted'` draws `mutedForeground` in
+  every region, as it does today. A text block in the footer drops the `zx-text` class, so a phone keeps
+  footer text small as it keeps today's footer lines. Size and colour stay outside a block's attributes,
+  so staff still pick neither.
 - **`LayoutInput` gains `regions: Record<Region, RenderedBlock>`**, with both regions present and empty
   where none was given.
 - **`defaultLayout` draws:** the logo, then the header region, then the body, then the rule, then the
