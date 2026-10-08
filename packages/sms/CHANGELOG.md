@@ -1,3 +1,18 @@
+## 0.1.2 (2026-10-08)
+
+### 🚀 Features
+
+- **sms:** send through twilio for numbers outside vietnam ([1d94662](https://github.com/zeroxsolutions/zeroxsolutions/commit/1d94662))
+
+### 💅 Refactors
+
+- **sms:** name the twilio option for the origin it holds ([8c69c31](https://github.com/zeroxsolutions/zeroxsolutions/commit/8c69c31))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 0.1.1 (2026-09-25)
 
 ### 🩹 Fixes
