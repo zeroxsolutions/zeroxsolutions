@@ -110,7 +110,9 @@ locale.
 `variables` and `variableTypes`. A region renders through the same blocks and rules as the body and
 never reads the body's values. A problem a region's block reports carries `region`. A layout receives
 both regions rendered, in `regions`; the default layout draws the header after the logo and the footer
-blocks above the footer lines. A layout that does not read `regions` draws no region blocks.
+blocks above the footer lines. A layout that does not read `regions` draws no region blocks. A default text block in the footer draws 12px in the
+muted foreground, as the footer lines do, and does not grow on a phone; an override reads
+`ctx.region` to do the same.
 
 ### Level 3: a new block type
 
