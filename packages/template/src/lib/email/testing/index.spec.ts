@@ -56,6 +56,8 @@ describe('checkEmailRenderer', () => {
     });
     expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([
       { type: 'code', problem: 'render-threw', detail: 'boom' },
+      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'header' },
+      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'footer' },
     ]);
   });
 
@@ -70,5 +72,20 @@ describe('checkEmailRenderer', () => {
     expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual(
       expect.objectContaining({ problem: 'value-unescaped' }),
     );
+  });
+
+  it('names the region an override breaks a rule in', () => {
+    const renderer = createEmailRenderer({
+      theme: FIXTURE_THEME,
+      blocks: {
+        paragraph: ({ content }, ctx) =>
+          ctx.region === 'footer'
+            ? { html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }
+            : { html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: ctx.text(content.text) },
+      },
+    });
+    const failures = checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS });
+    expect(failures).toContainEqual({ type: 'paragraph', problem: 'value-unescaped', region: 'footer' });
+    expect(failures).not.toContainEqual({ type: 'paragraph', problem: 'value-unescaped' });
   });
 });

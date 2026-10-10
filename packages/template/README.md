@@ -172,7 +172,8 @@ What a problem means is the sender's decision: a sender can refuse the send, or 
 
 `checkEmailRenderer` renders every type a renderer knows from that type's `sample`, each value a piece
 of markup, and answers each rule a block or the layout broke: a value printed raw, an empty text arm on
-a block that holds text, a link not taken from a `url` variable, a render that threw. It does not check
+a block that holds text, a link not taken from a `url` variable, a render that threw. Each sample renders once in
+the body and once in each region, and a rule broken in a region carries `region`. It does not check
 what a block looks like, which is the product's choice at level 2.
 
 ```ts
