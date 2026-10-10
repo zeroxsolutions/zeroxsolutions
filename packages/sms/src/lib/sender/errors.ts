@@ -27,7 +27,10 @@ export class SmsRecipientUnreachable extends Error {
   }
 }
 
-/** The sender is not a brandname this account may send under, so every message from it fails alike. */
+/**
+ * The account may not send from this sender, or to this destination. An operator fixes it in the
+ * account, and every message it covers fails alike until then.
+ */
 export class SmsSenderNotRegistered extends Error {
   constructor(options?: ErrorOptions) {
     super('The sender is not registered with the provider', options);
@@ -62,7 +65,8 @@ export class SmsBalanceExhausted extends Error {
 /**
  * The provider failed on its own side; the message itself may be fine. This refusal can follow a send
  * the provider already accepted - a timeout or a lost answer - so a retry must reuse the same
- * `reference`.
+ * `reference`. An adapter whose provider takes no idempotency key, Twilio's, cannot make that retry
+ * safe, so a retry may deliver twice.
  */
 export class SmsProviderUnavailable extends Error {
   constructor(options?: ErrorOptions) {

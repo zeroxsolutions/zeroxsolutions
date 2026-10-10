@@ -25,12 +25,19 @@ const linkTarget = {
  */
 const describedbySchema = z.union([z.string(), z.object({ href: z.string(), ...linkTarget }), z.null()]);
 
-/** A JSON:API link - a URI-reference, a link object, or `null` where the link does not exist. */
-export const linkSchema = z.union([
-  z.string(),
-  z.object({ href: z.string(), describedby: describedbySchema.optional(), ...linkTarget }),
-  z.null(),
-]);
+/**
+ * A JSON:API link - a URI-reference, a link object, or `null` where the link does not exist.
+ *
+ * Published as the component `Link`. Inlined, it was 87% of the schema nodes in a gateway's OpenAPI document, and
+ * building that document took seconds.
+ */
+export const linkSchema = z
+  .union([
+    z.string(),
+    z.object({ href: z.string(), describedby: describedbySchema.optional(), ...linkTarget }),
+    z.null(),
+  ])
+  .meta({ id: 'Link' });
 /** A JSON:API link value - inferred from {@link linkSchema}. */
 export type Link = z.infer<typeof linkSchema>;
 

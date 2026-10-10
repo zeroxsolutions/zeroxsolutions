@@ -1,3 +1,14 @@
+## 0.14.4 (2026-10-06)
+
+### 🩹 Fixes
+
+- **response:** publish the link and error document as components ([645a8a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/645a8a6))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 0.14.3 (2026-09-30)
 
 ### 🚀 Features

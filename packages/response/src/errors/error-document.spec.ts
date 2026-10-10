@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { errorDocumentSchema, errorObjectSchema } from './error-document.js';
 
 describe('errorDocumentSchema', () => {
@@ -30,6 +31,17 @@ describe('errorDocumentSchema', () => {
 
   it('refuses an error document that also carries data', () => {
     expect(errorDocumentSchema.safeParse({ errors: [{ code: 'x' }], data: null }).success).toBe(false);
+  });
+
+  // Every failure status of every route answers this document, so inlined it is repeated once per status.
+  it('publishes as one component named ErrorDocument, which every response it types refers to', () => {
+    const published = z.toJSONSchema(z.object({ notFound: errorDocumentSchema, conflict: errorDocumentSchema }));
+
+    expect(published.properties).toStrictEqual({
+      notFound: { $ref: '#/$defs/ErrorDocument' },
+      conflict: { $ref: '#/$defs/ErrorDocument' },
+    });
+    expect(published.$defs).toHaveProperty('ErrorDocument');
   });
 });
 
