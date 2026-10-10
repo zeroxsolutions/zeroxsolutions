@@ -19,7 +19,7 @@ function render(
   const problems: RenderProblem[] = [];
   const definition = defaultBlocks[type];
   const ctx = createRenderContext(
-    { theme: FIXTURE_THEME, locale: 'en', variables, variableTypes, problems },
+    { theme: FIXTURE_THEME, locale: 'en', variables, variableTypes, problems, region: 'body' },
     'b1',
     (index) => lanes[index] ?? { html: '', text: '' },
   );

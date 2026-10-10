@@ -4,7 +4,7 @@ import { createRenderContext, type RenderState } from './context.js';
 import { FIXTURE_THEME } from './fixtures.fixture.js';
 
 function state(overrides: Partial<RenderState> = {}): RenderState {
-  return { theme: FIXTURE_THEME, locale: 'en', variables: {}, variableTypes: {}, problems: [], ...overrides };
+  return { theme: FIXTURE_THEME, locale: 'en', variables: {}, variableTypes: {}, problems: [], region: 'body', ...overrides };
 }
 
 const NO_LANES = (): RenderedBlock => ({ html: '', text: '' });

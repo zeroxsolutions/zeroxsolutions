@@ -171,6 +171,79 @@ describe('createEmailRenderer', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
     expect(renderer.contentOf('poll' as 'paragraph', {})).toBeNull();
   });
+
+  it('renders each region through the same blocks, with its own values', () => {
+    const { html, text } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi {{name}},')], {
+        regions: {
+          header: { blocks: [paragraph('h1', 'Header for {{name}}')], variables: { name: 'Header' }, variableTypes: { name: 'string' } },
+          footer: { blocks: [paragraph('f1', 'Sent to {{recipient}}')], variables: { recipient: 'mai@x.test' }, variableTypes: { recipient: 'string' } },
+        },
+      }),
+    );
+    expect(html).toContain('Header for Header');
+    expect(html).toContain('Hi Mai,');
+    expect(html).toContain('Sent to mai@x.test');
+    expect(html.indexOf('Header for Header')).toBeLessThan(html.indexOf('Hi Mai,'));
+    expect(html.indexOf('Hi Mai,')).toBeLessThan(html.indexOf('Sent to mai@x.test'));
+    expect(html.indexOf('Sent to mai@x.test')).toBeLessThan(html.indexOf('Example Company Limited'));
+    expect(text).toBe(
+      'Header for Header\n\nHi Mai,\n\nSent to mai@x.test\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
+    );
+  });
+
+  it('keeps the body and a region from reading each other\'s values', () => {
+    const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi {{recipient}}')], {
+        regions: { footer: { blocks: [paragraph('f1', 'Hi {{name}}')], variables: { recipient: 'r' }, variableTypes: { recipient: 'string' } } },
+      }),
+    );
+    expect(problems).toEqual([
+      { blockId: 'b1', kind: 'variable-missing', name: 'recipient' },
+      { blockId: 'f1', kind: 'variable-missing', name: 'name', region: 'footer' },
+    ]);
+  });
+
+  it('reports one block id missing a value in the header and in the body as two problems, header first', () => {
+    const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('x', '{{gone}}')], {
+        regions: { header: { blocks: [paragraph('x', '{{gone}}')], variables: {}, variableTypes: {} } },
+      }),
+    );
+    expect(problems).toEqual([
+      { blockId: 'x', kind: 'variable-missing', name: 'gone', region: 'header' },
+      { blockId: 'x', kind: 'variable-missing', name: 'gone' },
+    ]);
+  });
+
+  it('renders a region of a shape it cannot read as empty, rather than throwing', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi')], {
+        regions: { footer: { blocks: 'nope' as unknown as EmailBlock[], variables: {}, variableTypes: {} } },
+      }),
+    );
+    expect(rendered.problems).toEqual([]);
+    expect(rendered.html).toContain('Hi');
+  });
+
+  it('hands a custom layout both regions, an absent one empty', () => {
+    const seen: string[] = [];
+    const renderer = createEmailRenderer<{ tag: string }>({
+      theme: FIXTURE_THEME,
+      layout: ({ body, regions }) => {
+        seen.push(regions.header.html, regions.footer.html);
+        return body;
+      },
+    });
+    const { html } = renderer.render({
+      ...input([paragraph('b1', 'Hi')]),
+      layoutProps: { tag: 'x' },
+      regions: { footer: { blocks: [paragraph('f1', 'Foot')], variables: {}, variableTypes: {} } },
+    });
+    expect(html).toContain('Hi');
+    expect(seen[0]).toBe('');
+    expect(seen[1]).toContain('Foot');
+  });
 });
 
 describe('sameBlockContent', () => {

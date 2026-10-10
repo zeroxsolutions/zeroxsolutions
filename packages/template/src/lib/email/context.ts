@@ -3,6 +3,7 @@ import type { VariableType } from '../variables/variable-type.js';
 import { variableTokens } from '../variables/variable-tokens.js';
 import type { Variables } from '../variables/variables.js';
 import type { RenderContext, RenderedBlock, RenderProblem } from './block.js';
+import type { Region } from './region.js';
 import type { EmailTheme } from './theme.js';
 
 /** What one render shares across its blocks; `problems` collects as the blocks render. */
@@ -12,6 +13,8 @@ export interface RenderState {
   readonly variables: Variables;
   readonly variableTypes: Readonly<Record<string, VariableType>>;
   readonly problems: RenderProblem[];
+  /** The region every block rendered through this state sits in. */
+  readonly region: Region | 'body';
 }
 
 /** A template that is one token and nothing else, whitespace around it aside. */
@@ -29,7 +32,12 @@ export function createRenderContext(
   lane: (index: number) => RenderedBlock,
 ): RenderContext {
   const report = (kind: RenderProblem['kind'], name?: string): void => {
-    state.problems.push(name === undefined ? { blockId, kind } : { blockId, kind, name });
+    state.problems.push({
+      blockId,
+      kind,
+      ...(name === undefined ? {} : { name }),
+      ...(state.region === 'body' ? {} : { region: state.region }),
+    });
   };
   // Own entries only: a token named after an Object member must read as unfilled, not as that member.
   const valueOf = (name: string): string | null => {
@@ -44,6 +52,7 @@ export function createRenderContext(
   return {
     theme: state.theme,
     locale: state.locale,
+    region: state.region,
     html(template): string {
       reportMissing(template);
       return escapeHtml(interpolate(template, state.variables, 'text'));

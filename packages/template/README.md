@@ -96,7 +96,7 @@ const emailRenderer = createEmailRenderer({
       };
     },
   },
-  layout: ({ body, subject, preheader, locale, theme, props }) => ({ html: '...', text: '...' }),
+  layout: ({ body, regions, subject, preheader, locale, theme, props }) => ({ html: '...', text: '...' }),
 });
 ```
 
@@ -105,6 +105,12 @@ a block written through one product's renderer is accepted by every other. `layo
 around the body, and `layoutProps` is typed by it. Without one, the default layout takes
 `DefaultLayoutProps`: a hosted PNG logo at 2x with its alt text, and the footer lines in the send's
 locale.
+
+`render()` also takes `regions`: a `header` and a `footer`, each a list of blocks with its own
+`variables` and `variableTypes`. A region renders through the same blocks and rules as the body and
+never reads the body's values. A problem a region's block reports carries `region`. A layout receives
+both regions rendered, in `regions`; the default layout draws the header after the logo and the footer
+blocks above the footer lines. A layout that does not read `regions` draws no region blocks.
 
 ### Level 3: a new block type
 
@@ -140,6 +146,7 @@ A render reaches a value only through its `RenderContext`:
 | `ctx.text(template)` | the template with every value printed as it is |
 | `ctx.href(template)` | `{ html, text }` for a template that is exactly one token declared `url` whose value starts `http:`, `https:` or `mailto:`; empty otherwise |
 | `ctx.lane(index)` | a lane-holding block's lane, rendered through the same renderer |
+| `ctx.region` | `'header'`, `'footer'` or `'body'`: where the block renders |
 
 `RenderedBlock` has no optional field, so a block without a plain-text twin does not compile. A mail
 with no text alternative is filed as spam by a large share of receivers.

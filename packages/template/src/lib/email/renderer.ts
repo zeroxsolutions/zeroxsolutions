@@ -3,6 +3,7 @@ import type { Variables } from '../variables/variables.js';
 import type { BlockDefinition, BlockRenderer, BlockSample, EmailBlock, RenderedBlock, RenderProblem } from './block.js';
 import { defaultBlocks, type DefaultBlocks, type DefaultBlockType } from './blocks/index.js';
 import { createRenderContext, type RenderState } from './context.js';
+import type { Region, RegionInput } from './region.js';
 import { defaultLayout, type DefaultLayoutProps, type EmailLayout } from './layout.js';
 import { assertEmailTheme, type EmailTheme } from './theme.js';
 
@@ -42,6 +43,8 @@ export interface RenderEmailInput<Props> {
   /** The template's declarations: only a name declared `url` may fill a link. */
   readonly variableTypes: Readonly<Record<string, VariableType>>;
   readonly layoutProps: Props;
+  /** Blocks the layout frames around the body, each region with its own values; an absent region is empty. */
+  readonly regions?: Partial<Readonly<Record<Region, RegionInput>>>;
 }
 
 export interface RenderedEmail {
@@ -82,7 +85,7 @@ function isBlock(value: unknown): value is EmailBlock {
 function distinct(problems: readonly RenderProblem[]): RenderProblem[] {
   const seen = new Set<string>();
   return problems.filter((problem) => {
-    const key = `${problem.blockId}\u0000${problem.kind}\u0000${problem.name ?? ''}`;
+    const key = `${problem.region ?? ''}\u0000${problem.blockId}\u0000${problem.kind}\u0000${problem.name ?? ''}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -122,32 +125,26 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
 
     render(input): RenderedEmail {
       const problems: RenderProblem[] = [];
-      const state: RenderState = {
-        theme,
-        locale: input.locale,
-        variables: input.variables,
-        variableTypes: input.variableTypes,
-        problems,
-      };
       // Stored JSON is read, not trusted: a list or lane of another shape renders as empty.
-      const renderList = (blocks: unknown, inLane: boolean): RenderedBlock => {
+      const renderList = (state: RenderState, blocks: unknown, inLane: boolean): RenderedBlock => {
         const readable = Array.isArray(blocks) ? (blocks as unknown[]).filter(isBlock) : [];
-        const parts = readable.map((block) => renderOne(block, inLane));
+        const parts = readable.map((block) => renderOne(state, block, inLane));
         return { html: parts.map((part) => part.html).join(''), text: parts.map((part) => part.text).join('') };
       };
-      const renderOne = (block: EmailBlock, inLane: boolean): RenderedBlock => {
+      const renderOne = (state: RenderState, block: EmailBlock, inLane: boolean): RenderedBlock => {
         const definition = definitionOf(block.type);
+        const where = state.region === 'body' ? {} : { region: state.region };
         if (definition === undefined) {
-          problems.push({ blockId: block.id, kind: 'unknown-block-type', name: block.type });
+          problems.push({ blockId: block.id, kind: 'unknown-block-type', name: block.type, ...where });
           return EMPTY;
         }
         if (inLane && definition.holdsLanes) {
-          problems.push({ blockId: block.id, kind: 'block-nested-too-deep' });
+          problems.push({ blockId: block.id, kind: 'block-nested-too-deep', ...where });
           return EMPTY;
         }
         const lanes: readonly unknown[] = Array.isArray(block.lanes) ? block.lanes : [];
         const ctx = createRenderContext(state, block.id, (index) =>
-          definition.holdsLanes ? renderList(lanes[index], true) : EMPTY,
+          definition.holdsLanes ? renderList(state, lanes[index], true) : EMPTY,
         );
         return definition.render(
           { id: block.id, attributes: definition.readAttributes(block.attributes), content: definition.readContent(block.content) },
@@ -155,11 +152,39 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
         );
       };
 
-      const body = renderList(input.blocks, false);
-      const inbox = createRenderContext(state, null, () => EMPTY);
+      const bodyState: RenderState = {
+        theme,
+        locale: input.locale,
+        variables: input.variables,
+        variableTypes: input.variableTypes,
+        problems,
+        region: 'body',
+      };
+      const renderRegion = (region: Region): RenderedBlock => {
+        const given = input.regions?.[region];
+        if (given === undefined) return EMPTY;
+        return renderList(
+          { theme, locale: input.locale, variables: given.variables, variableTypes: given.variableTypes, problems, region },
+          given.blocks,
+          false,
+        );
+      };
+
+      const header = renderRegion('header');
+      const body = renderList(bodyState, input.blocks, false);
+      const footer = renderRegion('footer');
+      const inbox = createRenderContext(bodyState, null, () => EMPTY);
       const subject = inbox.text(input.subject);
       const preheader = input.preheader === null ? '' : inbox.text(input.preheader);
-      const { html, text } = layout({ body, subject, preheader, locale: input.locale, theme, props: input.layoutProps });
+      const { html, text } = layout({
+        body,
+        regions: { header, footer },
+        subject,
+        preheader,
+        locale: input.locale,
+        theme,
+        props: input.layoutProps,
+      });
       return { subject, preheader, html, text, problems: distinct(problems) };
     },
 
