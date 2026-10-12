@@ -33,7 +33,7 @@ const bookTitleView = pgMaterializedView('book_titles').as((qb) =>
 class RowRepository extends BaseRepository<typeof rows> {}
 class TiedRowRepository extends BaseRepository<typeof tiedRows> {}
 class BookRepository extends BaseRepository<typeof bookTable, typeof schema, 'bookTable'> {}
-class BookTitleRepository extends BaseViewRepository<typeof bookTitleView> {}
+class BookTitleRepository extends BaseViewRepository<typeof bookTitleView, typeof schema> {}
 
 /** A book row plus whatever the include fetched alongside it. */
 type BookWith<T> = typeof bookTable.$inferSelect & T;
@@ -65,7 +65,8 @@ beforeAll(async () => {
 
   repository = new RowRepository(drizzle(client), rows);
   books = new BookRepository(drizzle(client, { schema }), bookTable, 'bookTable');
-  bookTitles = new BookTitleRepository(drizzle(client), bookTitleView);
+  // The service's one client, schema and all, reads its views as well as its tables.
+  bookTitles = new BookTitleRepository(drizzle(client, { schema }), bookTitleView);
   tied = new TiedRowRepository(drizzle(client), tiedRows);
 });
 
