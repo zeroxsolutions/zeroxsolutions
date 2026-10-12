@@ -108,7 +108,9 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
 
   const definitions = new Map<string, BlockDefinition>();
   for (const definition of Object.values(defaultBlocks) as BlockDefinition[]) {
-    const override = options.blocks?.[definition.type as DefaultBlockType] as unknown as BlockDefinition['render'] | undefined;
+    const override = options.blocks?.[definition.type as DefaultBlockType] as unknown as
+      | BlockDefinition['render']
+      | undefined;
     definitions.set(definition.type, override === undefined ? definition : { ...definition, render: override });
   }
   for (const definition of options.extraBlocks ?? []) {
@@ -147,7 +149,11 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
           definition.holdsLanes ? renderList(state, lanes[index], true) : EMPTY,
         );
         return definition.render(
-          { id: block.id, attributes: definition.readAttributes(block.attributes), content: definition.readContent(block.content) },
+          {
+            id: block.id,
+            attributes: definition.readAttributes(block.attributes),
+            content: definition.readContent(block.content),
+          },
           ctx,
         );
       };
@@ -164,7 +170,14 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
         const given = input.regions?.[region];
         if (given === undefined) return EMPTY;
         return renderList(
-          { theme, locale: input.locale, variables: given.variables, variableTypes: given.variableTypes, problems, region },
+          {
+            theme,
+            locale: input.locale,
+            variables: given.variables,
+            variableTypes: given.variableTypes,
+            problems,
+            region,
+          },
           given.blocks,
           false,
         );

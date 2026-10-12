@@ -6,14 +6,19 @@ import { checkEmailRenderer } from './index.js';
 
 describe('checkEmailRenderer', () => {
   it('passes the defaults', () => {
-    expect(checkEmailRenderer(createEmailRenderer({ theme: FIXTURE_THEME }), { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([]);
+    expect(
+      checkEmailRenderer(createEmailRenderer({ theme: FIXTURE_THEME }), { layoutProps: FIXTURE_LAYOUT_PROPS }),
+    ).toEqual([]);
   });
 
   it('fails a block that prints a value raw', () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
       blocks: {
-        paragraph: ({ content }, ctx) => ({ html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }),
+        paragraph: ({ content }, ctx) => ({
+          html: `<tr><td>${ctx.text(content.text)}</td></tr>`,
+          text: ctx.text(content.text),
+        }),
       },
     });
     expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({
@@ -27,7 +32,10 @@ describe('checkEmailRenderer', () => {
       theme: FIXTURE_THEME,
       blocks: { callout: ({ content }, ctx) => ({ html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: '' }) },
     });
-    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({ type: 'callout', problem: 'text-empty' });
+    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({
+      type: 'callout',
+      problem: 'text-empty',
+    });
   });
 
   it('fails a block that writes its own link', () => {

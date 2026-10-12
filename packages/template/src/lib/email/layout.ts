@@ -31,7 +31,15 @@ export interface DefaultLayoutProps {
 const TABLE = 'role="presentation" cellpadding="0" cellspacing="0"';
 
 /** The design's mail frame: a bordered card, the logo top left, the blocks, then the footer lines under a rule. */
-export const defaultLayout: EmailLayout<DefaultLayoutProps> = ({ body, regions, subject, preheader, locale, theme, props }) => {
+export const defaultLayout: EmailLayout<DefaultLayoutProps> = ({
+  body,
+  regions,
+  subject,
+  preheader,
+  locale,
+  theme,
+  props,
+}) => {
   const { colors, radius } = theme;
   const footer = props.footer
     .map(

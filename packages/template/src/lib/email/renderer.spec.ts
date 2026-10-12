@@ -29,7 +29,12 @@ const itinerary = defineBlock({
   sample: { attributes: {}, content: { stops: ['{{from}}', 'Hoi An'] }, variableTypes: { from: 'string' } },
 });
 
-const paragraph = (id: string, text: string): EmailBlock => ({ id, type: 'paragraph', attributes: {}, content: { text } });
+const paragraph = (id: string, text: string): EmailBlock => ({
+  id,
+  type: 'paragraph',
+  attributes: {},
+  content: { text },
+});
 
 function input(
   blocks: readonly EmailBlock[],
@@ -81,9 +86,19 @@ describe('createEmailRenderer', () => {
   it("level 2: replaces one type's render and keeps its write check", () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
-      blocks: { button: ({ content }, ctx) => ({ html: `<tr><td data-own>${ctx.html(content.label)}</td></tr>`, text: 'own\n' }) },
+      blocks: {
+        button: ({ content }, ctx) => ({
+          html: `<tr><td data-own>${ctx.html(content.label)}</td></tr>`,
+          text: 'own\n',
+        }),
+      },
     });
-    const block: EmailBlock = { id: 'b1', type: 'button', attributes: {}, content: { label: 'Go', href: '{{verify_url}}' } };
+    const block: EmailBlock = {
+      id: 'b1',
+      type: 'button',
+      attributes: {},
+      content: { label: 'Go', href: '{{verify_url}}' },
+    };
     expect(renderer.render(input([block])).html).toContain('<td data-own>Go</td>');
     expect(renderer.contentOf('button', { label: 'Go' })).toBeNull();
   });
@@ -105,17 +120,25 @@ describe('createEmailRenderer', () => {
     expect(renderer.types).toContain('itinerary');
     expect(renderer.contentOf('itinerary', { stops: ['Hue'] })).toEqual({ stops: ['Hue'] });
     expect(renderer.contentOf('itinerary', { stops: [] })).toBeNull();
-    await expect(renderer.translateContent('itinerary', { stops: ['a'] }, async (s) => s.toUpperCase())).resolves.toEqual({
+    await expect(
+      renderer.translateContent('itinerary', { stops: ['a'] }, async (s) => s.toUpperCase()),
+    ).resolves.toEqual({
       stops: ['A'],
     });
-    const rendered = renderer.render(input([{ id: 'i1', type: 'itinerary', attributes: {}, content: { stops: ['Hue', 'Hoi An'] } }]));
+    const rendered = renderer.render(
+      input([{ id: 'i1', type: 'itinerary', attributes: {}, content: { stops: ['Hue', 'Hoi An'] } }]),
+    );
     expect(rendered.text).toContain('Hue -> Hoi An');
   });
 
   it('refuses an extra type that collides with a default or another extra', () => {
     const clash = defineBlock({ ...itinerary, type: 'paragraph' });
-    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [clash] })).toThrow(new BlockTypeCollision('paragraph'));
-    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [itinerary, itinerary] })).toThrow(BlockTypeCollision);
+    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [clash] })).toThrow(
+      new BlockTypeCollision('paragraph'),
+    );
+    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [itinerary, itinerary] })).toThrow(
+      BlockTypeCollision,
+    );
   });
 
   it('renders a columns block one level deep and skips one nested in a lane', () => {
@@ -142,7 +165,9 @@ describe('createEmailRenderer', () => {
 
   it('renders the rest of the mail around a type it does not know, and reports it', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
-    const rendered = renderer.render(input([paragraph('p1', 'kept'), { id: 'x1', type: 'poll', attributes: {}, content: {} }]));
+    const rendered = renderer.render(
+      input([paragraph('p1', 'kept'), { id: 'x1', type: 'poll', attributes: {}, content: {} }]),
+    );
     expect(rendered.text).toContain('kept');
     expect(rendered.problems).toEqual([{ blockId: 'x1', kind: 'unknown-block-type', name: 'poll' }]);
   });
@@ -156,7 +181,11 @@ describe('createEmailRenderer', () => {
   it('fills the subject and preheader on the text arm, and the layout escapes them', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
     const rendered = renderer.render(
-      input([], { subject: 'For {{name}} <3', preheader: 'Valid {{expiry}}', variables: { name: '<Mai>', expiry: '30 minutes' } }),
+      input([], {
+        subject: 'For {{name}} <3',
+        preheader: 'Valid {{expiry}}',
+        variables: { name: '<Mai>', expiry: '30 minutes' },
+      }),
     );
     expect(rendered.subject).toBe('For <Mai> <3');
     expect(rendered.preheader).toBe('Valid 30 minutes');
@@ -176,8 +205,16 @@ describe('createEmailRenderer', () => {
     const { html, text } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
       input([paragraph('b1', 'Hi {{name}},')], {
         regions: {
-          header: { blocks: [paragraph('h1', 'Header for {{name}}')], variables: { name: 'Header' }, variableTypes: { name: 'string' } },
-          footer: { blocks: [paragraph('f1', 'Sent to {{recipient}}')], variables: { recipient: 'mai@x.test' }, variableTypes: { recipient: 'string' } },
+          header: {
+            blocks: [paragraph('h1', 'Header for {{name}}')],
+            variables: { name: 'Header' },
+            variableTypes: { name: 'string' },
+          },
+          footer: {
+            blocks: [paragraph('f1', 'Sent to {{recipient}}')],
+            variables: { recipient: 'mai@x.test' },
+            variableTypes: { recipient: 'string' },
+          },
         },
       }),
     );
@@ -192,10 +229,16 @@ describe('createEmailRenderer', () => {
     );
   });
 
-  it('keeps the body and a region from reading each other\'s values', () => {
+  it("keeps the body and a region from reading each other's values", () => {
     const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
       input([paragraph('b1', 'Hi {{recipient}}')], {
-        regions: { footer: { blocks: [paragraph('f1', 'Hi {{name}}')], variables: { recipient: 'r' }, variableTypes: { recipient: 'string' } } },
+        regions: {
+          footer: {
+            blocks: [paragraph('f1', 'Hi {{name}}')],
+            variables: { recipient: 'r' },
+            variableTypes: { recipient: 'string' },
+          },
+        },
       }),
     );
     expect(problems).toEqual([

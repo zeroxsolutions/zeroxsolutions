@@ -25,7 +25,13 @@ export const list = defineBlock({
   render({ attributes: a, content: c }, ctx) {
     const html = c.items.map((item) => `<li>${ctx.html(item)}</li>`).join('');
     const text = c.items.map((item) => `- ${ctx.text(item)}`).join('\n');
-    return { html: row(a, `<ul${textClassAttribute(ctx.region)} style="margin:0;padding-left:20px;${textStyle(ctx.theme, ctx.region)}">${html}</ul>`), text: `${text}\n\n` };
+    return {
+      html: row(
+        a,
+        `<ul${textClassAttribute(ctx.region)} style="margin:0;padding-left:20px;${textStyle(ctx.theme, ctx.region)}">${html}</ul>`,
+      ),
+      text: `${text}\n\n`,
+    };
   },
   sample: { attributes: {}, content: { items: ['Day 1: {{place}}'] }, variableTypes: { place: 'string' } },
 });

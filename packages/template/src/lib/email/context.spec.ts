@@ -4,7 +4,15 @@ import { createRenderContext, type RenderState } from './context.js';
 import { FIXTURE_THEME } from './fixtures.fixture.js';
 
 function state(overrides: Partial<RenderState> = {}): RenderState {
-  return { theme: FIXTURE_THEME, locale: 'en', variables: {}, variableTypes: {}, problems: [], region: 'body', ...overrides };
+  return {
+    theme: FIXTURE_THEME,
+    locale: 'en',
+    variables: {},
+    variableTypes: {},
+    problems: [],
+    region: 'body',
+    ...overrides,
+  };
 }
 
 const NO_LANES = (): RenderedBlock => ({ html: '', text: '' });
@@ -50,7 +58,10 @@ describe('createRenderContext', () => {
       'b1',
       NO_LANES,
     );
-    expect(ctx.href(' {{verify_url}} ')).toEqual({ html: 'https://x.test/v?a=1&amp;b=2', text: 'https://x.test/v?a=1&b=2' });
+    expect(ctx.href(' {{verify_url}} ')).toEqual({
+      html: 'https://x.test/v?a=1&amp;b=2',
+      text: 'https://x.test/v?a=1&b=2',
+    });
   });
 
   it.each([
@@ -73,16 +84,19 @@ describe('createRenderContext', () => {
     expect(problems.map((problem) => problem.kind)).toEqual(['href-not-url-variable']);
   });
 
-  it.each(['javascript:alert(1)', 'data:text/html,x', ' JavaScript:alert(1)'])('answers no link for a url value %s', (value) => {
-    const problems: RenderProblem[] = [];
-    const ctx = createRenderContext(
-      state({ problems, variables: { verify_url: value }, variableTypes: { verify_url: 'url' } }),
-      'b1',
-      NO_LANES,
-    );
-    expect(ctx.href('{{verify_url}}')).toEqual({ html: '', text: '' });
-    expect(problems).toEqual([{ blockId: 'b1', kind: 'href-scheme-refused', name: 'verify_url' }]);
-  });
+  it.each(['javascript:alert(1)', 'data:text/html,x', ' JavaScript:alert(1)'])(
+    'answers no link for a url value %s',
+    (value) => {
+      const problems: RenderProblem[] = [];
+      const ctx = createRenderContext(
+        state({ problems, variables: { verify_url: value }, variableTypes: { verify_url: 'url' } }),
+        'b1',
+        NO_LANES,
+      );
+      expect(ctx.href('{{verify_url}}')).toEqual({ html: '', text: '' });
+      expect(problems).toEqual([{ blockId: 'b1', kind: 'href-scheme-refused', name: 'verify_url' }]);
+    },
+  );
 
   it('accepts a mailto link', () => {
     const ctx = createRenderContext(

@@ -61,10 +61,17 @@ export function checkEmailRenderer<Type extends string, Props>(
           variables,
           variableTypes: probeVariableTypes,
           layoutProps: options.layoutProps,
-          ...(place === 'body' ? {} : { regions: { [place]: { blocks: [block], variables, variableTypes: probeVariableTypes } } }),
+          ...(place === 'body'
+            ? {}
+            : { regions: { [place]: { blocks: [block], variables, variableTypes: probeVariableTypes } } }),
         });
       } catch (error) {
-        failures.push({ type, problem: 'render-threw', detail: error instanceof Error ? error.message : String(error), ...where });
+        failures.push({
+          type,
+          problem: 'render-threw',
+          detail: error instanceof Error ? error.message : String(error),
+          ...where,
+        });
         continue;
       }
       if (rendered.html.includes(PROBE)) failures.push({ type, problem: 'value-unescaped', ...where });
@@ -72,7 +79,8 @@ export function checkEmailRenderer<Type extends string, Props>(
         failures.push({ type, problem: 'text-empty', ...where });
       }
       for (const [, href] of rendered.html.matchAll(/href="([^"]*)"/g)) {
-        if (href !== '' && href !== escapeHtml(PROBE_URL)) failures.push({ type, problem: 'href-foreign', detail: href, ...where });
+        if (href !== '' && href !== escapeHtml(PROBE_URL))
+          failures.push({ type, problem: 'href-foreign', detail: href, ...where });
       }
     }
   }

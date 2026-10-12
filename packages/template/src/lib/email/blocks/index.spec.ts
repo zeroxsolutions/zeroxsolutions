@@ -24,13 +24,22 @@ function render(
     'b1',
     (index) => lanes[index] ?? { html: '', text: '' },
   );
-  const view = { id: 'b1', attributes: definition.readAttributes(attributes), content: definition.readContent(content) };
+  const view = {
+    id: 'b1',
+    attributes: definition.readAttributes(attributes),
+    content: definition.readContent(content),
+  };
   return { ...(definition.render as (v: typeof view, c: typeof ctx) => RenderedBlock)(view, ctx), problems };
 }
 
 describe('the default blocks', () => {
   it('print authored text in a text block as text, so no link or tag can be authored outside the html block', () => {
-    const { html } = render('paragraph', {}, { text: 'Prices < 100 <a href="{{name}}">x</a>' }, { name: 'javascript:alert(1)' });
+    const { html } = render(
+      'paragraph',
+      {},
+      { text: 'Prices < 100 <a href="{{name}}">x</a>' },
+      { name: 'javascript:alert(1)' },
+    );
     expect(html).toContain('Prices &lt; 100 &lt;a href=&quot;javascript:alert(1)&quot;&gt;x&lt;/a&gt;');
     expect(html).not.toContain('<a ');
   });
@@ -77,7 +86,13 @@ describe('the default blocks', () => {
   });
 
   it('stretch a full-width button', () => {
-    const { html } = render('button', { width: 'full' }, { label: 'Go', href: '{{u}}' }, { u: 'https://x.test' }, { u: 'url' });
+    const { html } = render(
+      'button',
+      { width: 'full' },
+      { label: 'Go', href: '{{u}}' },
+      { u: 'https://x.test' },
+      { u: 'url' },
+    );
     expect(html).toContain('display:block');
   });
 
@@ -187,7 +202,10 @@ describe('the default blocks', () => {
     expect(render('button', {}, { label: 'Go', href: '{{u}}' }, { u: 'https://x.test' }, { u: 'url' }).html).toContain(
       'class="zx-button"',
     );
-    const lanes = [{ html: '<tr><td>L</td></tr>', text: 'L\n' }, { html: '<tr><td>R</td></tr>', text: 'R\n' }];
+    const lanes = [
+      { html: '<tr><td>L</td></tr>', text: 'L\n' },
+      { html: '<tr><td>R</td></tr>', text: 'R\n' },
+    ];
     expect(render('columns', { ratio: [1, 1] }, {}, {}, {}, lanes).html.match(/class="zx-lane"/g)).toHaveLength(2);
   });
 });
@@ -195,18 +213,16 @@ describe('the default blocks', () => {
 describe('text in the footer region', () => {
   const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
   const footerHtml = (block: EmailBlock): string =>
-    renderer
-      .render({
-        blocks: [],
-        subject: 's',
-        preheader: null,
-        locale: 'en',
-        variables: {},
-        variableTypes: {},
-        layoutProps: { ...FIXTURE_LAYOUT_PROPS, footer: [] },
-        regions: { footer: { blocks: [block], variables: {}, variableTypes: {} } },
-      })
-      .html;
+    renderer.render({
+      blocks: [],
+      subject: 's',
+      preheader: null,
+      locale: 'en',
+      variables: {},
+      variableTypes: {},
+      layoutProps: { ...FIXTURE_LAYOUT_PROPS, footer: [] },
+      regions: { footer: { blocks: [block], variables: {}, variableTypes: {} } },
+    }).html;
 
   it.each([
     { id: 'p', type: 'paragraph', attributes: {}, content: { text: 'Foot' } },

@@ -23,7 +23,10 @@ export const paragraph = defineBlock({
   render({ attributes: a, content: c }, ctx) {
     const color = a.tone === 'muted' ? ctx.theme.colors.mutedForeground : undefined;
     return {
-      html: row(a, `<div${textClassAttribute(ctx.region)} style="${textStyle(ctx.theme, ctx.region, color)}">${ctx.html(c.text)}</div>`),
+      html: row(
+        a,
+        `<div${textClassAttribute(ctx.region)} style="${textStyle(ctx.theme, ctx.region, color)}">${ctx.html(c.text)}</div>`,
+      ),
       text: `${ctx.text(c.text)}\n\n`,
     };
   },
