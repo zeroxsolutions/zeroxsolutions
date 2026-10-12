@@ -57,7 +57,13 @@ import { createEmailRenderer } from '@zeroxsolutions/template/email';
 export const emailRenderer = createEmailRenderer({ theme });
 
 const { subject, preheader, html, text, problems } = emailRenderer.render({
-  blocks, subject, preheader, locale, variables, variableTypes, layoutProps,
+  blocks,
+  subject,
+  preheader,
+  locale,
+  variables,
+  variableTypes,
+  layoutProps,
 });
 ```
 
@@ -68,8 +74,13 @@ const { subject, preheader, html, text, problems } = emailRenderer.render({
 ```ts
 const theme: EmailTheme = {
   colors: {
-    background: '#FFFFFF', foreground: '#09090B', primary: '#007A55', primaryForeground: '#ECFDF5',
-    muted: '#F4F4F5', mutedForeground: '#63636D', border: '#E4E4E7',
+    background: '#FFFFFF',
+    foreground: '#09090B',
+    primary: '#007A55',
+    primaryForeground: '#ECFDF5',
+    muted: '#F4F4F5',
+    mutedForeground: '#63636D',
+    border: '#E4E4E7',
   },
   radius: 10,
   font: { family: 'Inter', fallback: 'Arial, Helvetica, sans-serif' },
@@ -96,7 +107,7 @@ const emailRenderer = createEmailRenderer({
       };
     },
   },
-  layout: ({ body, subject, preheader, locale, theme, props }) => ({ html: '...', text: '...' }),
+  layout: ({ body, regions, subject, preheader, locale, theme, props }) => ({ html: '...', text: '...' }),
 });
 ```
 
@@ -105,6 +116,14 @@ a block written through one product's renderer is accepted by every other. `layo
 around the body, and `layoutProps` is typed by it. Without one, the default layout takes
 `DefaultLayoutProps`: a hosted PNG logo at 2x with its alt text, and the footer lines in the send's
 locale.
+
+`render()` also takes `regions`: a `header` and a `footer`, each a list of blocks with its own
+`variables` and `variableTypes`. A region renders through the same blocks and rules as the body and
+never reads the body's values. A problem a region's block reports carries `region`. A layout receives
+both regions rendered, in `regions`; the default layout draws the header after the logo and the footer
+blocks above the footer lines. A layout that does not read `regions` draws no region blocks. A default
+text block in the footer draws 12px in the muted foreground, as the footer lines do, and does not grow
+on a phone; an override reads `ctx.region` to do the same.
 
 ### Level 3: a new block type
 
@@ -133,13 +152,14 @@ renderer is composed.
 
 A render reaches a value only through its `RenderContext`:
 
-| Call | Answers |
-| --- | --- |
-| `ctx.html(template)` | the template's text and every value, escaped: authored text is text, never a tag |
-| `ctx.markup(template)` | the template's own markup as written, every value escaped; the `html` block's arm and no other's |
-| `ctx.text(template)` | the template with every value printed as it is |
-| `ctx.href(template)` | `{ html, text }` for a template that is exactly one token declared `url` whose value starts `http:`, `https:` or `mailto:`; empty otherwise |
-| `ctx.lane(index)` | a lane-holding block's lane, rendered through the same renderer |
+| Call                   | Answers                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ctx.html(template)`   | the template's text and every value, escaped: authored text is text, never a tag                                                            |
+| `ctx.markup(template)` | the template's own markup as written, every value escaped; the `html` block's arm and no other's                                            |
+| `ctx.text(template)`   | the template with every value printed as it is                                                                                              |
+| `ctx.href(template)`   | `{ html, text }` for a template that is exactly one token declared `url` whose value starts `http:`, `https:` or `mailto:`; empty otherwise |
+| `ctx.lane(index)`      | a lane-holding block's lane, rendered through the same renderer                                                                             |
+| `ctx.region`           | `'header'`, `'footer'` or `'body'`: where the block renders                                                                                 |
 
 `RenderedBlock` has no optional field, so a block without a plain-text twin does not compile. A mail
 with no text alternative is filed as spam by a large share of receivers.
@@ -149,13 +169,13 @@ with no text alternative is filed as spam by a large share of receivers.
 A render never throws on stored content: malformed content degrades to empty, and what it filled with
 empty is reported in `problems`, once each.
 
-| `kind` | Reported when |
-| --- | --- |
-| `variable-missing` | a token the send did not fill |
-| `href-not-url-variable` | a link template that is not exactly one `url` token |
-| `href-scheme-refused` | a `url` value whose scheme is not `http:`, `https:` or `mailto:`, such as `javascript:` |
-| `unknown-block-type` | a stored block of a type this renderer does not know; the rest of the mail renders |
-| `block-nested-too-deep` | a lane-holding block stored inside a lane |
+| `kind`                  | Reported when                                                                           |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| `variable-missing`      | a token the send did not fill                                                           |
+| `href-not-url-variable` | a link template that is not exactly one `url` token                                     |
+| `href-scheme-refused`   | a `url` value whose scheme is not `http:`, `https:` or `mailto:`, such as `javascript:` |
+| `unknown-block-type`    | a stored block of a type this renderer does not know; the rest of the mail renders      |
+| `block-nested-too-deep` | a lane-holding block stored inside a lane                                               |
 
 What a problem means is the sender's decision: a sender can refuse the send, or send the blank and log.
 
@@ -163,8 +183,11 @@ What a problem means is the sender's decision: a sender can refuse the send, or 
 
 `checkEmailRenderer` renders every type a renderer knows from that type's `sample`, each value a piece
 of markup, and answers each rule a block or the layout broke: a value printed raw, an empty text arm on
-a block that holds text, a link not taken from a `url` variable, a render that threw. It does not check
-what a block looks like, which is the product's choice at level 2.
+a block that holds text, a link not taken from a `url` variable, a render that threw. Each sample renders
+once in the body and once in each region, and a rule broken in a region carries `region`. A custom layout
+that does not draw `regions` therefore fails `text-empty` once per region, header and footer, for every
+block that holds text: the region's text never reaches the output. It does not check what a block looks
+like, which is the product's choice at level 2.
 
 ```ts
 import { checkEmailRenderer } from '@zeroxsolutions/template/email/testing';

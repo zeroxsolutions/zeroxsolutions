@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { defineBlock, type EmailBlock, type RenderedBlock } from './block.js';
 import { FIXTURE_LAYOUT_PROPS, FIXTURE_THEME } from './fixtures.fixture.js';
 import type { DefaultLayoutProps } from './layout.js';
+import type { RegionInput } from './region.js';
 import { BlockTypeCollision, createEmailRenderer, sameBlockContent, type RenderEmailInput } from './renderer.js';
 import { EmailThemeInvalid } from './theme.js';
 
@@ -29,7 +30,12 @@ const itinerary = defineBlock({
   sample: { attributes: {}, content: { stops: ['{{from}}', 'Hoi An'] }, variableTypes: { from: 'string' } },
 });
 
-const paragraph = (id: string, text: string): EmailBlock => ({ id, type: 'paragraph', attributes: {}, content: { text } });
+const paragraph = (id: string, text: string): EmailBlock => ({
+  id,
+  type: 'paragraph',
+  attributes: {},
+  content: { text },
+});
 
 function input(
   blocks: readonly EmailBlock[],
@@ -81,9 +87,19 @@ describe('createEmailRenderer', () => {
   it("level 2: replaces one type's render and keeps its write check", () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
-      blocks: { button: ({ content }, ctx) => ({ html: `<tr><td data-own>${ctx.html(content.label)}</td></tr>`, text: 'own\n' }) },
+      blocks: {
+        button: ({ content }, ctx) => ({
+          html: `<tr><td data-own>${ctx.html(content.label)}</td></tr>`,
+          text: 'own\n',
+        }),
+      },
     });
-    const block: EmailBlock = { id: 'b1', type: 'button', attributes: {}, content: { label: 'Go', href: '{{verify_url}}' } };
+    const block: EmailBlock = {
+      id: 'b1',
+      type: 'button',
+      attributes: {},
+      content: { label: 'Go', href: '{{verify_url}}' },
+    };
     expect(renderer.render(input([block])).html).toContain('<td data-own>Go</td>');
     expect(renderer.contentOf('button', { label: 'Go' })).toBeNull();
   });
@@ -105,17 +121,25 @@ describe('createEmailRenderer', () => {
     expect(renderer.types).toContain('itinerary');
     expect(renderer.contentOf('itinerary', { stops: ['Hue'] })).toEqual({ stops: ['Hue'] });
     expect(renderer.contentOf('itinerary', { stops: [] })).toBeNull();
-    await expect(renderer.translateContent('itinerary', { stops: ['a'] }, async (s) => s.toUpperCase())).resolves.toEqual({
+    await expect(
+      renderer.translateContent('itinerary', { stops: ['a'] }, async (s) => s.toUpperCase()),
+    ).resolves.toEqual({
       stops: ['A'],
     });
-    const rendered = renderer.render(input([{ id: 'i1', type: 'itinerary', attributes: {}, content: { stops: ['Hue', 'Hoi An'] } }]));
+    const rendered = renderer.render(
+      input([{ id: 'i1', type: 'itinerary', attributes: {}, content: { stops: ['Hue', 'Hoi An'] } }]),
+    );
     expect(rendered.text).toContain('Hue -> Hoi An');
   });
 
   it('refuses an extra type that collides with a default or another extra', () => {
     const clash = defineBlock({ ...itinerary, type: 'paragraph' });
-    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [clash] })).toThrow(new BlockTypeCollision('paragraph'));
-    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [itinerary, itinerary] })).toThrow(BlockTypeCollision);
+    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [clash] })).toThrow(
+      new BlockTypeCollision('paragraph'),
+    );
+    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [itinerary, itinerary] })).toThrow(
+      BlockTypeCollision,
+    );
   });
 
   it('renders a columns block one level deep and skips one nested in a lane', () => {
@@ -142,7 +166,9 @@ describe('createEmailRenderer', () => {
 
   it('renders the rest of the mail around a type it does not know, and reports it', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
-    const rendered = renderer.render(input([paragraph('p1', 'kept'), { id: 'x1', type: 'poll', attributes: {}, content: {} }]));
+    const rendered = renderer.render(
+      input([paragraph('p1', 'kept'), { id: 'x1', type: 'poll', attributes: {}, content: {} }]),
+    );
     expect(rendered.text).toContain('kept');
     expect(rendered.problems).toEqual([{ blockId: 'x1', kind: 'unknown-block-type', name: 'poll' }]);
   });
@@ -156,7 +182,11 @@ describe('createEmailRenderer', () => {
   it('fills the subject and preheader on the text arm, and the layout escapes them', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
     const rendered = renderer.render(
-      input([], { subject: 'For {{name}} <3', preheader: 'Valid {{expiry}}', variables: { name: '<Mai>', expiry: '30 minutes' } }),
+      input([], {
+        subject: 'For {{name}} <3',
+        preheader: 'Valid {{expiry}}',
+        variables: { name: '<Mai>', expiry: '30 minutes' },
+      }),
     );
     expect(rendered.subject).toBe('For <Mai> <3');
     expect(rendered.preheader).toBe('Valid 30 minutes');
@@ -170,6 +200,146 @@ describe('createEmailRenderer', () => {
   it('answers null from a write check of a type it does not know', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
     expect(renderer.contentOf('poll' as 'paragraph', {})).toBeNull();
+  });
+
+  it('renders each region through the same blocks, with its own values', () => {
+    const { html, text } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi {{name}},')], {
+        regions: {
+          header: {
+            blocks: [paragraph('h1', 'Header for {{name}}')],
+            variables: { name: 'Header' },
+            variableTypes: { name: 'string' },
+          },
+          footer: {
+            blocks: [paragraph('f1', 'Sent to {{recipient}}')],
+            variables: { recipient: 'mai@x.test' },
+            variableTypes: { recipient: 'string' },
+          },
+        },
+      }),
+    );
+    expect(html).toContain('Header for Header');
+    expect(html).toContain('Hi Mai,');
+    expect(html).toContain('Sent to mai@x.test');
+    expect(html.indexOf('Header for Header')).toBeLessThan(html.indexOf('Hi Mai,'));
+    expect(html.indexOf('Hi Mai,')).toBeLessThan(html.indexOf('Sent to mai@x.test'));
+    expect(html.indexOf('Sent to mai@x.test')).toBeLessThan(html.indexOf('Example Company Limited'));
+    expect(text).toBe(
+      'Header for Header\n\nHi Mai,\n\nSent to mai@x.test\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
+    );
+  });
+
+  it("keeps the body and a region from reading each other's values", () => {
+    const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi {{recipient}}')], {
+        regions: {
+          footer: {
+            blocks: [paragraph('f1', 'Hi {{name}}')],
+            variables: { recipient: 'r' },
+            variableTypes: { recipient: 'string' },
+          },
+        },
+      }),
+    );
+    expect(problems).toEqual([
+      { blockId: 'b1', kind: 'variable-missing', name: 'recipient' },
+      { blockId: 'f1', kind: 'variable-missing', name: 'name', region: 'footer' },
+    ]);
+  });
+
+  it('reports one block id missing a value in the header and in the body as two problems, header first', () => {
+    const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('x', '{{gone}}')], {
+        regions: { header: { blocks: [paragraph('x', '{{gone}}')], variables: {}, variableTypes: {} } },
+      }),
+    );
+    expect(problems).toEqual([
+      { blockId: 'x', kind: 'variable-missing', name: 'gone', region: 'header' },
+      { blockId: 'x', kind: 'variable-missing', name: 'gone' },
+    ]);
+  });
+
+  it('renders a region of a shape it cannot read as empty, rather than throwing', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi')], {
+        regions: { footer: { blocks: 'nope' as unknown as EmailBlock[], variables: {}, variableTypes: {} } },
+      }),
+    );
+    expect(rendered.problems).toEqual([]);
+    expect(rendered.html).toContain('Hi');
+  });
+
+  it('renders a region that is not an object as empty, rather than throwing', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi')], { regions: { footer: null as unknown as RegionInput } }),
+    );
+    expect(rendered.problems).toEqual([]);
+    expect(rendered.html).toContain('Hi');
+  });
+
+  it('renders a region with no variables or variableTypes, rather than throwing', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi')], {
+        regions: { footer: { blocks: [paragraph('f1', 'Hi {{name}}')] } as unknown as RegionInput },
+      }),
+    );
+    expect(rendered.problems).toEqual([{ blockId: 'f1', kind: 'variable-missing', name: 'name', region: 'footer' }]);
+  });
+
+  it('tags an unknown type in a footer region', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([], {
+        regions: {
+          footer: {
+            blocks: [{ id: 'x1', type: 'poll', attributes: {}, content: {} }],
+            variables: {},
+            variableTypes: {},
+          },
+        },
+      }),
+    );
+    expect(rendered.problems).toEqual([{ blockId: 'x1', kind: 'unknown-block-type', name: 'poll', region: 'footer' }]);
+  });
+
+  it('tags a block nested too deep in a footer region', () => {
+    const inner: EmailBlock = {
+      id: 'c2',
+      type: 'columns',
+      attributes: { ratio: [1, 1] },
+      content: {},
+      lanes: [[paragraph('deep', 'deep')], []],
+    };
+    const outer: EmailBlock = {
+      id: 'c1',
+      type: 'columns',
+      attributes: { ratio: [1, 1] },
+      content: {},
+      lanes: [[paragraph('l', 'left')], [inner]],
+    };
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([], { regions: { footer: { blocks: [outer], variables: {}, variableTypes: {} } } }),
+    );
+    expect(rendered.problems).toContainEqual({ blockId: 'c2', kind: 'block-nested-too-deep', region: 'footer' });
+  });
+
+  it('hands a custom layout both regions, an absent one empty', () => {
+    const seen: string[] = [];
+    const renderer = createEmailRenderer<{ tag: string }>({
+      theme: FIXTURE_THEME,
+      layout: ({ body, regions }) => {
+        seen.push(regions.header.html, regions.footer.html);
+        return body;
+      },
+    });
+    const { html } = renderer.render({
+      ...input([paragraph('b1', 'Hi')]),
+      layoutProps: { tag: 'x' },
+      regions: { footer: { blocks: [paragraph('f1', 'Foot')], variables: {}, variableTypes: {} } },
+    });
+    expect(html).toContain('Hi');
+    expect(seen[0]).toBe('');
+    expect(seen[1]).toContain('Foot');
   });
 });
 

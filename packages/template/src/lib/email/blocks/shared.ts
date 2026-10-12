@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { NARROW } from '../narrow-screen.js';
+import type { Region } from '../region.js';
 import { fontStack, type EmailTheme } from '../theme.js';
 
 /** The longest text one block holds, a button's label and href, and the most items a list holds. */
@@ -24,9 +26,23 @@ export const spaceAfter = z.enum(SPACES).optional();
 /** The monospace list a code block sets its digits in, so each digit takes the same width. */
 const MONOSPACE = "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Courier New', monospace";
 
-/** Body text: 14px in the theme's font, in `color`, the theme's foreground unless a block names another. */
-export function textStyle(theme: EmailTheme, color: string = theme.colors.foreground): string {
-  return `font-family:${fontStack(theme)};font-size:14px;line-height:20px;color:${color};`;
+/**
+ * Text in `region`: 12px over 17px and muted in the footer, as the default layout's footer lines are, and
+ * 14px over 20px in the theme's foreground elsewhere. `color` overrides the region's default.
+ */
+export function textStyle(theme: EmailTheme, region: Region | 'body', color?: string): string {
+  const footer = region === 'footer';
+  const size = footer ? 'font-size:12px;line-height:17px;' : 'font-size:14px;line-height:20px;';
+  const fill = color ?? (footer ? theme.colors.mutedForeground : theme.colors.foreground);
+  return `font-family:${fontStack(theme)};${size}color:${fill};`;
+}
+
+/**
+ * The class attribute, with its leading space, that a phone grows text by; empty in the footer, whose text
+ * stays small on a phone as the footer lines do.
+ */
+export function textClassAttribute(region: Region | 'body'): string {
+  return region === 'footer' ? '' : ` class="${NARROW.text}"`;
 }
 
 export function monospaceStyle(): string {

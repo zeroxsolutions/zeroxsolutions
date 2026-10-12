@@ -3,9 +3,15 @@ import type { RenderedBlock } from './block.js';
 import { FIXTURE_LAYOUT_PROPS, FIXTURE_THEME } from './fixtures.fixture.js';
 import { defaultLayout, type DefaultLayoutProps, type LayoutInput } from './layout.js';
 
+const NO_REGIONS = {
+  header: { html: '', text: '' },
+  footer: { html: '', text: '' },
+} as const satisfies LayoutInput<DefaultLayoutProps>['regions'];
+
 function layout(overrides: Partial<LayoutInput<DefaultLayoutProps>> = {}): RenderedBlock {
   return defaultLayout({
     body: { html: '<tr><td>BODY</td></tr>', text: 'BODY\n\n' },
+    regions: NO_REGIONS,
     subject: 'Verify your email',
     preheader: '',
     locale: 'en',
@@ -73,5 +79,29 @@ describe('defaultLayout', () => {
     expect(html).toContain('class="zx-card"');
     expect(html).toContain('class="zx-outer"');
     expect(html).toContain('class="zx-inner"');
+  });
+
+  it('draws the header after the logo and the footer blocks above the footer lines', () => {
+    const { html, text } = layout({
+      regions: {
+        header: { html: '<tr><td>HEAD</td></tr>', text: 'HEAD\n\n' },
+        footer: { html: '<tr><td>FOOT</td></tr>', text: 'FOOT\n\n' },
+      },
+    });
+    expect(html.indexOf('logo@2x.png')).toBeLessThan(html.indexOf('HEAD'));
+    expect(html.indexOf('HEAD')).toBeLessThan(html.indexOf('BODY'));
+    expect(html.indexOf('BODY')).toBeLessThan(html.indexOf('FOOT'));
+    expect(html.indexOf('FOOT')).toBeLessThan(html.indexOf('Example Company Limited'));
+    expect(text).toBe(
+      'HEAD\n\nBODY\n\nFOOT\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
+    );
+  });
+
+  it('draws no blank lines for a header over an empty body', () => {
+    const { text } = layout({
+      body: { html: '', text: '' },
+      regions: { header: { html: '<tr><td>HEAD</td></tr>', text: 'HEAD\n\n' }, footer: { html: '', text: '' } },
+    });
+    expect(text).toBe('HEAD\n\nExample Company Limited, 1 Example Street.\nSent because you created an account.');
   });
 });

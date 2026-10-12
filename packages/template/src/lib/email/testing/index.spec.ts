@@ -6,14 +6,19 @@ import { checkEmailRenderer } from './index.js';
 
 describe('checkEmailRenderer', () => {
   it('passes the defaults', () => {
-    expect(checkEmailRenderer(createEmailRenderer({ theme: FIXTURE_THEME }), { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([]);
+    expect(
+      checkEmailRenderer(createEmailRenderer({ theme: FIXTURE_THEME }), { layoutProps: FIXTURE_LAYOUT_PROPS }),
+    ).toEqual([]);
   });
 
   it('fails a block that prints a value raw', () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
       blocks: {
-        paragraph: ({ content }, ctx) => ({ html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }),
+        paragraph: ({ content }, ctx) => ({
+          html: `<tr><td>${ctx.text(content.text)}</td></tr>`,
+          text: ctx.text(content.text),
+        }),
       },
     });
     expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({
@@ -27,7 +32,10 @@ describe('checkEmailRenderer', () => {
       theme: FIXTURE_THEME,
       blocks: { callout: ({ content }, ctx) => ({ html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: '' }) },
     });
-    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({ type: 'callout', problem: 'text-empty' });
+    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({
+      type: 'callout',
+      problem: 'text-empty',
+    });
   });
 
   it('fails a block that writes its own link', () => {
@@ -56,6 +64,8 @@ describe('checkEmailRenderer', () => {
     });
     expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([
       { type: 'code', problem: 'render-threw', detail: 'boom' },
+      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'header' },
+      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'footer' },
     ]);
   });
 
@@ -70,5 +80,54 @@ describe('checkEmailRenderer', () => {
     expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual(
       expect.objectContaining({ problem: 'value-unescaped' }),
     );
+  });
+
+  it('names the region an override breaks a rule in', () => {
+    const renderer = createEmailRenderer({
+      theme: FIXTURE_THEME,
+      blocks: {
+        paragraph: ({ content }, ctx) =>
+          ctx.region === 'footer'
+            ? { html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }
+            : { html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: ctx.text(content.text) },
+      },
+    });
+    const failures = checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS });
+    expect(failures).toContainEqual({ type: 'paragraph', problem: 'value-unescaped', region: 'footer' });
+    expect(failures).not.toContainEqual({ type: 'paragraph', problem: 'value-unescaped' });
+  });
+
+  it('names the region an override drops the text arm in', () => {
+    const renderer = createEmailRenderer({
+      theme: FIXTURE_THEME,
+      blocks: {
+        paragraph: ({ content }, ctx) =>
+          ctx.region === 'footer'
+            ? { html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: '' }
+            : { html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: ctx.text(content.text) },
+      },
+    });
+    const failures = checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS });
+    expect(failures).toContainEqual({ type: 'paragraph', problem: 'text-empty', region: 'footer' });
+    expect(failures).not.toContainEqual({ type: 'paragraph', problem: 'text-empty' });
+  });
+
+  it('names the region an override writes its own link in', () => {
+    const renderer = createEmailRenderer({
+      theme: FIXTURE_THEME,
+      blocks: {
+        paragraph: ({ content }, ctx) => ({
+          html: `<tr><td><a href="https://elsewhere.invalid/">${ctx.html(content.text)}</a></td></tr>`,
+          text: ctx.text(content.text),
+        }),
+      },
+    });
+    const failures = checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS });
+    expect(failures).toContainEqual({
+      type: 'paragraph',
+      problem: 'href-foreign',
+      detail: 'https://elsewhere.invalid/',
+      region: 'footer',
+    });
   });
 });

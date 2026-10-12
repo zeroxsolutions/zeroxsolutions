@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { defineBlock } from '../block.js';
-import { NARROW } from '../narrow-screen.js';
-import { align, blockText, LIST_MAX_ITEMS, readOr, row, spaceAfter, textStyle } from './shared.js';
+import { align, blockText, LIST_MAX_ITEMS, readOr, row, spaceAfter, textClassAttribute, textStyle } from './shared.js';
 
 const attributes = z.object({ align, spaceAfter }).strict();
 const content = z.object({ items: z.array(blockText).min(1).max(LIST_MAX_ITEMS) }).strict();
@@ -26,7 +25,13 @@ export const list = defineBlock({
   render({ attributes: a, content: c }, ctx) {
     const html = c.items.map((item) => `<li>${ctx.html(item)}</li>`).join('');
     const text = c.items.map((item) => `- ${ctx.text(item)}`).join('\n');
-    return { html: row(a, `<ul class="${NARROW.text}" style="margin:0;padding-left:20px;${textStyle(ctx.theme)}">${html}</ul>`), text: `${text}\n\n` };
+    return {
+      html: row(
+        a,
+        `<ul${textClassAttribute(ctx.region)} style="margin:0;padding-left:20px;${textStyle(ctx.theme, ctx.region)}">${html}</ul>`,
+      ),
+      text: `${text}\n\n`,
+    };
   },
   sample: { attributes: {}, content: { items: ['Day 1: {{place}}'] }, variableTypes: { place: 'string' } },
 });

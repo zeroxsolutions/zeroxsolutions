@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { RenderedBlock, RenderProblem } from '../block.js';
+import type { EmailBlock, RenderedBlock, RenderProblem } from '../block.js';
 import { createRenderContext, type RenderState } from '../context.js';
-import { FIXTURE_THEME } from '../fixtures.fixture.js';
+import { FIXTURE_LAYOUT_PROPS, FIXTURE_THEME } from '../fixtures.fixture.js';
+import { createEmailRenderer } from '../renderer.js';
 import { defaultBlocks, type DefaultBlockType } from './index.js';
 
 interface Rendered extends RenderedBlock {
@@ -19,17 +20,26 @@ function render(
   const problems: RenderProblem[] = [];
   const definition = defaultBlocks[type];
   const ctx = createRenderContext(
-    { theme: FIXTURE_THEME, locale: 'en', variables, variableTypes, problems },
+    { theme: FIXTURE_THEME, locale: 'en', variables, variableTypes, problems, region: 'body' },
     'b1',
     (index) => lanes[index] ?? { html: '', text: '' },
   );
-  const view = { id: 'b1', attributes: definition.readAttributes(attributes), content: definition.readContent(content) };
+  const view = {
+    id: 'b1',
+    attributes: definition.readAttributes(attributes),
+    content: definition.readContent(content),
+  };
   return { ...(definition.render as (v: typeof view, c: typeof ctx) => RenderedBlock)(view, ctx), problems };
 }
 
 describe('the default blocks', () => {
   it('print authored text in a text block as text, so no link or tag can be authored outside the html block', () => {
-    const { html } = render('paragraph', {}, { text: 'Prices < 100 <a href="{{name}}">x</a>' }, { name: 'javascript:alert(1)' });
+    const { html } = render(
+      'paragraph',
+      {},
+      { text: 'Prices < 100 <a href="{{name}}">x</a>' },
+      { name: 'javascript:alert(1)' },
+    );
     expect(html).toContain('Prices &lt; 100 &lt;a href=&quot;javascript:alert(1)&quot;&gt;x&lt;/a&gt;');
     expect(html).not.toContain('<a ');
   });
@@ -76,7 +86,13 @@ describe('the default blocks', () => {
   });
 
   it('stretch a full-width button', () => {
-    const { html } = render('button', { width: 'full' }, { label: 'Go', href: '{{u}}' }, { u: 'https://x.test' }, { u: 'url' });
+    const { html } = render(
+      'button',
+      { width: 'full' },
+      { label: 'Go', href: '{{u}}' },
+      { u: 'https://x.test' },
+      { u: 'url' },
+    );
     expect(html).toContain('display:block');
   });
 
@@ -186,7 +202,61 @@ describe('the default blocks', () => {
     expect(render('button', {}, { label: 'Go', href: '{{u}}' }, { u: 'https://x.test' }, { u: 'url' }).html).toContain(
       'class="zx-button"',
     );
-    const lanes = [{ html: '<tr><td>L</td></tr>', text: 'L\n' }, { html: '<tr><td>R</td></tr>', text: 'R\n' }];
+    const lanes = [
+      { html: '<tr><td>L</td></tr>', text: 'L\n' },
+      { html: '<tr><td>R</td></tr>', text: 'R\n' },
+    ];
     expect(render('columns', { ratio: [1, 1] }, {}, {}, {}, lanes).html.match(/class="zx-lane"/g)).toHaveLength(2);
+  });
+});
+
+describe('text in the footer region', () => {
+  const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
+  const footerHtml = (block: EmailBlock): string =>
+    renderer.render({
+      blocks: [],
+      subject: 's',
+      preheader: null,
+      locale: 'en',
+      variables: {},
+      variableTypes: {},
+      layoutProps: { ...FIXTURE_LAYOUT_PROPS, footer: [] },
+      regions: { footer: { blocks: [block], variables: {}, variableTypes: {} } },
+    }).html;
+
+  it.each([
+    { id: 'p', type: 'paragraph', attributes: {}, content: { text: 'Foot' } },
+    { id: 'l', type: 'list', attributes: {}, content: { items: ['Foot'] } },
+    { id: 'c', type: 'callout', attributes: {}, content: { text: 'Foot' } },
+  ])('draws a $type 12px over 17px in the muted foreground, with no phone resize', (block) => {
+    const html = footerHtml(block);
+    expect(html).toContain('font-size:12px;line-height:17px;color:#63636D;');
+    expect(html).not.toContain('class="zx-text"');
+  });
+
+  it('draws a paragraph in a footer lane at the footer size', () => {
+    const html = footerHtml({
+      id: 'cols',
+      type: 'columns',
+      attributes: { ratio: [1, 1] },
+      content: {},
+      lanes: [[{ id: 'a', type: 'paragraph', attributes: {}, content: { text: 'Left' } }], []],
+    });
+    expect(html).toContain('font-size:12px;line-height:17px;color:#63636D;');
+    expect(html).not.toContain('class="zx-text"');
+  });
+
+  it('keeps a muted paragraph muted in the body, at the body size', () => {
+    const html = renderer.render({
+      blocks: [{ id: 'p', type: 'paragraph', attributes: { tone: 'muted' }, content: { text: 'Body' } }],
+      subject: 's',
+      preheader: null,
+      locale: 'en',
+      variables: {},
+      variableTypes: {},
+      layoutProps: FIXTURE_LAYOUT_PROPS,
+    }).html;
+    expect(html).toContain('font-size:14px;line-height:20px;color:#63636D;');
+    expect(html).toContain('class="zx-text"');
   });
 });

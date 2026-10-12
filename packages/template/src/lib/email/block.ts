@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import type { VariableType } from '../variables/variable-type.js';
+import type { Region } from './region.js';
 import type { EmailTheme } from './theme.js';
 
 /**
@@ -34,12 +35,16 @@ export interface RenderProblem {
   readonly blockId: string | null;
   readonly kind: RenderProblemKind;
   readonly name?: string;
+  /** The region the block sits in; absent for the body, the subject and the preheader. */
+  readonly region?: Region;
 }
 
 /** The only way a block's text reaches either arm. */
 export interface RenderContext {
   readonly theme: EmailTheme;
   readonly locale: string;
+  /** Where the block renders, which decides the text size and colour a default block draws. */
+  readonly region: Region | 'body';
   /** The template's text and every value, escaped: authored text in a block is text, never markup. */
   html(template: string): string;
   /** The template's own markup as written, every value escaped: the `html` block's arm, and no other's. */

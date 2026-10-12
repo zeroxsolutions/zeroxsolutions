@@ -1,11 +1,14 @@
 import { escapeHtml } from '../variables/interpolate.js';
 import type { RenderedBlock } from './block.js';
 import { NARROW, NARROW_SCREEN_STYLE } from './narrow-screen.js';
+import type { Region } from './region.js';
 import { fontStack, type EmailTheme } from './theme.js';
 
 /** What a layout frames: the blocks already rendered, the inbox lines, and the product's own props. */
 export interface LayoutInput<Props> {
   readonly body: RenderedBlock;
+  /** Each region already rendered; empty where the render was given none. */
+  readonly regions: Readonly<Record<Region, RenderedBlock>>;
   readonly subject: string;
   /** Empty where the template has none. */
   readonly preheader: string;
@@ -28,7 +31,15 @@ export interface DefaultLayoutProps {
 const TABLE = 'role="presentation" cellpadding="0" cellspacing="0"';
 
 /** The design's mail frame: a bordered card, the logo top left, the blocks, then the footer lines under a rule. */
-export const defaultLayout: EmailLayout<DefaultLayoutProps> = ({ body, subject, preheader, locale, theme, props }) => {
+export const defaultLayout: EmailLayout<DefaultLayoutProps> = ({
+  body,
+  regions,
+  subject,
+  preheader,
+  locale,
+  theme,
+  props,
+}) => {
   const { colors, radius } = theme;
   const footer = props.footer
     .map(
@@ -52,13 +63,26 @@ export const defaultLayout: EmailLayout<DefaultLayoutProps> = ({ body, subject, 
     `<table ${TABLE} class="${NARROW.card}" style="width:100%;max-width:600px;background:${colors.background};border:1px solid ${colors.border};border-radius:${radius}px;">`,
     `<tr><td class="${NARROW.inner}" style="padding:16px;"><table ${TABLE} width="100%">`,
     `<tr><td style="padding:0 0 10px;">${logo}</td></tr>`,
+    regions.header.html,
     body.html,
-    `<tr><td style="padding:10px 0 0;border-top:1px solid ${colors.border};">${footer}</td></tr>`,
+    `<tr><td style="padding:10px 0 0;border-top:1px solid ${colors.border};">${
+      regions.footer.html === '' ? '' : `<table ${TABLE} width="100%">${regions.footer.html}</table>`
+    }${footer}</td></tr>`,
     '</table></td></tr></table>',
     '<!--[if mso]></td></tr></table><![endif]-->',
     '</td></tr></table>',
     '</body></html>',
   ].join('');
-  const text = [body.text.trim(), '', ...props.footer].join('\n').trim();
+  const headerText = regions.header.text.trim();
+  const bodyText = body.text.trim();
+  const footerText = regions.footer.text.trim();
+  const text = [
+    ...(headerText === '' ? [] : [headerText, '']),
+    ...(bodyText === '' ? [] : [bodyText, '']),
+    ...(footerText === '' ? [] : [footerText]),
+    ...props.footer,
+  ]
+    .join('\n')
+    .trim();
   return { html, text };
 };

@@ -13,6 +13,7 @@ export {
 } from './block.js';
 export { defaultBlocks, type DefaultBlocks, type DefaultBlockType } from './blocks/index.js';
 export { defaultLayout, type DefaultLayoutProps, type EmailLayout, type LayoutInput } from './layout.js';
+export { REGIONS, type Region, type RegionInput } from './region.js';
 export {
   BlockTypeCollision,
   createEmailRenderer,
