@@ -1,7 +1,7 @@
 import { escapeHtml } from '../variables/interpolate.js';
 import type { RenderedBlock } from './block.js';
-import type { Region } from './region.js';
 import { NARROW, NARROW_SCREEN_STYLE } from './narrow-screen.js';
+import type { Region } from './region.js';
 import { fontStack, type EmailTheme } from './theme.js';
 
 /** What a layout frames: the blocks already rendered, the inbox lines, and the product's own props. */
@@ -74,12 +74,12 @@ export const defaultLayout: EmailLayout<DefaultLayoutProps> = ({
     '</body></html>',
   ].join('');
   const headerText = regions.header.text.trim();
-  const footerBlocks = regions.footer.text.trim();
+  const bodyText = body.text.trim();
+  const footerText = regions.footer.text.trim();
   const text = [
     ...(headerText === '' ? [] : [headerText, '']),
-    body.text.trim(),
-    '',
-    ...(footerBlocks === '' ? [] : [footerBlocks]),
+    ...(bodyText === '' ? [] : [bodyText, '']),
+    ...(footerText === '' ? [] : [footerText]),
     ...props.footer,
   ]
     .join('\n')

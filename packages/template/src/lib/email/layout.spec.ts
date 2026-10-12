@@ -96,4 +96,12 @@ describe('defaultLayout', () => {
       'HEAD\n\nBODY\n\nFOOT\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
     );
   });
+
+  it('draws no blank lines for a header over an empty body', () => {
+    const { text } = layout({
+      body: { html: '', text: '' },
+      regions: { header: { html: '<tr><td>HEAD</td></tr>', text: 'HEAD\n\n' }, footer: { html: '', text: '' } },
+    });
+    expect(text).toBe('HEAD\n\nExample Company Limited, 1 Example Street.\nSent because you created an account.');
+  });
 });
