@@ -1,3 +1,31 @@
+## 0.2.0 (2026-10-12)
+
+### 🚀 Features
+
+- **template:** check a renderer's blocks in every region ([b574eb8](https://github.com/zeroxsolutions/zeroxsolutions/commit/b574eb8))
+- **template:** draw footer text small and muted, as the footer lines are ([e5996f0](https://github.com/zeroxsolutions/zeroxsolutions/commit/e5996f0))
+- ⚠️  **template:** render a header and a footer region around the body ([118a4c8](https://github.com/zeroxsolutions/zeroxsolutions/commit/118a4c8))
+
+### 🩹 Fixes
+
+- **template:** render a malformed region as empty instead of throwing ([b6553b0](https://github.com/zeroxsolutions/zeroxsolutions/commit/b6553b0))
+- **template:** drop an empty body from the default layout's text arm ([6532cb4](https://github.com/zeroxsolutions/zeroxsolutions/commit/6532cb4))
+
+### ⚠️  Breaking Changes
+
+- **template:** render a header and a footer region around the body  ([118a4c8](https://github.com/zeroxsolutions/zeroxsolutions/commit/118a4c8))
+  `LayoutInput` gains a required `regions`, and `RenderContext` a
+  required `region`. Code that builds either one must add it. A custom `EmailLayout`
+  draws no region blocks until it reads `regions`. A render with no regions answers
+  the same mail as before.
+- **template:** document the per-region text-empty report ([ed16045](https://github.com/zeroxsolutions/zeroxsolutions/commit/ed16045))
+  `checkEmailRenderer` reports `text-empty` per region for a layout that does not draw regions.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- luongvantuit
+
 ## 0.1.2 (2026-10-06)
 
 ### 🚀 Features
