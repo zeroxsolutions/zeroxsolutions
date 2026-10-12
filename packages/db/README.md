@@ -178,8 +178,9 @@ await db.transaction(async (tx) => {
 import { BaseViewRepository } from '@zeroxsolutions/db/postgres';
 import { userSummaryView } from './views';
 
-export class UserSummaryViewRepository extends BaseViewRepository<typeof userSummaryView> {
-  constructor(db: PostgresJsDatabase) {
+// The same schema-typed client the service's table repositories take.
+export class UserSummaryViewRepository extends BaseViewRepository<typeof userSummaryView, typeof schema> {
+  constructor(db: PostgresJsDatabase<typeof schema>) {
     super(db, userSummaryView);
   }
 }

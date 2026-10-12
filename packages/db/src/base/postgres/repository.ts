@@ -453,11 +453,11 @@ export abstract class BaseViewRepository<
 > implements IBaseViewRepository<ViewTable, TSchema>
 {
   constructor(
-    protected db: PostgresJsDatabase,
+    protected db: PostgresJsDatabase<TSchema>,
     protected viewTable: ViewTable,
   ) {}
 
-  protected getExecutor(tx?: Transaction<TSchema>): Executor {
+  protected getExecutor(tx?: Transaction<TSchema>): Executor<TSchema> {
     const executor = tx ?? this.db;
     if (!executor) throw new Error('Database executor is not available');
     return executor;
