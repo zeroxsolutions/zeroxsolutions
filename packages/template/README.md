@@ -121,9 +121,9 @@ locale.
 `variables` and `variableTypes`. A region renders through the same blocks and rules as the body and
 never reads the body's values. A problem a region's block reports carries `region`. A layout receives
 both regions rendered, in `regions`; the default layout draws the header after the logo and the footer
-blocks above the footer lines. A layout that does not read `regions` draws no region blocks. A default text block in the footer draws 12px in the
-muted foreground, as the footer lines do, and does not grow on a phone; an override reads
-`ctx.region` to do the same.
+blocks above the footer lines. A layout that does not read `regions` draws no region blocks. A default
+text block in the footer draws 12px in the muted foreground, as the footer lines do, and does not grow
+on a phone; an override reads `ctx.region` to do the same.
 
 ### Level 3: a new block type
 
@@ -183,9 +183,11 @@ What a problem means is the sender's decision: a sender can refuse the send, or 
 
 `checkEmailRenderer` renders every type a renderer knows from that type's `sample`, each value a piece
 of markup, and answers each rule a block or the layout broke: a value printed raw, an empty text arm on
-a block that holds text, a link not taken from a `url` variable, a render that threw. Each sample renders once in
-the body and once in each region, and a rule broken in a region carries `region`. It does not check
-what a block looks like, which is the product's choice at level 2.
+a block that holds text, a link not taken from a `url` variable, a render that threw. Each sample renders
+once in the body and once in each region, and a rule broken in a region carries `region`. A custom layout
+that does not draw `regions` therefore fails `text-empty` once per region, header and footer, for every
+block that holds text: the region's text never reaches the output. It does not check what a block looks
+like, which is the product's choice at level 2.
 
 ```ts
 import { checkEmailRenderer } from '@zeroxsolutions/template/email/testing';

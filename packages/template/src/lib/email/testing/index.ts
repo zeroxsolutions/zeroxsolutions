@@ -25,7 +25,8 @@ function sampleTokens(content: unknown, lanes: readonly (readonly EmailBlock[])[
 /**
  * What a renderer gets wrong that a product cannot see in its own mail: a value printed raw, a block with no
  * text twin, a link not taken from a url variable, a render that throws. It renders every type the renderer
- * knows from that type's sample, once in the body and once in each region, each value a piece of markup, and answers each rule broken; `[]` conforms.
+ * knows from that type's sample, once in the body and once in each region, each value a piece of markup, and
+ * answers each rule broken; `[]` conforms.
  * What a block looks like is not checked: that is the product's at level 2.
  */
 export function checkEmailRenderer<Type extends string, Props>(
