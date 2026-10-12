@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { defineBlock, type EmailBlock, type RenderedBlock } from './block.js';
 import { FIXTURE_LAYOUT_PROPS, FIXTURE_THEME } from './fixtures.fixture.js';
 import type { DefaultLayoutProps } from './layout.js';
+import type { RegionInput } from './region.js';
 import { BlockTypeCollision, createEmailRenderer, sameBlockContent, type RenderEmailInput } from './renderer.js';
 import { EmailThemeInvalid } from './theme.js';
 
@@ -267,6 +268,59 @@ describe('createEmailRenderer', () => {
     );
     expect(rendered.problems).toEqual([]);
     expect(rendered.html).toContain('Hi');
+  });
+
+  it('renders a region that is not an object as empty, rather than throwing', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi')], { regions: { footer: null as unknown as RegionInput } }),
+    );
+    expect(rendered.problems).toEqual([]);
+    expect(rendered.html).toContain('Hi');
+  });
+
+  it('renders a region with no variables or variableTypes, rather than throwing', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([paragraph('b1', 'Hi')], {
+        regions: { footer: { blocks: [paragraph('f1', 'Hi {{name}}')] } as unknown as RegionInput },
+      }),
+    );
+    expect(rendered.problems).toEqual([{ blockId: 'f1', kind: 'variable-missing', name: 'name', region: 'footer' }]);
+  });
+
+  it('tags an unknown type in a footer region', () => {
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([], {
+        regions: {
+          footer: {
+            blocks: [{ id: 'x1', type: 'poll', attributes: {}, content: {} }],
+            variables: {},
+            variableTypes: {},
+          },
+        },
+      }),
+    );
+    expect(rendered.problems).toEqual([{ blockId: 'x1', kind: 'unknown-block-type', name: 'poll', region: 'footer' }]);
+  });
+
+  it('tags a block nested too deep in a footer region', () => {
+    const inner: EmailBlock = {
+      id: 'c2',
+      type: 'columns',
+      attributes: { ratio: [1, 1] },
+      content: {},
+      lanes: [[paragraph('deep', 'deep')], []],
+    };
+    const outer: EmailBlock = {
+      id: 'c1',
+      type: 'columns',
+      attributes: { ratio: [1, 1] },
+      content: {},
+      lanes: [[paragraph('l', 'left')], [inner]],
+    };
+    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+      input([], { regions: { footer: { blocks: [outer], variables: {}, variableTypes: {} } } }),
+    );
+    expect(rendered.problems).toContainEqual({ blockId: 'c2', kind: 'block-nested-too-deep', region: 'footer' });
   });
 
   it('hands a custom layout both regions, an absent one empty', () => {

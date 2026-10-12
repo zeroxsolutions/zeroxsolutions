@@ -3,8 +3,8 @@ import type { Variables } from '../variables/variables.js';
 import type { BlockDefinition, BlockRenderer, BlockSample, EmailBlock, RenderedBlock, RenderProblem } from './block.js';
 import { defaultBlocks, type DefaultBlocks, type DefaultBlockType } from './blocks/index.js';
 import { createRenderContext, type RenderState } from './context.js';
-import type { Region, RegionInput } from './region.js';
 import { defaultLayout, type DefaultLayoutProps, type EmailLayout } from './layout.js';
+import type { Region, RegionInput } from './region.js';
 import { assertEmailTheme, type EmailTheme } from './theme.js';
 
 /** Two definitions of one block type handed to one renderer. */
@@ -167,18 +167,20 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
         region: 'body',
       };
       const renderRegion = (region: Region): RenderedBlock => {
-        const given = input.regions?.[region];
-        if (given === undefined) return EMPTY;
+        // Stored JSON is read, not trusted: a region that is not an object renders as empty.
+        const given: unknown = input.regions?.[region];
+        if (typeof given !== 'object' || given === null) return EMPTY;
+        const { blocks, variables, variableTypes } = given as Partial<RegionInput>;
         return renderList(
           {
             theme,
             locale: input.locale,
-            variables: given.variables,
-            variableTypes: given.variableTypes,
+            variables: variables ?? {},
+            variableTypes: variableTypes ?? {},
             problems,
             region,
           },
-          given.blocks,
+          blocks,
           false,
         );
       };
