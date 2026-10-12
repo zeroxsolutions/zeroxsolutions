@@ -243,6 +243,7 @@ describe('text in the footer region', () => {
       lanes: [[{ id: 'a', type: 'paragraph', attributes: {}, content: { text: 'Left' } }], []],
     });
     expect(html).toContain('font-size:12px;line-height:17px;color:#63636D;');
+    expect(html).not.toContain('class="zx-text"');
   });
 
   it('keeps a muted paragraph muted in the body, at the body size', () => {
