@@ -1,3 +1,14 @@
+## 9.3.5 (2026-10-12)
+
+### 🩹 Fixes
+
+- **db:** let a view repository take the schema-typed client ([7a0621b](https://github.com/zeroxsolutions/zeroxsolutions/commit/7a0621b))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- luongvantuit
+
 ## 9.3.4 (2026-10-07)
 
 ### 🩹 Fixes
