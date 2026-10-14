@@ -39,6 +39,7 @@ declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
 | `@zeroxsolutions/db/d1`  | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types |
 | `@zeroxsolutions/db/utils` | Filter and order builders, `TableQuery` and the relational-read builder, the field-whitelist guard, the filter-value schema + operator enum, omit masks, pagination constants |
 | `@zeroxsolutions/db/testing` | A throwaway Postgres container carrying your schema, on the engine you name, plus the container timeout and a fake uuid v7 |
+| `@zeroxsolutions/db/containers` | The forced remove that tears down a container you started yourself |
 
 ---
 
@@ -524,6 +525,25 @@ typecheck failure rather than a suite that quietly passed on a major you do not 
 | `startDisposablePostgres(schema, image)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it, the `connectionString` it dialled, and the `stop()` that tears it down. A server `WARNING` prints as one line on `console.warn`; lower severities are dropped |
 | `CONTAINER_TIMEOUT_MS` | 180s, for the hook that starts a container: an image pull on a cold machine outruns vitest's 5s default |
 | `fakeUuidV7` | Random bits in a v7 layout: it passes a v7 check, and is not time-ordered like a minted id |
+
+### A container you started yourself
+
+A global setup that starts its own container, to migrate a template or several databases, tears it down
+with `removeContainer` from `@zeroxsolutions/db/containers`, not with the container's `stop()`:
+
+```ts
+import { removeContainer } from '@zeroxsolutions/db/containers';
+
+const container = await new PostgreSqlContainer(image).start();
+// ...
+return () => removeContainer(container);
+```
+
+`stop()` sends a stop and then a separate remove, and on a loaded host the daemon answers that remove
+with 409 "container is running", failing a suite whose every case passed. `removeContainer` is one forced
+remove, volumes included, and it is what `startDisposablePostgres`'s `stop()` calls. It rejects for a
+container the daemon no longer knows, so a teardown that runs twice shows. This subpath imports nothing
+but `@testcontainers/postgresql`, so an e2e project that installs no `drizzle-kit` can use it.
 
 ---
 
