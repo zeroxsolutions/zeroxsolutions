@@ -1,3 +1,14 @@
+## 9.4.0 (2026-10-14)
+
+### 🚀 Features
+
+- **db:** export the forced container remove from its own subpath ([fade0ea](https://github.com/zeroxsolutions/zeroxsolutions/commit/fade0ea))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 9.3.5 (2026-10-12)
 
 ### 🩹 Fixes
