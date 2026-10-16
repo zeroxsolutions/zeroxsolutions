@@ -1,3 +1,14 @@
+## 0.4.4 (2026-10-16)
+
+### 🩹 Fixes
+
+- **typeid:** report a wrong prefix once, not twice ([c303244](https://github.com/zeroxsolutions/zeroxsolutions/commit/c303244))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- luongvantuit
+
 ## 0.4.3 (2026-09-16)
 
 This was a version bump only for @zeroxsolutions/typeid to align it with other projects, there were no code changes.
