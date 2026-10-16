@@ -1,3 +1,14 @@
+## 9.5.0 (2026-10-16)
+
+### 🚀 Features
+
+- **db:** index the outbox's unpublished rows alone, by type and by time ([6f9dc0b](https://github.com/zeroxsolutions/zeroxsolutions/commit/6f9dc0b))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 9.4.0 (2026-10-14)
 
 ### 🚀 Features
