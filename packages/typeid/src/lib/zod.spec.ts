@@ -26,6 +26,14 @@ describe('z.uuid().typeid()', () => {
     expect(z.uuid().typeid('user').safeParse(encode('wksp', UUID)).success).toBe(false);
   });
 
+  // One cause, one issue: a form listing every issue at a path would show the same mistake twice.
+  it.each([
+    ['a mismatched prefix', encode('wksp', UUID)],
+    ['a malformed id', 'not-a-typeid'],
+  ])('reports %s once', (_, input) => {
+    expect(z.uuid().typeid('user').safeParse(input).error?.issues).toHaveLength(1);
+  });
+
   // A well-formed prefix with a suffix that is no base32 uuid: the prefix check alone would pass it.
   it('fails a valid prefix carrying a suffix that decodes to nothing', () => {
     expect(z.uuid().typeid('user').safeParse('user_notavalidsuffix').success).toBe(false);

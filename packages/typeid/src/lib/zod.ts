@@ -7,12 +7,13 @@ import { decode, encode, tryDecode } from './codec.js';
  * `prefix` is interpolated into the pattern unescaped because the TypeID spec restricts a prefix to
  * lowercase ASCII and `_`, so it carries no regex metacharacter. The regex and the refinement together
  * are what keep `decode`'s throw unreachable: in zod@4.3.6 a codec transform that throws escapes
- * `safeParse` rather than failing it (measured 2026-08-28 by removing both).
+ * `safeParse` rather than failing it (measured 2026-08-28 by removing both). The regex aborts, so an
+ * id whose prefix is wrong reports that once rather than failing the refinement too.
  */
 function typeIdCodec<const P extends string>(prefix: P, uuid: z.ZodUUID): z.ZodCodec<z.ZodString, z.ZodUUID> {
   const wire = z
     .string()
-    .regex(new RegExp(`^${prefix}_`))
+    .regex(new RegExp(`^${prefix}_`), { abort: true })
     .refine((value) => tryDecode(prefix, value).ok, {
       message: `Invalid TypeID (expected prefix "${prefix}")`,
     });
