@@ -1,3 +1,27 @@
+# 10.0.0 (2026-10-18)
+
+### 🚀 Features
+
+- ⚠️ **db:** split the base repository as spring data does over a neutral read ([2b6fdba](https://github.com/zeroxsolutions/zeroxsolutions/commit/2b6fdba))
+
+### ⚠️ Breaking Changes
+
+- **db:** split the base repository as spring data does over a neutral read ([2b6fdba](https://github.com/zeroxsolutions/zeroxsolutions/commit/2b6fdba))
+  `findOne`, `findAll(where)`, `findAllAndCount(where)`,
+  `count(where)`, `exists`, `update`, `delete`, `softDelete` and `nullifyBy`
+  are no longer public; reads take `read`, `filter`, `orderBy`, `limit` and
+  `offset` in place of `fields`, `include`, `with`, `sort` and `filter`, have no
+  `tx` and no default page window; `TableQuery`, `assertQueryableFields`,
+  `buildFilterConditions`, `buildOrderBy`, the filter resolvers,
+  `relationshipsOf` (now `relationsOf`) and the page-size constants are gone;
+  `BaseRepository` takes `READS` as its fourth argument and
+  `BaseViewRepository` its key columns as its third.
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 9.5.0 (2026-10-16)
 
 ### 🚀 Features
@@ -107,11 +131,11 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 
 ### 🩹 Fixes
 
-- ⚠️  **db:** take zod and drizzle-orm from the host, not a second copy ([128a772](https://github.com/zeroxsolutions/zeroxsolutions/commit/128a772))
+- ⚠️ **db:** take zod and drizzle-orm from the host, not a second copy ([128a772](https://github.com/zeroxsolutions/zeroxsolutions/commit/128a772))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **db:** take zod and drizzle-orm from the host, not a second copy  ([128a772](https://github.com/zeroxsolutions/zeroxsolutions/commit/128a772))
+- **db:** take zod and drizzle-orm from the host, not a second copy ([128a772](https://github.com/zeroxsolutions/zeroxsolutions/commit/128a772))
   `zod` and `drizzle-orm` are peer dependencies now. A consumer
   already installing both is unaffected; one that relied on db to drag them in
   must declare them itself.
@@ -129,11 +153,11 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 
 ### 🚀 Features
 
-- ⚠️  **db:** load a read's fieldsets and include paths off the schema ([90cbd8c](https://github.com/zeroxsolutions/zeroxsolutions/commit/90cbd8c))
+- ⚠️ **db:** load a read's fieldsets and include paths off the schema ([90cbd8c](https://github.com/zeroxsolutions/zeroxsolutions/commit/90cbd8c))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **db:** load a read's fieldsets and include paths off the schema  ([90cbd8c](https://github.com/zeroxsolutions/zeroxsolutions/commit/90cbd8c))
+- **db:** load a read's fieldsets and include paths off the schema ([90cbd8c](https://github.com/zeroxsolutions/zeroxsolutions/commit/90cbd8c))
   `include` and `fields` are typed by `TableQuery`, so an
   unguarded `string[]` no longer compiles where the schema generics are given;
   `buildRelationalWith` is replaced by `buildRelationalRead`; the view
@@ -153,14 +177,14 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 
 ### 🩹 Fixes
 
-- ⚠️  **db:** the audit columns store an instant, not a wall clock ([8760d45](https://github.com/zeroxsolutions/zeroxsolutions/commit/8760d45))
+- ⚠️ **db:** the audit columns store an instant, not a wall clock ([8760d45](https://github.com/zeroxsolutions/zeroxsolutions/commit/8760d45))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **db:** the audit columns store an instant, not a wall clock  ([8760d45](https://github.com/zeroxsolutions/zeroxsolutions/commit/8760d45))
+- **db:** the audit columns store an instant, not a wall clock ([8760d45](https://github.com/zeroxsolutions/zeroxsolutions/commit/8760d45))
   every Postgres consumer must run `drizzle:generate` and apply the
   migration it emits. Read that SQL before committing it: a bare `ALTER COLUMN ... SET DATA
-  TYPE timestamptz` reinterprets existing values in the session's time zone, so a store
+TYPE timestamptz` reinterprets existing values in the session's time zone, so a store
   holding rows needs `USING <column> AT TIME ZONE 'UTC'` written explicitly rather than the
   server default. A consumer that bumps without migrating keeps its old columns and gets the
   new type only on tables it creates afterwards, which is the state this is worth a major to
@@ -184,11 +208,11 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 
 ### 💅 Refactors
 
-- ⚠️  **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+- ⚠️ **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **query,response,server:** one wire spelling, flat exports  ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+- **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
   `@zeroxsolutions/response/http`, `@zeroxsolutions/query/http`
   and `@zeroxsolutions/server/hono/http` are gone, and the surviving `/jsonapi`
   and `/hono` subpaths move to the package root. Every import drops its subpath.
@@ -223,11 +247,11 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 
 ### 🚀 Features
 
-- ⚠️  **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+- ⚠️ **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **db:** let each table declare its own id column  ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+- **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
   `baseTable` is removed - take `idColumn` and spread
   `timestamps`. `defaultIndexedBaseColumns` is now `timestampIndexes` and
   `BaseTableShape` is `TimestampColumns`; both were named for the removed concept.
@@ -373,11 +397,11 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 
 ### 🚀 Features
 
-- ⚠️  **db:** speak the wire's query vocabulary, and only it ([12801f0](https://github.com/zeroxsolutions/zeroxsolutions/commit/12801f0))
+- ⚠️ **db:** speak the wire's query vocabulary, and only it ([12801f0](https://github.com/zeroxsolutions/zeroxsolutions/commit/12801f0))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **db:** speak the wire's query vocabulary, and only it  ([12801f0](https://github.com/zeroxsolutions/zeroxsolutions/commit/12801f0))
+- **db:** speak the wire's query vocabulary, and only it ([12801f0](https://github.com/zeroxsolutions/zeroxsolutions/commit/12801f0))
   `FindAllOptions.orderBy` is now `sort` and `FilterQuery.filters`
   is now `filter`, in both the Postgres and D1 dialects. `baseQuerySchema`,
   `BaseQuery`, `OrderByValue` and `orderByValueSchema` are removed; a sort clause
@@ -439,11 +463,11 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 ### 🚀 Features
 
 - **db:** hold FilterNode to the wire package's FilterTree at typecheck ([fb2a9a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/fb2a9a6))
-- ⚠️  **db:** carry filters as a tree and refuse an inapplicable one ([1706c52](https://github.com/zeroxsolutions/zeroxsolutions/commit/1706c52))
+- ⚠️ **db:** carry filters as a tree and refuse an inapplicable one ([1706c52](https://github.com/zeroxsolutions/zeroxsolutions/commit/1706c52))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **db:** carry filters as a tree and refuse an inapplicable one  ([1706c52](https://github.com/zeroxsolutions/zeroxsolutions/commit/1706c52))
+- **db:** carry filters as a tree and refuse an inapplicable one ([1706c52](https://github.com/zeroxsolutions/zeroxsolutions/commit/1706c52))
   `buildFilterConditions` takes one options object;
   `filters` is a `FilterNode[]` tree; `baseQuerySchema` validates decoded
   objects and has no `search`; `serializeQuery` is removed - rendering the

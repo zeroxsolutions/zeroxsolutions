@@ -1,3 +1,7 @@
+## 0.0.11 (2026-10-18)
+
+This was a version bump only for @zeroxsolutions/routing to align it with other projects, there were no code changes.
+
 ## 0.0.9 (2026-10-03)
 
 ### 🩹 Fixes
@@ -69,11 +73,11 @@ This was a version bump only for @zeroxsolutions/routing to align it with other 
 
 ### 🚀 Features
 
-- ⚠️  add JSON:API v1.1 toolkit and routing lib, dissolve common ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
+- ⚠️ add JSON:API v1.1 toolkit and routing lib, dissolve common ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- add JSON:API v1.1 toolkit and routing lib, dissolve common  ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
+- add JSON:API v1.1 toolkit and routing lib, dissolve common ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
   @zeroxsolutions/common is removed. Its error/response
   schemas move to @zeroxsolutions/jsonapi; its path/is-match helpers move to
   @zeroxsolutions/routing.
