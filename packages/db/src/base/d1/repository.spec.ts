@@ -111,6 +111,12 @@ describe('a D1 filter, order and count', () => {
     expect([page.map((book) => book.id), total]).toEqual([['b2'], 1]);
   });
 
+  it('counts every match whatever page window the page takes', async () => {
+    const byAuthor = [{ field: 'author', operator: 'equals', value: 'a1' }] as const;
+    const [page, total] = await books.findAllAndCount({ filter: byAuthor, read: { columns: [] }, limit: 1, offset: 1 });
+    expect([page.map((book) => book.id), total]).toEqual([['b2'], 2]);
+  });
+
   it('filters a relationship by the id of the row it points at, inside a named finder', async () => {
     const page = await books.findAllByAuthorId('a1', { read: { columns: [] } });
     expect(page.map((book) => book.id)).toEqual(['b1', 'b2']);

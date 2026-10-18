@@ -286,6 +286,11 @@ describe('a filter and an order reach SQL through the base finder alone', () => 
     expect([page.map((book) => book.id), total]).toEqual([['b2'], 1]);
     await expect(books.count({ filter: [{ field: 'title', operator: 'equals', value: 'Tied' }] })).resolves.toBe(2);
   });
+
+  it('counts every match whatever page window the page takes', async () => {
+    const [page, total] = await books.findAllAndCountByAuthorId('a1', { read: { columns: [] }, limit: 1, offset: 1 });
+    expect([page.map((book) => book.id), total]).toEqual([['b2'], 2]);
+  });
 });
 
 describe('the reads keyed by id', () => {
