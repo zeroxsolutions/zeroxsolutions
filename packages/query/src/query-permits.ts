@@ -4,6 +4,9 @@ import type { FilterTreeBounds } from './filter.js';
 /** The page size a permit list with no `maxLimit` is capped at, by the parser and in the published schema. */
 export const DEFAULT_MAX_LIMIT = 100;
 
+/** The page size a permit list with no `defaultLimit` reads, by the parser and in the published schema. */
+export const DEFAULT_LIMIT = 20;
+
 /** Defaults and caps applied when resolving a page window. */
 export interface PaginationBounds {
   defaultLimit?: number;
@@ -37,6 +40,37 @@ export interface DeclaredFilter<Op extends string = string> extends FilterableFi
 }
 
 /**
+ * What a computed attribute is computed from: the columns and the relations a read loads for it, whatever fieldset the
+ * client sent. A relation given no `columns` loads whatever else asks of it, and every column where nothing does.
+ */
+export interface ComputedRead {
+  columns?: readonly string[];
+  relations?: Readonly<Record<string, ComputedRead>>;
+}
+
+/**
+ * A relation of a resource as its store declares it: the type its fieldset is keyed by, the key that is its linkage,
+ * and its own relations, for a path walked further in.
+ */
+export interface RelationTarget {
+  readonly type: string;
+  readonly primaryKey: readonly string[];
+  readonly relations: Readonly<Record<string, RelationTarget>>;
+}
+
+/**
+ * The computed names of one type: listed, where only the guard and the document read them, or each mapped to the read
+ * it is computed from, where the service that loads the rows declares them.
+ */
+export type ComputedFields = readonly string[] | Readonly<Record<string, ComputedRead>>;
+
+/** The names a {@link ComputedFields} entry computes, whichever way it was declared. */
+export function computedNames(computed: ComputedFields | undefined): readonly string[] {
+  if (computed === undefined) return [];
+  return Array.isArray(computed) ? computed : Object.keys(computed);
+}
+
+/**
  * What a client may address on a READ-ONE - the two families that shape one document, never how a client writes them
  * down, so this declaration outlives any change to the spelling.
  *
@@ -51,11 +85,20 @@ export interface ResourceQueryPermits {
   fields?: Readonly<Record<string, readonly string[]>>;
   /**
    * Fields per type that the endpoint computes on every read rather than selects - a client may name them in a
-   * fieldset, and the guarded query never carries them.
+   * fieldset, and the guarded query never carries them. Mapped to a {@link ComputedRead}, each loads that read.
    */
-  computed?: Readonly<Record<string, readonly string[]>>;
+  computed?: Readonly<Record<string, ComputedFields>>;
   /** Relationship paths a client may include. Each included resource is its own authorization decision. */
   include?: readonly string[];
+  /** The type the read starts from, whose fieldset its root columns come from. */
+  type?: string;
+  /** The root type's relations, each with the type it reaches, as the store declares them. */
+  relationships?: Readonly<Record<string, RelationTarget>>;
+  /**
+   * Relations per type published as an attribute rather than a relationship: they load the columns their own type's
+   * fieldset names, with no linkage, and are never included.
+   */
+  facets?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**

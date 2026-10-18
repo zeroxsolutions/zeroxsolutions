@@ -1,16 +1,12 @@
-import type {
-  Column,
-  SQL} from 'drizzle-orm';
+import type { Column, SQL } from 'drizzle-orm';
 import {
   and,
   asc,
   desc,
   eq,
-  getTableColumns,
   gt,
   gte,
   inArray,
-  is,
   isNotNull,
   isNull,
   lt,
@@ -19,12 +15,9 @@ import {
   notBetween,
   notInArray,
   or,
-  sql
+  sql,
 } from 'drizzle-orm';
-import type { FilterableOf, FilterTree, FilterTreeGroup, SortField } from '@zeroxsolutions/query';
-import type { TableConfig as PgTableConfig } from 'drizzle-orm/pg-core';
-import { PgTable } from 'drizzle-orm/pg-core';
-import type { SQLiteTable, TableConfig as SQLiteTableConfig } from 'drizzle-orm/sqlite-core';
+import type { FilterTree, FilterTreeGroup } from '@zeroxsolutions/query';
 import { z } from 'zod';
 
 /** The 15 comparison operators a filter clause may use; `filterOperatorSchema.enum.<op>` names one. */
@@ -98,10 +91,7 @@ export const filterGroupSchema: z.ZodType<FilterGroup> = z.object({
 });
 
 /** A filter tree node: {@link filterValueSchema} or {@link filterGroupSchema}. */
-export const filterNodeSchema: z.ZodType<FilterNode> = z.union([
-  filterValueSchema,
-  filterGroupSchema,
-]);
+export const filterNodeSchema: z.ZodType<FilterNode> = z.union([filterValueSchema, filterGroupSchema]);
 
 /** Whether a node joins children rather than comparing a field. */
 export function isFilterGroup(node: FilterNode): node is FilterGroup {
@@ -113,15 +103,6 @@ export type FilterOperator = z.infer<typeof filterOperatorSchema>;
 /** A parsed filter clause, inferred from {@link filterValueSchema}. */
 export type FilterValue = z.infer<typeof filterValueSchema>;
 
-/**
- * The `filter`/`sort` fields a listable entity permits, keyed to its row (`$inferSelect`) type so a
- * renamed or removed column fails typecheck at the whitelist instead of silently going stale.
- */
-export interface QueryableFields<TSelect> {
-  filterable: readonly (keyof TSelect & string)[];
-  sortable: readonly (keyof TSelect & string)[];
-}
-
 /** Turns a string into a `Date` for a column drizzle types as `date`; anything else passes through. */
 function coerceForColumn(column: Column, value: unknown): unknown {
   if (column.dataType === 'date' && typeof value === 'string') {
@@ -131,12 +112,9 @@ function coerceForColumn(column: Column, value: unknown): unknown {
   return value;
 }
 
-/** Any table this toolkit builds conditions against. */
-export type FilterableTable = PgTable<PgTableConfig> | SQLiteTable<SQLiteTableConfig>;
-
 /**
- * A `filter` or `sort` named a field the table does not hold. Raised rather than skipped: skipping a
- * condition widens the result and skipping a sort reorders it, both answering a question nobody asked.
+ * A `filter` or an `orderBy` named a field the table does not hold. Raised rather than skipped: skipping a condition
+ * widens the result and skipping an order reorders it, both answering a question nobody asked.
  */
 export class UnknownQueryField extends Error {
   constructor(field: string) {
@@ -144,45 +122,29 @@ export class UnknownQueryField extends Error {
   }
 }
 
-/** An expression for one published path no column holds. `undefined` contributes no condition, like an empty `in`. */
-export type FilterResolver = (leaf: FilterValue) => SQL | undefined;
-
-/**
- * One resolver for each filter path the permit list `P` grants that is not a column of the table, and none for any
- * other name: a path permitted without an expression, or an expression for a path nobody permits, fails to compile.
- */
-export type FilterResolvers<TTable extends FilterableTable, P> = {
-  readonly [F in Exclude<keyof FilterableOf<P> & string, keyof TTable['_']['columns'] & string>]: FilterResolver;
-};
-
-/**
- * The resolver for a relationship filter: the relationship's name is no column, and the id it compares is held in its
- * foreign-key column. `{ region: columnResolver(places.regionId) }` declares one.
- *
- * @throws Error on an operator other than `equals` and `in`, the only two a relationship filter grants
- */
-export function columnResolver(column: Column): FilterResolver {
-  return (leaf) => {
-    if (leaf.operator === 'equals') return eq(column, leaf.value);
-    if (leaf.operator === 'in') return leaf.value.length > 0 ? inArray(column, leaf.value) : undefined;
-    throw new Error(`A relationship filter answers equals and in, not "${leaf.operator}".`);
-  };
+/** What a `virtual` name is decided against: the instant the finder was handed. */
+export interface VirtualContext {
+  at: Date;
 }
 
-/** What a filter may reach: the table to resolve fields against, the tree to build, and the paths no column holds. */
-export interface FilterQuery<TTable extends FilterableTable = FilterableTable> {
-  table: TTable;
-  filter?: FilterNode[] | undefined;
-  resolvers?: Readonly<Record<string, FilterResolver>> | undefined;
+/**
+ * A filter or an order name no column holds, as `READS` declares it: the expression a condition on it becomes, and the
+ * expression it orders by. A `filter` answering `undefined` contributes no condition, like an empty `in`.
+ */
+export interface VirtualField {
+  filter?: (condition: FilterValue, context: VirtualContext) => SQL | undefined;
+  order?: (context: VirtualContext) => SQL | Column;
 }
 
-type Columns = Record<string, Column>;
-
-/** What the tree walk needs at every node: how to resolve a field, and which dialect will run it. */
-interface BuildContext {
-  columns: Columns;
+/** What resolving a field needs: the table's columns, its relations to one row by their key, and its `virtual` names. */
+export interface FieldContext {
+  columns: Readonly<Record<string, Column>>;
+  /** Each relation to one row, keyed by its name, mapped to the one column holding the related row's key. */
+  relationKeys: Readonly<Record<string, Column>>;
+  virtual: Readonly<Record<string, VirtualField>>;
+  at: Date;
+  /** Postgres matches text case-insensitively with `ILIKE`; SQLite has no `ILIKE`, and its `LIKE` already is. */
   caseInsensitiveOperator: boolean;
-  resolvers: Readonly<Record<string, FilterResolver>>;
 }
 
 /**
@@ -195,26 +157,33 @@ function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `${LIKE_ESCAPE}${character}`);
 }
 
-/**
- * Case-insensitive text match on either dialect. Postgres `LIKE` is case-sensitive and needs `ILIKE`;
- * SQLite has no `ILIKE` at all and its `LIKE` is already case-insensitive for ASCII, so emitting one
- * operator for both made these three operators a syntax error on D1.
- */
-function textMatch(context: BuildContext, column: Column, pattern: string): SQL {
+function textMatch(context: FieldContext, column: Column, pattern: string): SQL {
   return context.caseInsensitiveOperator
     ? sql`${column} ilike ${pattern} escape '\\'`
     : sql`${column} like ${pattern} escape '\\'`;
 }
 
-function buildCondition(context: BuildContext, filter: FilterValue): SQL | undefined {
-  // Parenthesized because a resolver may return a bare `a or b`, and `and()` joins its operands without
-  // grouping them: beside a sibling or a soft-delete scope it would read `a or (b and deleted_at is null)`.
-  if (Object.hasOwn(context.resolvers, filter.field)) {
-    const expression = context.resolvers[filter.field]?.(filter);
+/** A relationship filter compares the related row's id, which the relation's key column holds. */
+function relationCondition(column: Column, filter: FilterValue): SQL | undefined {
+  if (filter.operator === 'equals') return eq(column, filter.value);
+  if (filter.operator === 'in') return filter.value.length > 0 ? inArray(column, filter.value) : undefined;
+  throw new Error(`A relationship filter answers equals and in, not "${filter.operator}".`);
+}
+
+function buildCondition(context: FieldContext, filter: FilterValue): SQL | undefined {
+  // Own keys only: the field is client-written, and `constructor` would otherwise answer from Object.prototype.
+  const virtual = Object.hasOwn(context.virtual, filter.field) ? context.virtual[filter.field] : undefined;
+  if (virtual?.filter) {
+    // Parenthesized because the expression may be a bare `a or b`, and `and()` joins its operands without grouping
+    // them: beside a sibling or the soft-delete condition it would read `a or (b and deleted_at is null)`.
+    const expression = virtual.filter(filter, { at: context.at });
     return expression === undefined ? undefined : sql`(${expression})`;
   }
+  const relationKey = Object.hasOwn(context.relationKeys, filter.field)
+    ? context.relationKeys[filter.field]
+    : undefined;
+  if (relationKey) return relationCondition(relationKey, filter);
 
-  // Own keys only: the field is client-written, and `constructor` would otherwise answer from Object.prototype.
   const column = Object.hasOwn(context.columns, filter.field) ? context.columns[filter.field] : undefined;
   if (!column) throw new UnknownQueryField(filter.field);
 
@@ -243,21 +212,12 @@ function buildCondition(context: BuildContext, filter: FilterValue): SQL | undef
       return lte(column, coerceForColumn(column, filter.value));
     case 'between': {
       const from =
-        filter.value.from !== undefined
-          ? gte(column, coerceForColumn(column, filter.value.from))
-          : undefined;
-      const to =
-        filter.value.to !== undefined
-          ? lte(column, coerceForColumn(column, filter.value.to))
-          : undefined;
+        filter.value.from !== undefined ? gte(column, coerceForColumn(column, filter.value.from)) : undefined;
+      const to = filter.value.to !== undefined ? lte(column, coerceForColumn(column, filter.value.to)) : undefined;
       return from && to ? and(from, to) : (from ?? to);
     }
     case 'notBetween':
-      return notBetween(
-        column,
-        coerceForColumn(column, filter.value.from),
-        coerceForColumn(column, filter.value.to),
-      );
+      return notBetween(column, coerceForColumn(column, filter.value.from), coerceForColumn(column, filter.value.to));
     case 'isNull':
       return isNull(column);
     case 'isNotNull':
@@ -265,87 +225,59 @@ function buildCondition(context: BuildContext, filter: FilterValue): SQL | undef
   }
 }
 
-function buildNodes(context: BuildContext, nodes: readonly FilterNode[]): SQL[] {
+function buildNodes(context: FieldContext, nodes: readonly FilterNode[]): SQL[] {
   const conditions: SQL[] = [];
   for (const node of nodes) {
-    const condition = isFilterGroup(node)
-      ? buildGroup(context, node)
-      : buildCondition(context, node);
+    const condition = isFilterGroup(node) ? buildGroup(context, node) : buildCondition(context, node);
     if (condition) conditions.push(condition);
   }
   return conditions;
 }
 
-function buildGroup(context: BuildContext, group: FilterGroup): SQL | undefined {
+function buildGroup(context: FieldContext, group: FilterGroup): SQL | undefined {
   const children = buildNodes(context, group.children);
   if (children.length === 0) return undefined;
   return group.conjunction === 'or' ? or(...children) : and(...children);
 }
 
 /**
- * Builds one SQL condition from a filter tree. Nodes at the root join conjunctively; a group joins
- * its children by its own conjunction.
+ * One SQL condition from a filter tree. Nodes at the root join conjunctively; a group joins its children by its own
+ * conjunction. A field resolves to a `virtual` name first, then to a relation to one row, then to a column.
  *
- * @returns `undefined` when the tree contributes no condition - an absent or empty `filter`, an
- *   empty group, or an `in`/`notIn` over an empty array. A caller passes that straight to `.where()`.
- * @throws {@link UnknownQueryField} when a clause names a column the table does not hold
- * @example
- * ```ts
- * buildFilterConditions({ table: assessments, ...parsedQuery });
- * ```
+ * @returns `undefined` when the tree contributes no condition - an absent or empty `filter`, an empty group, or an
+ *   `in`/`notIn` over an empty array
+ * @throws {@link UnknownQueryField} when a clause names a field nothing resolves
  */
-export function buildFilterConditions<TTable extends FilterableTable>({
-  table,
-  filter,
-  resolvers,
-}: FilterQuery<TTable>): SQL | undefined {
+export function whereOf(context: FieldContext, filter: readonly FilterNode[] | undefined): SQL | undefined {
   if (!filter || filter.length === 0) return undefined;
-  const conditions = buildNodes(
-    {
-      columns: getTableColumns(table) as Columns,
-      caseInsensitiveOperator: is(table, PgTable),
-      resolvers: resolvers ?? {},
-    },
-    filter,
-  );
+  const conditions = buildNodes(context, filter);
   return conditions.length > 0 ? and(...conditions) : undefined;
 }
 
 /**
- * Builds the `order by` clauses for a parsed sort, in the order the clauses were given.
+ * The `order by` clauses for an order, followed by each primary key column it does not name, ascending: rows that tie
+ * on the requested order have none of their own, and two pages cut from two orders of the same rows repeat one and
+ * skip another. A field resolves to a `virtual` name first, then to a column.
  *
- * @param options.resolvers - an expression per sort path no column holds, tried before a column
- * @returns an empty array for an absent or empty `sort`, which orders nothing
- * @throws {@link UnknownQueryField} when a clause names a column the table does not hold and no
- *   resolver answers it
- * @example
- * ```ts
- * const orderClauses = buildOrderBy(users, [{ field: 'createdAt', direction: 'desc' }]);
- * ```
+ * @throws {@link UnknownQueryField} when an entry names a field nothing resolves
  */
-export function buildOrderBy<TTable extends PgTable<PgTableConfig> | SQLiteTable<SQLiteTableConfig>>(
-  table: TTable,
-  sort: SortField[] | undefined,
-  options: { resolvers?: Readonly<Record<string, () => SQL | Column>> } = {},
+export function orderOf(
+  context: FieldContext,
+  orderBy: readonly { field: string; direction: 'asc' | 'desc' }[] | undefined,
+  primaryKey: readonly string[],
 ): SQL[] {
-  if (!sort || sort.length === 0) return [];
-
-  const columns = getTableColumns(table);
-  const clauses: SQL[] = [];
-
-  for (const item of sort) {
-    const resolvers = options.resolvers ?? {};
-    const expression = Object.hasOwn(resolvers, item.field)
-      ? resolvers[item.field]?.()
-      : Object.hasOwn(columns, item.field)
-        ? columns[item.field]
-        : undefined;
-
-    if (!expression) throw new UnknownQueryField(item.field);
-
-    if (item.direction === 'desc') clauses.push(desc(expression));
-    else clauses.push(asc(expression));
-  }
-
-  return clauses;
+  const requested = orderBy ?? [];
+  const named = new Set(requested.map((entry) => entry.field));
+  const entries = [
+    ...requested,
+    ...primaryKey.filter((key) => !named.has(key)).map((key) => ({ field: key, direction: 'asc' as const })),
+  ];
+  return entries.map((entry) => {
+    const virtual = Object.hasOwn(context.virtual, entry.field) ? context.virtual[entry.field] : undefined;
+    const expression =
+      virtual?.order?.({ at: context.at }) ??
+      (Object.hasOwn(context.columns, entry.field) ? context.columns[entry.field] : undefined);
+    if (!expression) throw new UnknownQueryField(entry.field);
+    return entry.direction === 'desc' ? desc(expression) : asc(expression);
+  });
 }

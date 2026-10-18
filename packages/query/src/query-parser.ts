@@ -9,6 +9,7 @@ import {
 import { guardCollectionQuery, guardResourceQuery } from './guard-query.js';
 import { MalformedQueryParam, QueryNotPermitted } from './query-error.js';
 import {
+  DEFAULT_LIMIT,
   DEFAULT_MAX_LIMIT,
   type CollectionQueryPermits,
   type PaginationBounds,
@@ -28,7 +29,7 @@ const LIMIT = /^[1-9]\d*$/u;
  * @throws {@link QueryNotPermitted} naming the member that is not such an integer
  */
 function parsePagination(raw: Record<string, string | undefined>, bounds: PaginationBounds = {}): Pagination {
-  const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = bounds;
+  const { defaultLimit = DEFAULT_LIMIT, maxLimit = DEFAULT_MAX_LIMIT } = bounds;
   const offset = raw['page[offset]'];
   const limit = raw['page[limit]'];
   if (offset !== undefined && !OFFSET.test(offset)) {
@@ -46,14 +47,14 @@ function parsePagination(raw: Record<string, string | undefined>, bounds: Pagina
 function parseSort(sort: string | undefined): SortField[] {
   if (!sort) return [];
   return sort
-  .split(',')
-  .map((token) => token.trim())
-  .filter(Boolean)
-  .map((token) =>
-    token.startsWith('-')
+    .split(',')
+    .map((token) => token.trim())
+    .filter(Boolean)
+    .map((token) =>
+      token.startsWith('-')
         ? { field: token.slice(1), direction: 'desc' as const }
         : { field: token, direction: 'asc' as const },
-  );
+    );
 }
 const FIELDS_KEY = /^fields\[(?<type>[^\]]+)\]$/;
 
@@ -65,12 +66,12 @@ const FIELDS_KEY = /^fields\[(?<type>[^\]]+)\]$/;
 function parseFields(raw: Record<string, string | undefined>): Record<string, string[]> {
   const fields: Record<string, string[]> = {};
   for (const [key, value] of Object.entries(raw)) {
-  const type = key.match(FIELDS_KEY)?.groups?.['type'];
-  if (type === undefined || value === undefined) continue;
-  fields[type] = value
-    .split(',')
-    .map((name) => name.trim())
-    .filter(Boolean);
+    const type = key.match(FIELDS_KEY)?.groups?.['type'];
+    if (type === undefined || value === undefined) continue;
+    fields[type] = value
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean);
   }
   return fields;
 }
@@ -85,9 +86,9 @@ function parseFields(raw: Record<string, string | undefined>): Record<string, st
 function parseInclude(include: string | undefined): string[] | undefined {
   if (include === undefined) return undefined;
   return include
-  .split(',')
-  .map((path) => path.trim())
-  .filter(Boolean);
+    .split(',')
+    .map((path) => path.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -112,33 +113,33 @@ export function parseCollectionQuery(
   raw: Record<string, string | undefined>,
   permits: CollectionQueryPermits = {},
 ): GuardedCollectionQuery<unknown> {
-    const unprocessable = unprocessableQueryParams(Object.keys(raw));
-    if (unprocessable.length > 0) {
-        const [first] = unprocessable as [string];
-        throw new QueryNotPermitted(first, `The query parameter "${first}" cannot be processed.`);
-    }
+  const unprocessable = unprocessableQueryParams(Object.keys(raw));
+  if (unprocessable.length > 0) {
+    const [first] = unprocessable as [string];
+    throw new QueryNotPermitted(first, `The query parameter "${first}" cannot be processed.`);
+  }
 
-    if (raw['sort'] !== undefined && (permits.sortable ?? []).length === 0) {
-      throw new QueryNotPermitted('sort', 'This endpoint does not support sort.');
-    }
+  if (raw['sort'] !== undefined && (permits.sortable ?? []).length === 0) {
+    throw new QueryNotPermitted('sort', 'This endpoint does not support sort.');
+  }
 
-    let filter;
-    try {
-        filter = parseFilterTree(raw);
-    } catch (error) {
-        if (error instanceof MalformedQueryParam) throw new QueryNotPermitted(error.parameter, error.message);
-        throw new QueryNotPermitted('filter', 'The `filter` parameter could not be read.');
-    }
+  let filter;
+  try {
+    filter = parseFilterTree(raw);
+  } catch (error) {
+    if (error instanceof MalformedQueryParam) throw new QueryNotPermitted(error.parameter, error.message);
+    throw new QueryNotPermitted('filter', 'The `filter` parameter could not be read.');
+  }
 
-    return guardCollectionQuery(
-        {
-          ...parsePagination(raw, permits),
-          sort: parseSort(raw['sort']),
-          filter,
-          fields: parseFields(raw),
-          include: parseInclude(raw['include']),
-        },
-  permits,
+  return guardCollectionQuery(
+    {
+      ...parsePagination(raw, permits),
+      sort: parseSort(raw['sort']),
+      filter,
+      fields: parseFields(raw),
+      include: parseInclude(raw['include']),
+    },
+    permits,
   );
 }
 
