@@ -40,9 +40,7 @@ describe('guardCollectionQuery bounds', () => {
 
   it('leaves an unbounded permit-list unbounded', () => {
     const deep = [group([group([group([condition('name')])])])];
-    expect(() =>
-      guardCollectionQuery(parsed(deep), { filterable: { name: { operators: ['equals'] } } }),
-    ).not.toThrow();
+    expect(() => guardCollectionQuery(parsed(deep), { filterable: { name: { operators: ['equals'] } } })).not.toThrow();
   });
 });
 
@@ -73,6 +71,22 @@ describe('guardResourceQuery', () => {
 
   it('accepts a computed name in a fieldset and hands it to no one', () => {
     const computing = { ...permits, computed: { classes: ['openState'] } };
+    expect(guardResourceQuery({ fields: { classes: ['name', 'openState'] } }, computing).fields['classes']).toEqual([
+      'name',
+    ]);
+  });
+
+  it('fills a type the query names no fieldset for with no computed name, as a fieldset that asked for one', () => {
+    const computing = {
+      ...permits,
+      fields: { ...permits.fields, classes: ['name', 'openState'] },
+      computed: { classes: ['openState'] },
+    };
+    expect(guardResourceQuery({ fields: {} }, computing).fields['classes']).toEqual(['name']);
+  });
+
+  it('reads the names a computed map declares as it reads a computed list', () => {
+    const computing = { ...permits, computed: { classes: { openState: { columns: ['timeZone'] } } } };
     expect(guardResourceQuery({ fields: { classes: ['name', 'openState'] } }, computing).fields['classes']).toEqual([
       'name',
     ]);
@@ -141,7 +155,10 @@ describe('requires', () => {
   });
 
   it('refuses it when the sibling sits in an enclosing group only', () => {
-    const filter = [currency, { conjunction: 'or' as const, children: [amount, { field: 'name', operator: 'equals', value: 'x' }] }];
+    const filter = [
+      currency,
+      { conjunction: 'or' as const, children: [amount, { field: 'name', operator: 'equals', value: 'x' }] },
+    ];
     expect(() => guardCollectionQuery({ ...base, filter }, permits)).toThrow('"amount" needs "currency"');
   });
 
@@ -152,7 +169,9 @@ describe('requires', () => {
 
   it('refuses an order whose required leaf is not in the root', () => {
     const sort = [{ field: 'amount', direction: 'asc' as const }];
-    expect(() => guardCollectionQuery({ ...base, sort, filter: [] }, permits)).toThrow('Sorting by "amount" needs "currency"');
+    expect(() => guardCollectionQuery({ ...base, sort, filter: [] }, permits)).toThrow(
+      'Sorting by "amount" needs "currency"',
+    );
     expect(() => guardCollectionQuery({ ...base, sort, filter: [currency] }, permits)).not.toThrow();
   });
 });

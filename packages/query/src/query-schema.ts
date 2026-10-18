@@ -15,6 +15,8 @@ import {
 } from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
 import {
+  computedNames,
+  DEFAULT_LIMIT,
   DEFAULT_MAX_LIMIT,
   type CollectionQueryPermits,
   type DeclaredFilter,
@@ -37,7 +39,9 @@ type LongFormKey<P> = [keyof FilterableOf<P>] extends [never]
       | `filter[${string}][condition][value][${string}]`
       | `filter[${string}][group][${'conjunction' | 'memberOf'}]`;
 type FieldsetKeys<P> = {
-  [T in keyof ClientFieldsets<P> & string as `fields[${T}]`]?: '' | CommaList<NonNullable<ClientFieldsets<P>[T]>[number]>;
+  [T in keyof ClientFieldsets<P> & string as `fields[${T}]`]?:
+    | ''
+    | CommaList<NonNullable<ClientFieldsets<P>[T]>[number]>;
 };
 
 /** What a read-one's query string may carry: the two document families, one key per permitted type. */
@@ -76,7 +80,7 @@ function documentShapeParams(permits: ResourceQueryPermits): Record<string, z.Zo
 
   const computed = permits.computed ?? {};
   for (const type of new Set([...Object.keys(permits.fields ?? {}), ...Object.keys(computed)])) {
-    const names = [...(permits.fields?.[type] ?? []), ...(computed[type] ?? [])];
+    const names = [...(permits.fields?.[type] ?? []), ...computedNames(computed[type])];
     shape[`fields[${type}]`] = commaList(
       names,
       `Comma-separated fields of \`${type}\` to return; every permitted one where this is omitted.`,
@@ -134,7 +138,7 @@ export function collectionQuerySchema(
   z.ZodObject<Record<string, z.ZodOptional<z.ZodString>>, z.core.$loose>,
   z.ZodTransform<GuardedCollectionQuery<unknown>, Record<string, string | undefined>>
 > {
-  const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = permits;
+  const { defaultLimit = DEFAULT_LIMIT, maxLimit = DEFAULT_MAX_LIMIT } = permits;
   const shape: Record<string, z.ZodOptional<z.ZodString>> = {
     'page[offset]': param('Zero-based record offset.').meta(documentedAs(z.number().int().min(0))),
     'page[limit]': param(`Page size (1-${maxLimit}, default ${defaultLimit}).`).meta(

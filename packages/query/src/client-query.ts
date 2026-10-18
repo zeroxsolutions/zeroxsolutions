@@ -74,7 +74,11 @@ export interface ClientSortField<P> {
 
 type FieldsOf<P> = P extends { readonly fields?: infer F } ? NonNullable<F> : Record<never, never>;
 type ComputedOf<P> = P extends { readonly computed?: infer C } ? NonNullable<C> : Record<never, never>;
-type NamesIn<M, T> = T extends keyof M ? (M[T] extends readonly (infer N extends string)[] ? N : never) : never;
+type NamesIn<M, T> = T extends keyof M
+  ? M[T] extends readonly (infer N extends string)[]
+    ? N
+    : keyof M[T] & string
+  : never;
 
 /** A sparse fieldset per permitted type; a computed name is one a client may ask for. */
 export type ClientFieldsets<P> = {
@@ -115,6 +119,5 @@ export type ShorthandPathOf<P> = {
 }[keyof FilterableOf<P> & string];
 
 /** What a shorthand key carries: one wire value, or a comma list of them where `in` is granted. */
-export type ShorthandValueOf<P, F extends keyof FilterableOf<P>> = 'in' extends OperatorsOf<P, F>
-  ? WireValueOf<P, F> | `${WireValueOf<P, F>},${string}`
-  : WireValueOf<P, F>;
+export type ShorthandValueOf<P, F extends keyof FilterableOf<P>> =
+  'in' extends OperatorsOf<P, F> ? WireValueOf<P, F> | `${WireValueOf<P, F>},${string}` : WireValueOf<P, F>;

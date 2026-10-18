@@ -31,6 +31,14 @@ const ok: Q = {
   fields: { places: ['name', 'openState'], media: [] },
   include: ['media'],
 };
+// A computed map names its attributes by its keys, as a computed list names them by its members.
+const mapped = {
+  fields: { places: ['name'] },
+  computed: { places: { openState: { columns: ['timeZone'] } } },
+} as const;
+const computedByKey: ClientCollectionQuery<typeof mapped> = { fields: { places: ['name', 'openState'] } };
+// @ts-expect-error - a key the computed map does not hold
+const unknownComputed: ClientCollectionQuery<typeof mapped> = { fields: { places: ['closedState'] } };
 // @ts-expect-error - operator not granted on this field
 const badOperator: Q = { filter: [{ field: 'openState.status', operator: 'lte', value: 'open' }] };
 // @ts-expect-error - value outside the attribute's own values
@@ -55,14 +63,19 @@ const noGroup: Flat = { filter: [{ conjunction: 'or', children: [] }] };
 type Unbounded = ClientCollectionQuery<{ filterable: { name: { operators: ['equals'] } } }>;
 const nested: Unbounded = {
   filter: [
-    { conjunction: 'or', children: [{ conjunction: 'and', children: [{ field: 'name', operator: 'equals', value: 'x' }] }] },
+    {
+      conjunction: 'or',
+      children: [{ conjunction: 'and', children: [{ field: 'name', operator: 'equals', value: 'x' }] }],
+    },
   ],
 };
 const fourLevels: Unbounded = {
   filter: [
     {
       conjunction: 'or',
-      children: [{ conjunction: 'and', children: [{ conjunction: 'or', children: [{ conjunction: 'and', children: [] }] }] }],
+      children: [
+        { conjunction: 'and', children: [{ conjunction: 'or', children: [{ conjunction: 'and', children: [] }] }] },
+      ],
     },
   ],
 };
@@ -91,7 +104,9 @@ const wideNested: WideDepth = {
   filter: [
     {
       conjunction: 'or',
-      children: [{ conjunction: 'and', children: [{ conjunction: 'or', children: [{ conjunction: 'and', children: [] }] }] }],
+      children: [
+        { conjunction: 'and', children: [{ conjunction: 'or', children: [{ conjunction: 'and', children: [] }] }] },
+      ],
     },
   ],
 };
@@ -101,7 +116,9 @@ const pastDownFour: PastDown = {
   filter: [
     {
       conjunction: 'or',
-      children: [{ conjunction: 'and', children: [{ conjunction: 'or', children: [{ conjunction: 'and', children: [] }] }] }],
+      children: [
+        { conjunction: 'and', children: [{ conjunction: 'or', children: [{ conjunction: 'and', children: [] }] }] },
+      ],
     },
   ],
 };
@@ -157,7 +174,7 @@ describe('ClientCollectionQuery', () => {
   it('costs nothing at runtime', () => {
     void [ok, badOperator, badValue, badShape, wireValue, badSort, badField, badInclude, tooDeep, noGroup, nested];
     void [fourLevels, fiveLevels, wideNested, byRating, ratingText, fromShape, fromShapeField, permits, derived];
-    void [pastDownFour, pastDownFive, emptyFilter, anyCondition];
+    void [pastDownFour, pastDownFive, emptyFilter, anyCondition, computedByKey, unknownComputed, mapped];
     expect(true).toBe(true);
   });
 });

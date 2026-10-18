@@ -13,8 +13,8 @@ Peer dep: `zod`. Nothing else - no framework, no envelope, no driver.
 
 ## One declaration, one guard, one spelling
 
-| Holds | Wire | Read by |
-| --- | --- | --- |
+| Holds                                                    | Wire                                                                                    | Read by                      |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------- |
 | the permit-list, the guard, the parsed shape, the errors | `?page[limit]=20&filter[f0][condition][path]=name&fields[classes]=name&include=subject` | a bracket tokenizer, by hand |
 
 **One wire spelling, so a call site has nothing to choose.** A second encoding of the same
@@ -67,10 +67,12 @@ selectable on one endpoint and not the other.
 import { resourceQuerySchema } from '@zeroxsolutions/query';
 
 const classQueryPermits = {
+  type: 'classes', // the type a read starts from
+  relationships: relationsOf(schema, 'classesTable'), // @zeroxsolutions/db/utils
   fields: { classes: ['name', 'subject'], subjects: ['name'] }, // columns and relations, as the table names them
   computed: { classes: ['openState'] },
   include: ['subject'],
-} as const satisfies TableQuery<typeof schema, 'classesTable'> & ResourceQueryPermits;
+} as const satisfies ResourceQueryPermits;
 
 createRoute({ request: { query: resourceQuerySchema(classQueryPermits) } });
 const { fields, include } = c.req.valid('query'); // PermittedResourceQuery<typeof classQueryPermits>
@@ -79,11 +81,13 @@ const { fields, include } = c.req.valid('query'); // PermittedResourceQuery<type
 The guard answers every permitted type: one the request gave no fieldset reads under its whole permitted list, so
 a finder handed the query loads what the resource publishes and nothing the permit-list left out. `computed` names
 the fields a route computes rather than reads - a client may name one in a fieldset, and the guarded query never
-carries it, so a finder never looks for a column of that name. `include` is never filled: an unsent include stays unsent.
+carries it, so a finder never looks for a column of that name. Given as a map instead of a list, each name carries the
+`ComputedRead` it needs loaded - `{ openState: { columns: ['timeZone'], relations: { openingHours: {} } } }` - which
+`findOptionsOf` in `@zeroxsolutions/jsonapi` loads whatever the fieldset asked. `include` is never filled: an unsent include stays unsent.
 
-Declared `as const`, or checked with `satisfies` against a type naming each field such as `@zeroxsolutions/db`'s
-`TableQuery`, the permit-list types the result: each fieldset holds only the names it permits, so the guarded
-query passes to `@zeroxsolutions/db`'s finders without a cast. A caller forwarding a query to another service guards it
+Declared `as const`, the permit-list types the result: each fieldset holds only the names it permits. `findOptionsOf`
+in `@zeroxsolutions/jsonapi` turns the guarded query into the options `@zeroxsolutions/db`'s finders take, walking an
+include path through `relationships` to find each type's fieldset. A caller forwarding a query to another service guards it
 again under that service's permit-list with `guardResourceQuery`, which narrows the fieldsets the same way.
 
 ## Why the reading is hand-written
