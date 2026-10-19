@@ -40,6 +40,13 @@ export {
   type JsonApiErrorInit,
   type ResolvedError,
 } from './errors/index.js';
+export {
+  createJsonApiErrors,
+  type CodedDomainErrorAnswer,
+  type CodedUpstreamErrorAnswer,
+  type ErrorAnswer,
+  type JsonApiErrors,
+} from './json-api-errors.js';
 export { JSON_API_MEDIA_TYPE } from './media-type.js';
 export { countedCollectionMetaSchema, offsetPaginationLinksSchema } from './primitives.js';
 export type {
