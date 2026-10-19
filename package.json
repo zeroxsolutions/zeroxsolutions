@@ -7,6 +7,8 @@
   },
   "private": true,
   "devDependencies": {
+    "@commitlint/cli": "21.2.3",
+    "@commitlint/config-conventional": "21.2.3",
     "@nx/js": "23.3.0",
     "@nx/node": "23.3.0",
     "@nx/oxlint": "23.3.0",
