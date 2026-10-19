@@ -271,6 +271,37 @@ It locates each issue by the slot it was read from: a body member as `source.poi
 `source.parameter`, a header as `source.header`. A path segment gets `meta` instead - the spec defines
 those three members and none of them means a path segment, so borrowing one would say something false.
 
+## Holding every answer to the codes a transport publishes
+
+A transport that publishes its error codes as a list binds that list once, and every answer it throws,
+translates or maps then spells one of them or fails to compile. Each fronted service's list keys its
+translator the same way, so an upstream key the service never renders is a compile error rather than a
+document that silently answers the fallback.
+
+```ts
+// entrypoints/http/error-map.ts
+import { BASE_ERROR_CODES, createJsonApiErrors } from '@zeroxsolutions/response';
+import { CATALOGUE_ERROR_CODES } from '@<scope>/catalogue/schema';
+import { API_ERROR_CODES } from '../../lib/schema/errors.js';
+
+const { error, translator, entry } = createJsonApiErrors(API_ERROR_CODES);
+
+export const translateCatalogueError = translator(
+  CATALOGUE_ERROR_CODES,
+  { 'catalogue.place.not_found': { status: 404, title: 'Not Found', code: 'api.place.not_found' } },
+  { status: 502, title: 'Bad Gateway', code: 'api.upstream_failed' },
+);
+
+throw error({ ...BASE_ERROR_CODES.FORBIDDEN, code: 'api.forbidden' });
+```
+
+The lists are values rather than type arguments: with nothing passed there is no list to fall back on,
+where a type argument left out would widen to `string`. Neither is read at runtime. `error` also refuses
+a key its answer does not declare, so a misspelled `detial` does not compile, and a thrown answer's `meta`
+is data, never the reader an upstream answer carries. `entry` is `errorEntry` with its code held to the
+same list. A constant passed to `error` keeps its literal code with `as const` or
+`satisfies ErrorAnswer<...>`; without either, `code` widens to `string` and the call does not compile.
+
 ## A request document
 
 A write's body is declared off the same resource the route answers with, so the document a client reads
@@ -322,6 +353,8 @@ One root, no subpath, and `src/index.ts` lists every name it publishes:
 - the error document's types, `JsonApiError`, `BASE_ERROR_CODES`, `toErrorObject` / `toErrorDocument`;
 - `defineErrorMap` / `errorEntry` / `createDomainErrorResolver` and `createUpstreamErrorTranslator`, with
   the answer, entry and map types they take;
+- `createJsonApiErrors`, the `JsonApiErrors` it returns, and `ErrorAnswer`, `CodedUpstreamErrorAnswer`
+  and `CodedDomainErrorAnswer`, the answers it takes;
 - `JSON_API_MEDIA_TYPE`.
 
 The document and resource-object schemas, the other link and identifier primitives and the serializer
