@@ -61,6 +61,8 @@ export interface MatchOptions {
   softDeleted?: boolean;
   /** The instant a `virtual` name of `READS` is decided at; the moment of the call where absent. */
   at?: Date;
+  /** The request's own values a `virtual` name of `READS` is decided against, handed to it unchecked. */
+  context?: unknown;
 }
 
 /** A read naming a column or a relation its table does not hold. */

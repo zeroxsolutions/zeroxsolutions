@@ -38,7 +38,10 @@ const bookTitleView = pgMaterializedView('book_titles').as((qb) =>
   qb.select({ id: bookTable.id, title: bookTable.title, authorId: bookTable.authorId }).from(bookTable),
 );
 
-const READS = defineReads(schema, {
+/** What a request hands the finder for the `favourite` name to be decided against. */
+type BookReadContext = { favourite: string };
+
+const READS = defineReads<typeof schema, BookReadContext>(schema, {
   bookTable: {
     orderBy: [{ field: 'title', direction: 'desc' }],
     virtual: {
@@ -48,6 +51,11 @@ const READS = defineReads(schema, {
       },
       stamp: {
         filter: (condition, { at }) => sql`${at.toISOString()} = ${'value' in condition ? condition.value : null}`,
+      },
+      favourite: {
+        filter: (_condition, { context }) =>
+          context === undefined ? undefined : sql`${bookTable.title} = ${context.favourite}`,
+        order: ({ context }) => sql`${bookTable.title} = ${context?.favourite ?? null}`,
       },
     },
   },
@@ -269,6 +277,23 @@ describe('a filter and an order reach SQL through the base finder alone', () => 
     const stamp = [{ field: 'stamp', operator: 'equals', value: at.toISOString() }] as const;
     await expect(books.count({ filter: stamp, at })).resolves.toBe(5);
     await expect(books.count({ filter: stamp, at: new Date('2027-01-01T00:00:00.000Z') })).resolves.toBe(0);
+  });
+
+  it('decides a virtual name against the context its finder was handed, in the page, its order and its count', async () => {
+    const favourite = [{ field: 'favourite', operator: 'equals', value: true }] as const;
+    const [page, total] = await books.findAllAndCount({
+      filter: favourite,
+      context: { favourite: 'Tied' },
+      read: { columns: [] },
+    });
+    expect([page.map((book) => book.id), total]).toEqual([['b3', 'b4'], 2]);
+    const first = await books.findAll({
+      orderBy: [{ field: 'favourite', direction: 'desc' }],
+      context: { favourite: 'Orphan' },
+      read: { columns: [] },
+      limit: 1,
+    });
+    expect(first.map((book) => book.id)).toEqual(['b6']);
   });
 
   it('refuses a name no column and no virtual entry answers', async () => {

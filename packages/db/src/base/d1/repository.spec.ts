@@ -1,4 +1,4 @@
-import { eq, relations } from 'drizzle-orm';
+import { eq, relations, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { DatabaseSync } from 'node:sqlite';
@@ -27,7 +27,21 @@ const bookRelations = relations(bookTable, ({ one }) => ({
   author: one(authorTable, { fields: [bookTable.authorId], references: [authorTable.id] }),
 }));
 const schema = { authorTable, bookTable, authorRelations, bookRelations };
-const READS = defineReads(schema, { bookTable: { orderBy: [{ field: 'title', direction: 'desc' }] } });
+/** What a request hands the finder for the `favourite` name to be decided against. */
+type BookReadContext = { favourite: string };
+
+const READS = defineReads<typeof schema, BookReadContext>(schema, {
+  bookTable: {
+    orderBy: [{ field: 'title', direction: 'desc' }],
+    virtual: {
+      favourite: {
+        filter: (_condition, { context }) =>
+          context === undefined ? undefined : sql`${bookTable.title} = ${context.favourite}`,
+        order: ({ context }) => sql`${bookTable.title} = ${context?.favourite ?? null}`,
+      },
+    },
+  },
+});
 
 class BookRepository extends BaseRepository<typeof bookTable, typeof schema, 'bookTable'> {
   findAllByAuthorId(authorId: string, options?: FindAllOptions<typeof schema, 'bookTable'>): Promise<Book[]> {
@@ -115,6 +129,23 @@ describe('a D1 filter, order and count', () => {
     const byAuthor = [{ field: 'author', operator: 'equals', value: 'a1' }] as const;
     const [page, total] = await books.findAllAndCount({ filter: byAuthor, read: { columns: [] }, limit: 1, offset: 1 });
     expect([page.map((book) => book.id), total]).toEqual([['b2'], 2]);
+  });
+
+  it('decides a virtual name against the context its finder was handed, in the page, its order and its count', async () => {
+    const favourite = [{ field: 'favourite', operator: 'equals', value: true }] as const;
+    const [page, total] = await books.findAllAndCount({
+      filter: favourite,
+      context: { favourite: 'Tied' },
+      read: { columns: [] },
+    });
+    expect([page.map((book) => book.id), total]).toEqual([['b3', 'b4'], 2]);
+    const first = await books.findAll({
+      orderBy: [{ field: 'favourite', direction: 'desc' }],
+      context: { favourite: 'Orphan' },
+      read: { columns: [] },
+      limit: 1,
+    });
+    expect(first.map((book) => book.id)).toEqual(['b6']);
   });
 
   it('filters a relationship by the id of the row it points at, inside a named finder', async () => {

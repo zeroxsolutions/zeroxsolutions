@@ -37,6 +37,7 @@ export type FindOneOptions<
   read?: Read<ColumnName<TSchema, TTableName>>;
   softDeleted?: boolean;
   at?: Date;
+  context?: unknown;
 };
 
 /**
