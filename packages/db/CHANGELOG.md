@@ -1,3 +1,14 @@
+## 10.1.0 (2026-10-19)
+
+### 🚀 Features
+
+- **db:** hand a virtual name the request's own values as context ([3008328](https://github.com/zeroxsolutions/zeroxsolutions/commit/3008328))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 # 10.0.0 (2026-10-18)
 
 ### 🚀 Features
