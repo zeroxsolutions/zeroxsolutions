@@ -76,17 +76,17 @@ const { messageId } = await sender.send({
 `send` resolving means eSMS accepted the message, not that the handset received it. A number that is
 not `+84` followed by 9 or 10 digits is refused before any request is made.
 
-| eSMS `CodeResult`                           | Refusal                                                         |
-| ------------------------------------------- | --------------------------------------------------------------- |
-| `108`                                       | `SmsRecipientInvalid`                                           |
-| `99`                                        | `SmsRecipientUnreachable`                                       |
-| `104`, `177`                                | `SmsSenderNotRegistered`                                        |
-| `146`, `201`                                | `SmsMessageRejected`                                            |
-| `103`                                       | `SmsBalanceExhausted`                                           |
-| `160`                                       | `SmsRateLimited`                                                |
-| not 2xx, not JSON, or no answer in time     | `SmsProviderUnavailable`                                        |
-| `124` with a `reference`                    | none: answered as sent, with the `reference` as its `messageId` |
-| any other                                   | `SmsSendFailed`                                                 |
+| eSMS `CodeResult`                       | Refusal                                                         |
+| --------------------------------------- | --------------------------------------------------------------- |
+| `108`                                   | `SmsRecipientInvalid`                                           |
+| `99`                                    | `SmsRecipientUnreachable`                                       |
+| `104`, `177`                            | `SmsSenderNotRegistered`                                        |
+| `146`, `201`                            | `SmsMessageRejected`                                            |
+| `103`                                   | `SmsBalanceExhausted`                                           |
+| `160`                                   | `SmsRateLimited`                                                |
+| not 2xx, not JSON, or no answer in time | `SmsProviderUnavailable`                                        |
+| `124` with a `reference`                | none: answered as sent, with the `reference` as its `messageId` |
+| any other                               | `SmsSendFailed`                                                 |
 
 The account has to meet four conditions no code can check:
 
@@ -176,17 +176,17 @@ Test credentials, with `+15005550006` as `from`, send nothing and charge nothing
 A refusal is one plain `Error` subclass per meaning a caller acts on differently - no wire status, no
 code, no envelope. A caller maps them by class.
 
-| Class                      | What happened                                             |
-| -------------------------- | --------------------------------------------------------- |
-| `SmsRecipientInvalid`      | the number is not routable                                |
-| `SmsRecipientUnreachable`  | the carrier would not deliver to the subscriber           |
+| Class                      | What happened                                                    |
+| -------------------------- | ---------------------------------------------------------------- |
+| `SmsRecipientInvalid`      | the number is not routable                                       |
+| `SmsRecipientUnreachable`  | the carrier would not deliver to the subscriber                  |
 | `SmsSenderNotRegistered`   | the account may not send from this sender or to this destination |
-| `SmsMessageRejected`       | the text breaks a provider or carrier rule                |
-| `SmsRateLimited`           | the provider is throttling this account                   |
-| `SmsBalanceExhausted`      | the account has no credit left                            |
-| `SmsProviderUnavailable`   | the provider failed on its own side                       |
-| `SmsSendFailed`            | a refusal none of the above names                         |
-| `SmsDeliveryReportInvalid` | a provider's delivery report could not be read            |
+| `SmsMessageRejected`       | the text breaks a provider or carrier rule                       |
+| `SmsRateLimited`           | the provider is throttling this account                          |
+| `SmsBalanceExhausted`      | the account has no credit left                                   |
+| `SmsProviderUnavailable`   | the provider failed on its own side                              |
+| `SmsSendFailed`            | a refusal none of the above names                                |
+| `SmsDeliveryReportInvalid` | a provider's delivery report could not be read                   |
 
 Every message is a constant. The provider's own text names the number it refused, so it stays in
 `cause`: log the class, never `cause` and never `String(error)`.

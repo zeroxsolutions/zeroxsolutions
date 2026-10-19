@@ -41,12 +41,14 @@ Each line has its test in Task 1.
 ### Task 1: `TwilioSmsSender` and the `./twilio` subpath
 
 **Files:**
+
 - Create: `packages/sms/src/lib/twilio/sender.ts`
 - Create: `packages/sms/src/lib/twilio/index.ts`
 - Create: `packages/sms/src/lib/twilio/sender.spec.ts`
 - Modify: `packages/sms/package.json` (the `exports` map, after the `./esms` entry)
 
 **Interfaces:**
+
 - Consumes: `ISmsSender`, `SmsMessage`, `SendSmsResult` from `../sender/port.js`; `SmsMessageRejected`, `SmsProviderUnavailable`, `SmsRateLimited`, `SmsRecipientInvalid`, `SmsRecipientUnreachable`, `SmsSendFailed`, `SmsSenderNotRegistered` from `../sender/errors.js`.
 - Produces: `class TwilioSmsSender implements ISmsSender` with `constructor(options: TwilioSmsSenderOptions)` and `send(message: SmsMessage): Promise<SendSmsResult>`; `interface TwilioSmsSenderOptions { accountSid: string; authToken: string; endpoint?: string; timeoutMs?: number }` (all `readonly`); both exported from `@zeroxsolutions/sms/twilio`.
 
@@ -103,12 +105,18 @@ function answerSend(respond: () => Response | Promise<Response>, url: string = S
 /** A Twilio refusal carrying `code`, shaped as Twilio's error dictionary prints one. */
 function refusal(code: number | string, status = 400): Response {
   return HttpResponse.json(
-    { code, message: 'The number +84901234567 is refused', more_info: `https://www.twilio.com/docs/errors/${code}`, status },
+    {
+      code,
+      message: 'The number +84901234567 is refused',
+      more_info: `https://www.twilio.com/docs/errors/${code}`,
+      status,
+    },
     { status },
   );
 }
 
-const queued = (): Response => HttpResponse.json({ sid: 'SM0123456789abcdef0123456789abcdef', status: 'queued' }, { status: 201 });
+const queued = (): Response =>
+  HttpResponse.json({ sid: 'SM0123456789abcdef0123456789abcdef', status: 'queued' }, { status: 201 });
 
 const message: SmsMessage = { from: 'TRIPVN', to: '+821012345678', text: 'Your code is 123456.' };
 
@@ -450,11 +458,13 @@ git commit -F <message file>   # feat(sms): send through twilio for numbers outs
 ### Task 2: The live case and the README
 
 **Files:**
+
 - Create: `packages/sms/src/lib/twilio/sender.live.spec.ts`
 - Modify: `packages/sms/README.md` (description line, the `reference` paragraph under "The port", a `## Twilio` section after `## eSMS` and its `### Delivery reports`)
 - Modify: `packages/sms/package.json` (`description`)
 
 **Interfaces:**
+
 - Consumes: `TwilioSmsSender` and `TwilioSmsSenderOptions` from Task 1 (`./sender.js`); `SmsRecipientInvalid`, `SmsSenderNotRegistered` from `../sender/errors.js`.
 - Produces: nothing code depends on.
 
@@ -542,15 +552,15 @@ from a pool the account configures. A `to` that is not E.164 is refused before a
 
 `send` resolving means Twilio queued the message, not that the handset received it.
 
-| Twilio error `code`                     | Refusal                   |
-| --------------------------------------- | ------------------------- |
-| `21211`, `21614`                        | `SmsRecipientInvalid`     |
-| `21612`, `21610`                        | `SmsRecipientUnreachable` |
-| `21212`, `21606`, `21408`               | `SmsSenderNotRegistered`  |
-| `21617`                                 | `SmsMessageRejected`      |
-| `20429`, `21611`, or HTTP 429           | `SmsRateLimited`          |
-| 5xx, not JSON, or no answer in time     | `SmsProviderUnavailable`  |
-| any other                               | `SmsSendFailed`           |
+| Twilio error `code`                 | Refusal                   |
+| ----------------------------------- | ------------------------- |
+| `21211`, `21614`                    | `SmsRecipientInvalid`     |
+| `21612`, `21610`                    | `SmsRecipientUnreachable` |
+| `21212`, `21606`, `21408`           | `SmsSenderNotRegistered`  |
+| `21617`                             | `SmsMessageRejected`      |
+| `20429`, `21611`, or HTTP 429       | `SmsRateLimited`          |
+| 5xx, not JSON, or no answer in time | `SmsProviderUnavailable`  |
+| any other                           | `SmsSendFailed`           |
 
 `21610` is a recipient who replied STOP. `21408` is the account's geographic permissions refusing the
 destination country. Twilio has no code for an empty balance: a suspended account answers `20005`,

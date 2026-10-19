@@ -22,9 +22,9 @@ pnpm add @zeroxsolutions/typeid
 import { encode, decode, tryDecode } from '@zeroxsolutions/typeid';
 
 const id = encode('user', '01890a5d-ac96-774b-bcce-b302099a8057'); // 'user_01h455vb4pex...'
-decode('user', id);         // -> '01890a5d-ac96-774b-bcce-b302099a8057'
+decode('user', id); // -> '01890a5d-ac96-774b-bcce-b302099a8057'
 decode('user', someWkspId); // throws TypeIdPrefixMismatch (a workspace id under the user type)
-tryDecode('user', id);      // -> { ok: true, uuid } | { ok: false, error }
+tryDecode('user', id); // -> { ok: true, uuid } | { ok: false, error }
 ```
 
 ## Zod codec (optional peer)
@@ -41,8 +41,8 @@ const classResponseSchema = classSelectSchema.extend({
   id: z.uuid().describe('the class id').typeid('class'),
 });
 
-classResponseSchema.parse(inbound);      // wire -> uuid: what a request validator runs
-z.encode(classResponseSchema, row);      // uuid -> wire: what publishing a row runs
+classResponseSchema.parse(inbound); // wire -> uuid: what a request validator runs
+z.encode(classResponseSchema, row); // uuid -> wire: what publishing a row runs
 ```
 
 The import is needed regardless - it is what brings the `zod` module augmentation into the program -

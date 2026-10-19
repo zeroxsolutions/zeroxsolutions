@@ -9,10 +9,21 @@ interface Load {
 const media = jsonApiResource('media', z.object({ url: z.string() }));
 const loadPlaces: RelationshipLoader<Load> = async () => [];
 const places = jsonApiResource('places', z.object({ name: z.string() }), {
-  relationships: { media: toMany(() => media, (row) => row['media']) },
+  relationships: {
+    media: toMany(
+      () => media,
+      (row) => row['media'],
+    ),
+  },
 });
 const items = jsonApiResource('items', z.object({ startsAt: z.string() }), {
-  relationships: { place: toOne(() => places, (row) => row['placeId'], { load: loadPlaces }) },
+  relationships: {
+    place: toOne(
+      () => places,
+      (row) => row['placeId'],
+      { load: loadPlaces },
+    ),
+  },
 });
 
 const itemsType: 'items' = items.type;
@@ -36,10 +47,21 @@ interface ChainContext {
 const loadLeaf: RelationshipLoader<ChainContext> = async () => [];
 const leaf = jsonApiResource('leaf', z.object({ name: z.string() }));
 const branch = jsonApiResource('branch', z.object({ name: z.string() }), {
-  relationships: { leaf: toOne(() => leaf, (row) => row['leafId'], { load: loadLeaf }) },
+  relationships: {
+    leaf: toOne(
+      () => leaf,
+      (row) => row['leafId'],
+      { load: loadLeaf },
+    ),
+  },
 });
 const trunk = jsonApiResource('trunk', z.object({ name: z.string() }), {
-  relationships: { branch: toMany(() => branch, (row) => row['branches']) },
+  relationships: {
+    branch: toMany(
+      () => branch,
+      (row) => row['branches'],
+    ),
+  },
 });
 const checkChained: IsExact<ContextOf<typeof trunk>, ChainContext> = true;
 const trunkType: 'trunk' = trunk.type;
@@ -54,8 +76,15 @@ const mixedMedia = jsonApiResource('mixed-media', z.object({ url: z.string() }))
 const mixedPlaces = jsonApiResource('mixed-places', z.object({ name: z.string() }));
 const mixed = jsonApiResource('mixed', z.object({ name: z.string() }), {
   relationships: {
-    media: toMany(() => mixedMedia, (row) => row['media']),
-    place: toOne(() => mixedPlaces, (row) => row['placeId'], { load: loadMixedPlace }),
+    media: toMany(
+      () => mixedMedia,
+      (row) => row['media'],
+    ),
+    place: toOne(
+      () => mixedPlaces,
+      (row) => row['placeId'],
+      { load: loadMixedPlace },
+    ),
   },
 });
 const checkMixed: IsExact<ContextOf<typeof mixed>, MixedContext> = true;
@@ -75,7 +104,14 @@ try {
 }
 try {
   // @ts-expect-error an attribute and a relationship cannot share a name
-  jsonApiResource('things', z.object({ org: z.string() }), { relationships: { org: toOne(() => orgs, () => null) } });
+  jsonApiResource('things', z.object({ org: z.string() }), {
+    relationships: {
+      org: toOne(
+        () => orgs,
+        () => null,
+      ),
+    },
+  });
 } catch {
   /* exercised by resource.spec.ts */
 }

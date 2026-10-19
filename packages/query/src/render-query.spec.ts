@@ -31,7 +31,9 @@ describe('renderCollectionQuery', () => {
   });
 
   it('renders sparse fieldsets, an empty one included', () => {
-    type Fieldsets = { readonly fields: { readonly links: readonly ['shortUrl']; readonly orders: readonly ['total'] } };
+    type Fieldsets = {
+      readonly fields: { readonly links: readonly ['shortUrl']; readonly orders: readonly ['total'] };
+    };
     expect(renderCollectionQuery<Fieldsets>({ fields: { links: ['shortUrl'], orders: [] } })).toEqual({
       'fields[links]': 'shortUrl',
       'fields[orders]': '',
@@ -109,7 +111,11 @@ describe('the shorthand', () => {
   } as const;
 
   it('writes a root equals condition as filter[path]', () => {
-    expect(renderCollectionQuery<typeof permits>({ filter: [{ field: 'openState.status', operator: 'equals', value: 'open' }] })).toEqual({
+    expect(
+      renderCollectionQuery<typeof permits>({
+        filter: [{ field: 'openState.status', operator: 'equals', value: 'open' }],
+      }),
+    ).toEqual({
       'filter[openState.status]': 'open',
     });
   });

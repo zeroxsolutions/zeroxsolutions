@@ -40,8 +40,6 @@ describe('CollectionQueryPermits bound to a row and an operator vocabulary', () 
   it('still builds a parser, so the checks cost nothing at runtime', () => {
     void unlistedField;
     void unknownOperator;
-    expect(parseCollectionQuery({ sort: 'name' }, permitted).sort).toEqual([
-      { field: 'name', direction: 'asc' },
-    ]);
+    expect(parseCollectionQuery({ sort: 'name' }, permitted).sort).toEqual([{ field: 'name', direction: 'asc' }]);
   });
 });

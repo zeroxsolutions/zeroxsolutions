@@ -22,11 +22,7 @@ export function escapeHtml(value: string): string {
  * absent from `variables`, or redacted to null, fills as empty, since a render has no way to hand the
  * token back for a person to retype.
  */
-export function interpolate(
-  template: string,
-  variables: Variables,
-  arm: 'html' | 'text',
-): string {
+export function interpolate(template: string, variables: Variables, arm: 'html' | 'text'): string {
   return template.replace(VARIABLE_TOKEN, (_token, name: string) => {
     // Own string values only: `{{constructor}}` would otherwise read a function off the prototype.
     const held = Object.hasOwn(variables, name) ? variables[name] : null;

@@ -99,7 +99,10 @@ describe('build', () => {
 
 describe('build on a route whose pattern and build disagree', () => {
   it('builds a static route whose pattern names a param from its state', () => {
-    const pinned = defineSearch(createStaticRoute('/trips/:tripId', () => '/trips/trip_1'), { q: text({ max: 20 }) });
+    const pinned = defineSearch(
+      createStaticRoute('/trips/:tripId', () => '/trips/trip_1'),
+      { q: text({ max: 20 }) },
+    );
 
     expect(pinned.build({ q: 'hoi' })).toBe('/trips/trip_1?q=hoi');
   });

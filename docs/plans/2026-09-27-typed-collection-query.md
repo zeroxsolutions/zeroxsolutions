@@ -64,11 +64,13 @@ resolver keyed by path before it looks for a column.
 Throwaway. Nothing from this task is committed except the decision it records in this plan.
 
 **Files:**
+
 - Create (not committed): `packages/server/src/typed-query.spike.spec.ts`
 - Modify (committed, docs only): `docs/plans/2026-09-27-typed-collection-query.md`, the "Spike result"
   block at the end of this task
 
 **Interfaces:**
+
 - Consumes: `@hono/zod-openapi` and `hono`, already dependencies of `packages/server`.
 - Produces: the recorded answer to two questions Task 9 depends on.
 
@@ -87,7 +89,10 @@ type Input = {
 };
 
 const shape = z.looseObject({
-  sort: z.string().optional().meta({ param: { style: 'form', explode: false } }),
+  sort: z
+    .string()
+    .optional()
+    .meta({ param: { style: 'form', explode: false } }),
   'filter[openState.status]': z.enum(['open', 'closed', 'unknown']).optional(),
   filter: z
     .record(z.string(), z.object({ condition: z.object({ path: z.enum(['openState.status']) }) }))
@@ -100,7 +105,12 @@ const query = shape.transform((raw) => raw) as unknown as z.ZodPipe<
   z.ZodTransform<{ parsed: true }, Input>
 >;
 
-const route = createRoute({ method: 'get', path: '/places', request: { query: query as never }, responses: { 200: { description: 'ok' } } });
+const route = createRoute({
+  method: 'get',
+  path: '/places',
+  request: { query: query as never },
+  responses: { 200: { description: 'ok' } },
+});
 const app = new OpenAPIHono().openapi(route, (c) => c.body(null, 200));
 const client = hc<typeof app>('http://localhost');
 
@@ -163,11 +173,13 @@ today and still emits the flat `filter[path]` parameters.
 ### Task 2: Resources and relationships keep their literal types (`response`)
 
 **Files:**
+
 - Modify: `packages/response/src/relationship.ts`
 - Modify: `packages/response/src/resource.ts`
 - Test: `packages/response/src/resource-literals.types.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `RelationshipDef<C = unknown, R extends RelatedResource<any> = RelatedResource<C>>` with
     `readonly related: () => R`.
@@ -191,10 +203,21 @@ interface Load {
 const media = jsonApiResource('media', z.object({ url: z.string() }));
 const loadPlaces: RelationshipLoader<Load> = async () => [];
 const places = jsonApiResource('places', z.object({ name: z.string() }), {
-  relationships: { media: toMany(() => media, (row) => row['media']) },
+  relationships: {
+    media: toMany(
+      () => media,
+      (row) => row['media'],
+    ),
+  },
 });
 const items = jsonApiResource('items', z.object({ startsAt: z.string() }), {
-  relationships: { place: toOne(() => places, (row) => row['placeId'], { load: loadPlaces }) },
+  relationships: {
+    place: toOne(
+      () => places,
+      (row) => row['placeId'],
+      { load: loadPlaces },
+    ),
+  },
 });
 
 const itemsType: 'items' = items.type;
@@ -329,6 +352,7 @@ toOne<Ctx>(...), no longer compiles and drops the explicit argument.
 ### Task 3: The document graph as types, and a depth-bounded `declaredDocumentShape` (`response`)
 
 **Files:**
+
 - Create: `packages/response/src/document-graph.ts`
 - Modify: `packages/response/src/document-shape.ts`
 - Modify: `packages/response/src/index.ts` (export `document-graph.js`)
@@ -336,6 +360,7 @@ toOne<Ctx>(...), no longer compiles and drops the explicit argument.
 - Test: `packages/response/src/document-shape.spec.ts` (two new cases)
 
 **Interfaces:**
+
 - Consumes: `JsonApiResource`, `RelationshipDef`, `RelatedResource` from Task 2.
 - Produces:
   - `IncludePath<R, Depth extends number = 3>`
@@ -356,13 +381,28 @@ import { toMany, toOne, type RelatedResource } from './relationship.js';
 
 const media = jsonApiResource('media', z.object({ url: z.string(), kind: z.string() }));
 const places = jsonApiResource('places', z.object({ name: z.string(), openState: z.object({ status: z.string() }) }), {
-  relationships: { media: toMany(() => media, (row) => row['media']) },
+  relationships: {
+    media: toMany(
+      () => media,
+      (row) => row['media'],
+    ),
+  },
 });
 const items = jsonApiResource('items', z.object({ startsAt: z.string() }), {
-  relationships: { place: toOne(() => places, (row) => row['place']) },
+  relationships: {
+    place: toOne(
+      () => places,
+      (row) => row['place'],
+    ),
+  },
 });
 const trips = jsonApiResource('trips', z.object({ name: z.string() }), {
-  relationships: { items: toMany(() => items, (row) => row['items']) },
+  relationships: {
+    items: toMany(
+      () => items,
+      (row) => row['items'],
+    ),
+  },
 });
 
 type Paths = IncludePath<typeof trips>;
@@ -386,10 +426,20 @@ const unreachable: Fieldsets<typeof trips> = { regions: ['name'] };
 
 // A pair naming each other: the annotated edge contributes its own name and nothing below it.
 const authors = jsonApiResource('authors', z.object({ name: z.string() }), {
-  relationships: { books: toMany((): RelatedResource => books, (row) => row['books']) },
+  relationships: {
+    books: toMany(
+      (): RelatedResource => books,
+      (row) => row['books'],
+    ),
+  },
 });
 const books = jsonApiResource('books', z.object({ title: z.string() }), {
-  relationships: { author: toOne(() => authors, (row) => row['author']) },
+  relationships: {
+    author: toOne(
+      () => authors,
+      (row) => row['author'],
+    ),
+  },
 });
 const cyclePaths: IncludePath<typeof books>[] = ['author', 'author.books'];
 // @ts-expect-error - the wide edge does not widen the fieldsets to any type name
@@ -488,15 +538,15 @@ Expected: PASS, every `@ts-expect-error` used.
 Append to `packages/response/src/document-shape.spec.ts` inside its `describe`:
 
 ```ts
-  it('stops a path at maxIncludeDepth, and answers fieldsets only for the types a kept path reaches', () => {
-    const shape = declaredDocumentShape(sessions, { maxIncludeDepth: 1 });
-    expect(shape.include).toEqual(['class']);
-    expect(Object.keys(shape.fields)).toEqual(['sessions', 'classes']);
-  });
+it('stops a path at maxIncludeDepth, and answers fieldsets only for the types a kept path reaches', () => {
+  const shape = declaredDocumentShape(sessions, { maxIncludeDepth: 1 });
+  expect(shape.include).toEqual(['class']);
+  expect(Object.keys(shape.fields)).toEqual(['sessions', 'classes']);
+});
 
-  it('walks three relationships deep by default', () => {
-    expect(declaredDocumentShape(sessions).include).toEqual(['class', 'class.subject']);
-  });
+it('walks three relationships deep by default', () => {
+  expect(declaredDocumentShape(sessions).include).toEqual(['class', 'class.subject']);
+});
 ```
 
 Run: `pnpm nx run @zeroxsolutions/response:test -- src/document-shape.spec.ts`
@@ -550,7 +600,9 @@ export function declaredDocumentShape<R extends GraphRoot, const D extends numbe
   const fields = Object.fromEntries(
     [...reached.values()].map((resource) => [
       resource.type,
-      [...Object.keys(resource.attributes.shape), ...Object.keys(resource.relationships)] as FieldName<typeof resource>[],
+      [...Object.keys(resource.attributes.shape), ...Object.keys(resource.relationships)] as FieldName<
+        typeof resource
+      >[],
     ]),
   );
   return { fields, include } as TypedDocumentShape<R, D>;
@@ -591,6 +643,7 @@ only for a type a kept path reaches.
 ### Task 4: Attribute paths and `permitsFor` (`query`)
 
 **Files:**
+
 - Create: `packages/query/src/attribute-path.ts`
 - Create: `packages/query/src/permits-for.ts`
 - Modify: `packages/query/src/query-permits.ts` (`requires` on `FilterableField`, `sortRequires` on
@@ -600,6 +653,7 @@ only for a type a kept path reaches.
 - Test: `packages/query/src/permits-for.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `AttributePath<T, Depth extends number = 3>`: dotted paths into `T`; an object steps into members, an
     array into its element.
@@ -670,7 +724,9 @@ export type AttributePath<T, Depth extends number = 3> = Depth extends 0
     ? U extends Leaf
       ? never
       : {
-          [K in SharedKeys<U>]-?: K | (AttributePath<U[K], Down[Depth]> extends infer S extends string ? `${K}.${S}` : never);
+          [K in SharedKeys<U>]-?:
+            | K
+            | (AttributePath<U[K], Down[Depth]> extends infer S extends string ? `${K}.${S}` : never);
         }[SharedKeys<U>]
     : never;
 
@@ -728,8 +784,9 @@ describe('permitsFor', () => {
   });
 
   it('carries requires on the entry and answers sort requirements beside the names', () => {
-    expect(p.filter('costs.entry.amount', ['lte'], { requires: ['costs.entry.currency'] })['costs.entry.amount'].requires)
-      .toEqual(['costs.entry.currency']);
+    expect(
+      p.filter('costs.entry.amount', ['lte'], { requires: ['costs.entry.currency'] })['costs.entry.amount'].requires,
+    ).toEqual(['costs.entry.currency']);
     expect(p.sort(['name', { path: 'costs.entry.amount', requires: ['costs.entry.currency'] }])).toEqual({
       sortable: ['name', 'costs.entry.amount'],
       sortRequires: { 'costs.entry.amount': ['costs.entry.currency'] },
@@ -816,7 +873,10 @@ function wireType(leaf: ZodType): ZodType {
     case 'number':
       return z.string().trim().min(1).pipe(z.coerce.number()).pipe(leaf);
     case 'boolean':
-      return z.enum(['true', 'false']).transform((word) => word === 'true').pipe(leaf);
+      return z
+        .enum(['true', 'false'])
+        .transform((word) => word === 'true')
+        .pipe(leaf);
     default:
       return leaf;
   }
@@ -854,7 +914,10 @@ export function permitsFor<S extends ZodObject>(schema: S) {
         sortable.push(path);
         if (typeof entry !== 'string') sortRequires[path] = entry.requires;
       }
-      return { sortable, sortRequires } as { sortable: SortName<E>[]; sortRequires: Partial<Record<SortName<E>, readonly string[]>> };
+      return { sortable, sortRequires } as {
+        sortable: SortName<E>[];
+        sortRequires: Partial<Record<SortName<E>, readonly string[]>>;
+      };
     },
   };
 }
@@ -882,10 +945,12 @@ git commit -m "feat(query): declare filter and sort names as paths off the publi
 ### Task 5: The guard enforces `requires` (`query`)
 
 **Files:**
+
 - Modify: `packages/query/src/guard-query.ts`
 - Test: `packages/query/src/guard-query.spec.ts` (new `describe('requires')`)
 
 **Interfaces:**
+
 - Consumes: `FilterableField.requires`, `CollectionQueryPermits.sortRequires` from Task 4.
 - Produces: `guardCollectionQuery` throws `QueryNotPermitted('filter', ...)` for a leaf missing a sibling it
   requires, and `QueryNotPermitted('sort', ...)` for an order missing a root leaf it requires.
@@ -923,7 +988,10 @@ describe('requires', () => {
   });
 
   it('refuses it when the sibling sits in an enclosing group only', () => {
-    const filter = [currency, { conjunction: 'or' as const, children: [amount, { field: 'name', operator: 'equals', value: 'x' }] }];
+    const filter = [
+      currency,
+      { conjunction: 'or' as const, children: [amount, { field: 'name', operator: 'equals', value: 'x' }] },
+    ];
     expect(() => guardCollectionQuery({ ...base, filter }, permits)).toThrow('"amount" needs "currency"');
   });
 
@@ -934,7 +1002,9 @@ describe('requires', () => {
 
   it('refuses an order whose required leaf is not in the root', () => {
     const sort = [{ field: 'amount', direction: 'asc' as const }];
-    expect(() => guardCollectionQuery({ ...base, sort, filter: [] }, permits)).toThrow('Sorting by "amount" needs "currency"');
+    expect(() => guardCollectionQuery({ ...base, sort, filter: [] }, permits)).toThrow(
+      'Sorting by "amount" needs "currency"',
+    );
     expect(() => guardCollectionQuery({ ...base, sort, filter: [currency] }, permits)).not.toThrow();
   });
 });
@@ -958,14 +1028,18 @@ function assertRequires(
   conjunction: 'and' | 'or',
   filterable: NonNullable<CollectionQueryPermits['filterable']>,
 ): void {
-  const present = conjunction === 'and' ? new Set(nodes.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field)) : new Set<string>();
+  const present =
+    conjunction === 'and'
+      ? new Set(nodes.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field))
+      : new Set<string>();
   for (const node of nodes) {
     if (isGroup(node)) {
       assertRequires(node.children, node.conjunction, filterable);
       continue;
     }
     for (const needed of filterable[node.field]?.requires ?? []) {
-      if (!present.has(needed)) throw refuse('filter', `"${node.field}" needs "${needed}" beside it in the same and group.`);
+      if (!present.has(needed))
+        throw refuse('filter', `"${node.field}" needs "${needed}" beside it in the same and group.`);
     }
   }
 }
@@ -974,12 +1048,14 @@ function assertRequires(
 In `guardCollectionQuery`, after the sort loop add:
 
 ```ts
-  const rootFields = new Set(parsed.filter.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field));
-  for (const order of parsed.sort) {
-    for (const needed of permits.sortRequires?.[order.field] ?? []) {
-      if (!rootFields.has(needed)) throw refuse('sort', `Sorting by "${order.field}" needs "${needed}" in the filter.`);
-    }
+const rootFields = new Set(
+  parsed.filter.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field),
+);
+for (const order of parsed.sort) {
+  for (const needed of permits.sortRequires?.[order.field] ?? []) {
+    if (!rootFields.has(needed)) throw refuse('sort', `Sorting by "${order.field}" needs "${needed}" in the filter.`);
   }
+}
 ```
 
 and after `assertBounds(parsed.filter, permits);` add `assertRequires(parsed.filter, 'and', filterable);`.
@@ -1001,11 +1077,13 @@ git commit -m "feat(query): refuse a filter or an order missing the sibling it r
 ### Task 6: The client query type (`query`)
 
 **Files:**
+
 - Create: `packages/query/src/client-query.ts`
 - Modify: `packages/query/src/index.ts`
 - Test: `packages/query/src/client-query.types.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `CollectionQueryPermits`, `FilterableField` (Task 4).
 - Produces:
   - `ClientFilterCondition<P>`, `ClientFilterNode<P, Depth>`, `ClientSortField<P>`, `ClientFieldsets<P>`,
@@ -1071,7 +1149,14 @@ type Flat = ClientCollectionQuery<{ filterable: { name: { operators: ['equals'] 
 const noGroup: Flat = { filter: [{ conjunction: 'or', children: [] }] };
 
 type Unbounded = ClientCollectionQuery<{ filterable: { name: { operators: ['equals'] } } }>;
-const nested: Unbounded = { filter: [{ conjunction: 'or', children: [{ conjunction: 'and', children: [{ field: 'name', operator: 'equals', value: 'x' }] }] }] };
+const nested: Unbounded = {
+  filter: [
+    {
+      conjunction: 'or',
+      children: [{ conjunction: 'and', children: [{ field: 'name', operator: 'equals', value: 'x' }] }],
+    },
+  ],
+};
 
 describe('ClientCollectionQuery', () => {
   it('costs nothing at runtime', () => {
@@ -1099,16 +1184,21 @@ type UNBOUNDED_DEPTH = 5;
 export type FilterableOf<P> = P extends { readonly filterable?: infer F } ? NonNullable<F> : {};
 export type SortableOf<P> = P extends { readonly sortable?: readonly (infer S extends string)[] } ? S : never;
 type DepthOf<P> = P extends { readonly maxDepth: infer D extends number } ? D : UNBOUNDED_DEPTH;
-type OperatorsOf<P, F extends keyof FilterableOf<P>> = FilterableOf<P>[F] extends { readonly operators: readonly (infer Op extends string)[] } ? Op : never;
-type TypeOf<P, F extends keyof FilterableOf<P>> = FilterableOf<P>[F] extends { readonly type: infer T extends ZodType } ? T : undefined;
+type OperatorsOf<P, F extends keyof FilterableOf<P>> = FilterableOf<P>[F] extends {
+  readonly operators: readonly (infer Op extends string)[];
+}
+  ? Op
+  : never;
+type TypeOf<P, F extends keyof FilterableOf<P>> = FilterableOf<P>[F] extends { readonly type: infer T extends ZodType }
+  ? T
+  : undefined;
 
 /** The domain value a field compares: the output of its declared type, or the text itself where it declares none. */
 type DomainValue<P, F extends keyof FilterableOf<P>> = TypeOf<P, F> extends ZodType ? output<TypeOf<P, F>> : string;
 
 /** What the wire carries for one value of a field: the input of its declared type, text where that is not text. */
-export type WireValueOf<P, F extends keyof FilterableOf<P>> = TypeOf<P, F> extends ZodType
-  ? input<TypeOf<P, F>> extends string ? input<TypeOf<P, F>> : string
-  : string;
+export type WireValueOf<P, F extends keyof FilterableOf<P>> =
+  TypeOf<P, F> extends ZodType ? (input<TypeOf<P, F>> extends string ? input<TypeOf<P, F>> : string) : string;
 
 /** The shape an operator's value takes, which is the executor's vocabulary. */
 type ValueFor<Op, V> = Op extends 'in' | 'notIn'
@@ -1146,7 +1236,10 @@ type NamesIn<M, T> = T extends keyof M ? (M[T] extends readonly (infer N extends
 
 /** A sparse fieldset per permitted type; a computed name is one a client may ask for. */
 export type ClientFieldsets<P> = {
-  readonly [T in (keyof FieldsOf<P> | keyof ComputedOf<P>) & string]?: readonly (NamesIn<FieldsOf<P>, T> | NamesIn<ComputedOf<P>, T>)[];
+  readonly [T in (keyof FieldsOf<P> | keyof ComputedOf<P>) & string]?: readonly (
+    | NamesIn<FieldsOf<P>, T>
+    | NamesIn<ComputedOf<P>, T>
+  )[];
 };
 
 export type ClientInclude<P> = P extends { readonly include?: readonly (infer I extends string)[] } ? I : never;
@@ -1186,10 +1279,12 @@ git commit -m "feat(query): type the query a client writes off the permit list" 
 ### Task 7: The renderer writes the shorthand where it can (`query`)
 
 **Files:**
+
 - Modify: `packages/query/src/render-query.ts`
 - Test: `packages/query/src/render-query.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `ClientCollectionQuery` (Task 6), `parseCollectionQuery` (unchanged).
 - Produces: `renderCollectionQuery<P>(query: ClientCollectionQuery<P>): Record<string, string>` for a root
   `equals` condition writes `filter[<path>]=<value>`; every other condition keeps the long form.
@@ -1209,7 +1304,9 @@ describe('the shorthand', () => {
   } as const;
 
   it('writes a root equals condition as filter[path]', () => {
-    expect(renderCollectionQuery({ filter: [{ field: 'openState.status', operator: 'equals', value: 'open' }] })).toEqual({
+    expect(
+      renderCollectionQuery({ filter: [{ field: 'openState.status', operator: 'equals', value: 'open' }] }),
+    ).toEqual({
       'filter[openState.status]': 'open',
     });
   });
@@ -1322,12 +1419,14 @@ equals condition instead of the long form. Both parse to the same tree.
 ### Task 8: The builder, and a forward typed by the service's permits (`query`)
 
 **Files:**
+
 - Create: `packages/query/src/collection-query-builder.ts`
 - Modify: `packages/query/src/render-query.ts` (drop the untyped `RenderableCollectionQuery` arm)
 - Modify: `packages/query/src/index.ts`
 - Test: `packages/query/src/collection-query-builder.types.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `ClientCollectionQuery` (Task 6), `renderCollectionQuery` (Task 7), `PermittedCollectionQuery`.
 - Produces:
   - `collectionQuery<P>(query: ClientCollectionQuery<P>): CollectionQueryInput<P>` (the type Task 9 declares;
@@ -1427,6 +1526,7 @@ no longer accepts bare strings.
 Read the "Spike result" block of Task 1 first; the fallbacks it names apply here.
 
 **Files:**
+
 - Modify: `packages/query/src/query-schema.ts`
 - Modify: `packages/query/package.json` (devDependencies `@hono/zod-openapi` `^1.4.0`, `hono` `^4.12.27`)
 - Modify: `packages/query/src/collection-query-builder.ts` (return `CollectionQueryInput<P>`)
@@ -1434,6 +1534,7 @@ Read the "Spike result" block of Task 1 first; the fallbacks it names apply here
 - Test: `packages/query/src/query-schema.types.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `SortableOf`, `EqualsPathOf`, `WireValueOf`, `ClientFieldsets`, `ClientInclude` (Task 6).
 - Produces:
   - `CollectionQueryInput<P>`: `page[offset]`, `page[limit]`, `sort`, `include`, one `fields[<type>]` per
@@ -1523,12 +1624,16 @@ describe('the emitted parameters', () => {
     responses: { 200: { description: 'ok' } },
   });
   const app = new OpenAPIHono().openapi(route, (c) => c.body(null, 200));
-  const parameters = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 't', version: '1' } }).paths['/places']?.get
-    ?.parameters as { name: string; style?: string; explode?: boolean; schema: Record<string, unknown> }[];
+  const parameters = app.getOpenAPI31Document({ openapi: '3.1.0', info: { title: 't', version: '1' } }).paths['/places']
+    ?.get?.parameters as { name: string; style?: string; explode?: boolean; schema: Record<string, unknown> }[];
   const named = (name: string) => parameters.find((parameter) => parameter.name === name);
 
   it('publishes sort as a list of tokens', () => {
-    expect(named('sort')).toMatchObject({ style: 'form', explode: false, schema: { type: 'array', items: { enum: ['name', '-name'] } } });
+    expect(named('sort')).toMatchObject({
+      style: 'form',
+      explode: false,
+      schema: { type: 'array', items: { enum: ['name', '-name'] } },
+    });
   });
 
   it('publishes one parameter per equality path, typed by the attribute', () => {
@@ -1566,7 +1671,9 @@ type LongFormKey =
   | `filter[${string}][condition][value][${string}]`
   | `filter[${string}][group][${'conjunction' | 'memberOf'}]`;
 type FieldsetKeys<P> = {
-  [T in keyof ClientFieldsets<P> & string as `fields[${T}]`]?: '' | CommaList<NonNullable<ClientFieldsets<P>[T]>[number]>;
+  [T in keyof ClientFieldsets<P> & string as `fields[${T}]`]?:
+    | ''
+    | CommaList<NonNullable<ClientFieldsets<P>[T]>[number]>;
 };
 
 /** What a read-one's query string may carry: the two document families, one key per permitted type. */
@@ -1592,41 +1699,41 @@ function commaList(names: readonly string[], description: string): ZodType {
 Inside `collectionQuerySchema`, replace the `sort` and `filter` blocks:
 
 ```ts
-  const sortable = permits.sortable ?? [];
-  if (sortable.length > 0) {
-    shape['sort'] = commaList(
-      sortable.flatMap((name) => [name, `-${name}`]),
-      'Comma-separated sort fields; a leading `-` sorts descending.',
-    );
-  }
-
-  const filterable = Object.entries(permits.filterable ?? {}).filter(
-    (entry): entry is [string, FilterableField] => entry[1] !== undefined,
+const sortable = permits.sortable ?? [];
+if (sortable.length > 0) {
+  shape['sort'] = commaList(
+    sortable.flatMap((name) => [name, `-${name}`]),
+    'Comma-separated sort fields; a leading `-` sorts descending.',
   );
-  for (const [path, declared] of filterable) {
-    if (declared.operators.includes('equals')) {
-      shape[`filter[${path}]`] = (declared.type ?? z.string()).optional().describe(`\`${path}\` equals this value.`);
-    }
+}
+
+const filterable = Object.entries(permits.filterable ?? {}).filter(
+  (entry): entry is [string, FilterableField] => entry[1] !== undefined,
+);
+for (const [path, declared] of filterable) {
+  if (declared.operators.includes('equals')) {
+    shape[`filter[${path}]`] = (declared.type ?? z.string()).optional().describe(`\`${path}\` equals this value.`);
   }
-  if (filterable.length > 0) {
-    const condition = z.object({
-      path: z.enum(filterable.map(([path]) => path) as [string, ...string[]]),
-      operator: z.enum([...new Set(filterable.flatMap(([, { operators }]) => operators))] as [string, ...string[]]),
-      value: z.unknown().optional(),
-      memberOf: z.string().optional(),
-    });
-    const group = z.object({ conjunction: z.enum(['and', 'or']), memberOf: z.string().optional() });
-    shape['filter'] = z
-      .record(z.string(), z.union([z.object({ condition }), z.object({ group })]))
-      .optional()
-      .describe(
-        'Labelled conditions and groups: `filter[<label>][condition][path|operator|value|memberOf]`, ' +
-          '`filter[<label>][group][conjunction|memberOf]`. Operators per path: ' +
-          filterable.map(([field, { operators }]) => `\`${field}\` (${operators.join(', ')})`).join(', ') +
-          '.',
-      )
-      .meta({ param: { style: 'deepObject', explode: true } });
-  }
+}
+if (filterable.length > 0) {
+  const condition = z.object({
+    path: z.enum(filterable.map(([path]) => path) as [string, ...string[]]),
+    operator: z.enum([...new Set(filterable.flatMap(([, { operators }]) => operators))] as [string, ...string[]]),
+    value: z.unknown().optional(),
+    memberOf: z.string().optional(),
+  });
+  const group = z.object({ conjunction: z.enum(['and', 'or']), memberOf: z.string().optional() });
+  shape['filter'] = z
+    .record(z.string(), z.union([z.object({ condition }), z.object({ group })]))
+    .optional()
+    .describe(
+      'Labelled conditions and groups: `filter[<label>][condition][path|operator|value|memberOf]`, ' +
+        '`filter[<label>][group][conjunction|memberOf]`. Operators per path: ' +
+        filterable.map(([field, { operators }]) => `\`${field}\` (${operators.join(', ')})`).join(', ') +
+        '.',
+    )
+    .meta({ param: { style: 'deepObject', explode: true } });
+}
 ```
 
 In `documentShapeParams`, build `fields[<type>]` and `include` with `commaList(names, <the current
@@ -1637,7 +1744,10 @@ Change the declared return types of both schema functions so their input is the 
 ```ts
 export function collectionQuerySchema<const P extends CollectionQueryPermits & { filterItem: ZodType }>(
   permits: P,
-): z.ZodPipe<z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>, z.ZodTransform<PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>, CollectionQueryInput<P>>>;
+): z.ZodPipe<
+  z.ZodType<CollectionQueryInput<P>, CollectionQueryInput<P>>,
+  z.ZodTransform<PermittedCollectionQuery<ReturnType<P['filterItem']['parse']>, P>, CollectionQueryInput<P>>
+>;
 ```
 
 (the same change to the second overload with `unknown`, and `ResourceQueryInput<P>` on
@@ -1681,11 +1791,13 @@ release in Task 12, scope it with `--projects=@zeroxsolutions/query` and read th
 ### Task 10: A resolver per filter path no column holds (`db`)
 
 **Files:**
+
 - Modify: `packages/db/src/utils/filter.ts`
 - Test: `packages/db/src/utils/filter.spec.ts` (new `describe('resolvers')`, real Postgres like its siblings)
 - Test: `packages/db/src/utils/filter-resolvers.types.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `FilterableOf` from `@zeroxsolutions/query` (Task 6).
 - Produces:
   - `export type FilterResolver = (leaf: FilterValue) => SQL | undefined;`
@@ -1739,30 +1851,49 @@ them `items`, `db` and `seed`):
 describe('resolvers', () => {
   const resolvers = {
     // stands in for an expression no column holds: an item whose name starts with the value
-    'label.prefix': (leaf: FilterValue) => (leaf.operator === 'equals' ? sql`${items.name} like ${`${String(leaf.value)}%`}` : undefined),
-    'label.any': (leaf: FilterValue) => (leaf.operator === 'in' && leaf.value.length > 0 ? inArray(items.name, leaf.value as string[]) : undefined),
+    'label.prefix': (leaf: FilterValue) =>
+      leaf.operator === 'equals' ? sql`${items.name} like ${`${String(leaf.value)}%`}` : undefined,
+    'label.any': (leaf: FilterValue) =>
+      leaf.operator === 'in' && leaf.value.length > 0 ? inArray(items.name, leaf.value as string[]) : undefined,
   };
 
   it('resolves a leaf through its resolver before looking for a column', async () => {
-    const where = buildFilterConditions({ table: items, filter: [{ field: 'label.prefix', operator: 'equals', value: 'a' }], resolvers });
+    const where = buildFilterConditions({
+      table: items,
+      filter: [{ field: 'label.prefix', operator: 'equals', value: 'a' }],
+      resolvers,
+    });
     expect((await db.select().from(items).where(where)).map((row) => row.name).sort()).toEqual(['alpha', 'apple']);
   });
 
   it('resolves inside an or group', async () => {
-    const filter = [{ conjunction: 'or' as const, children: [
-      { field: 'label.prefix', operator: 'equals' as const, value: 'b' },
-      { field: 'name', operator: 'equals' as const, value: 'alpha' },
-    ] }];
+    const filter = [
+      {
+        conjunction: 'or' as const,
+        children: [
+          { field: 'label.prefix', operator: 'equals' as const, value: 'b' },
+          { field: 'name', operator: 'equals' as const, value: 'alpha' },
+        ],
+      },
+    ];
     const where = buildFilterConditions({ table: items, filter, resolvers });
     expect((await db.select().from(items).where(where)).map((row) => row.name).sort()).toEqual(['alpha', 'beta']);
   });
 
   it('lets a resolver contribute nothing, as an empty in does on a column', () => {
-    expect(buildFilterConditions({ table: items, filter: [{ field: 'label.any', operator: 'in', value: [] }], resolvers })).toBeUndefined();
+    expect(
+      buildFilterConditions({ table: items, filter: [{ field: 'label.any', operator: 'in', value: [] }], resolvers }),
+    ).toBeUndefined();
   });
 
   it('still refuses a name neither a resolver nor a column answers', () => {
-    expect(() => buildFilterConditions({ table: items, filter: [{ field: 'label.other', operator: 'equals', value: 'a' }], resolvers })).toThrow(UnknownQueryField);
+    expect(() =>
+      buildFilterConditions({
+        table: items,
+        filter: [{ field: 'label.other', operator: 'equals', value: 'a' }],
+        resolvers,
+      }),
+    ).toThrow(UnknownQueryField);
   });
 });
 ```
@@ -1807,8 +1938,8 @@ interface BuildContext {
 At the top of `buildCondition`:
 
 ```ts
-  const resolve = context.resolvers[filter.field];
-  if (resolve !== undefined) return resolve(filter);
+const resolve = context.resolvers[filter.field];
+if (resolve !== undefined) return resolve(filter);
 ```
 
 and in `buildFilterConditions` pass `resolvers: resolvers ?? {}` into the context, destructuring
@@ -1831,12 +1962,14 @@ git commit -m "feat(db): resolve a filter path no column holds through its own e
 ### Task 11: An order per path no column holds, and the field assertion that knows the resolvers (`db`)
 
 **Files:**
+
 - Modify: `packages/db/src/utils/filter.ts` (`buildOrderBy`)
 - Modify: `packages/db/src/utils/assert-queryable-fields.ts`
 - Test: `packages/db/src/utils/filter.spec.ts` (order case)
 - Test: `packages/db/src/utils/assert-queryable-fields.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   - `buildOrderBy(table, sort, options?: { resolvers?: Readonly<Record<string, () => SQL | Column>> }): SQL[]`
   - `assertQueryableFields(query, allow, resolved?: { filterable?: readonly string[]; sortable?: readonly string[] }): void`
@@ -1846,23 +1979,35 @@ git commit -m "feat(db): resolve a filter path no column holds through its own e
 Append to the `resolvers` describe of `filter.spec.ts`:
 
 ```ts
-  it('orders by a resolved expression in the direction asked', async () => {
-    const orderBy = buildOrderBy(items, [{ field: 'label.length', direction: 'desc' }], {
-      resolvers: { 'label.length': () => sql`length(${items.name})` },
-    });
-    const rows = await db.select().from(items).orderBy(...orderBy, asc(items.name));
-    expect(rows[0]?.name).toBe('alpha');
+it('orders by a resolved expression in the direction asked', async () => {
+  const orderBy = buildOrderBy(items, [{ field: 'label.length', direction: 'desc' }], {
+    resolvers: { 'label.length': () => sql`length(${items.name})` },
   });
+  const rows = await db
+    .select()
+    .from(items)
+    .orderBy(...orderBy, asc(items.name));
+  expect(rows[0]?.name).toBe('alpha');
+});
 ```
 
 Append to `assert-queryable-fields.spec.ts`:
 
 ```ts
-  it('accepts a filter or a sort name a resolver answers', () => {
-    const query = { filter: [{ field: 'label.prefix', operator: 'equals' as const, value: 'a' }], sort: [{ field: 'label.length', direction: 'asc' as const }] };
-    expect(() => assertQueryableFields(query, { filterable: [], sortable: [] }, { filterable: ['label.prefix'], sortable: ['label.length'] })).not.toThrow();
-    expect(() => assertQueryableFields(query, { filterable: [], sortable: [] })).toThrow(InvalidQueryFilter);
-  });
+it('accepts a filter or a sort name a resolver answers', () => {
+  const query = {
+    filter: [{ field: 'label.prefix', operator: 'equals' as const, value: 'a' }],
+    sort: [{ field: 'label.length', direction: 'asc' as const }],
+  };
+  expect(() =>
+    assertQueryableFields(
+      query,
+      { filterable: [], sortable: [] },
+      { filterable: ['label.prefix'], sortable: ['label.length'] },
+    ),
+  ).not.toThrow();
+  expect(() => assertQueryableFields(query, { filterable: [], sortable: [] })).toThrow(InvalidQueryFilter);
+});
 ```
 
 Run: `pnpm nx run @zeroxsolutions/db:test -- src/utils/filter.spec.ts` and

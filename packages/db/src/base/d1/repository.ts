@@ -147,8 +147,7 @@ export abstract class BaseRepository<
   TTable extends SQLiteTable<TableConfig>,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
-> implements IBaseRepository<TTable, TSchema, TTableName>
-{
+> implements IBaseRepository<TTable, TSchema, TTableName> {
   /**
    * @param queryKey - the table's EXPORT name in the schema; omitted, a read that loads a relation throws
    * @param reads - the context's `READS`: each table's order as a relation, and its `virtual` names

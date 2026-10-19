@@ -19,14 +19,12 @@ export class DrizzleOutbox {
   /** Stage events for the relay to publish; a no-op for an empty list, which touches no collector. */
   async stage(events: DomainEvent[]): Promise<void> {
     if (events.length === 0) return;
-    const statement = this.db
-      .insert(outboxTable)
-      .values(
-        events.map((event) => ({
-          type: event.type,
-          payload: JSON.stringify(event),
-        })),
-      );
+    const statement = this.db.insert(outboxTable).values(
+      events.map((event) => ({
+        type: event.type,
+        payload: JSON.stringify(event),
+      })),
+    );
     if (this.collector) {
       this.collector.push(statement as BatchItem<'sqlite'>);
       return;

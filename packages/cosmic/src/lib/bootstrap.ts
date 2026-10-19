@@ -17,10 +17,7 @@ export interface HandlerTokens {
  * @throws {@link Error} when nothing is registered under `token`, so a missing side-effect import of
  * the module that declares the handlers fails loudly here instead of silently wiring an empty bus.
  */
-function resolveFamily<Handler>(
-  scope: DependencyContainer,
-  token: InjectionToken<Handler>,
-): Handler[] {
+function resolveFamily<Handler>(scope: DependencyContainer, token: InjectionToken<Handler>): Handler[] {
   if (!scope.isRegistered(token, true)) {
     throw new Error(
       `bootstrap: nothing is registered under "${String(token)}". A context names a family only when ` +
@@ -45,10 +42,7 @@ function resolveFamily<Handler>(
  * const bus = bootstrap(container, { commandHandler: TOKENS.COMMAND_HANDLER });
  * ```
  */
-export function bootstrap(
-  scope: DependencyContainer,
-  tokens: HandlerTokens,
-): MessageBus {
+export function bootstrap(scope: DependencyContainer, tokens: HandlerTokens): MessageBus {
   const bus = new MessageBus();
 
   if (tokens.commandHandler) {

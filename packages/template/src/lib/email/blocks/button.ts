@@ -6,7 +6,10 @@ import { align, BUTTON_HREF_MAX_LENGTH, BUTTON_LABEL_MAX_LENGTH, readOr, row, sp
 
 const attributes = z.object({ align, spaceAfter, width: z.enum(['inline', 'full']).optional() }).strict();
 const content = z
-  .object({ label: z.string().min(1).max(BUTTON_LABEL_MAX_LENGTH), href: z.string().min(1).max(BUTTON_HREF_MAX_LENGTH) })
+  .object({
+    label: z.string().min(1).max(BUTTON_LABEL_MAX_LENGTH),
+    href: z.string().min(1).max(BUTTON_HREF_MAX_LENGTH),
+  })
   .strict();
 const lenientContent = z.object({ label: z.string().catch(''), href: z.string().catch('') });
 
@@ -35,5 +38,9 @@ export const button = defineBlock({
       text: `${ctx.text(c.label)}: ${href.text}\n\n`,
     };
   },
-  sample: { attributes: {}, content: { label: 'Verify email', href: '{{verify_url}}' }, variableTypes: { verify_url: 'url' } },
+  sample: {
+    attributes: {},
+    content: { label: 'Verify email', href: '{{verify_url}}' },
+    variableTypes: { verify_url: 'url' },
+  },
 });

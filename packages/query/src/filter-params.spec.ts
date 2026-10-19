@@ -174,7 +174,6 @@ describe('parseFilterTree', () => {
     });
   });
 
-
   describe('malformed input', () => {
     it('refuses a labelled entry that is neither a condition nor a group', () => {
       expect(() => parseFilterTree({ 'filter[a][what][x]': '1' })).toThrow(MalformedQueryParam);
