@@ -37,5 +37,10 @@
   },
   "devDependencies": {
     "msw": "2.15.0"
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
   }
 }

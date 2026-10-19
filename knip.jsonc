@@ -1,0 +1,43 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // A workspace key below replaces `packages/*` for that package rather than adding to it, so each one
+  // restates `project` and `tslib`.
+  "workspaces": {
+    "packages/*": {
+      "project": ["src/**/*.ts!"],
+      // `importHelpers` in tsconfig.base.json has the compiler emit an import of tslib for any helper the
+      // target lacks, and no source file names it.
+      "ignoreDependencies": ["tslib"],
+    },
+    "packages/db": {
+      "project": ["src/**/*.ts!"],
+      // Optional peers that only the `./testing` entry imports, so a consumer that never starts a
+      // disposable Postgres does not install them. `--strict` counts only required peers as declared.
+      "ignoreDependencies": ["tslib", "@testcontainers/postgresql", "drizzle-kit", "postgres"],
+    },
+    "packages/realtime": {
+      "project": ["src/**/*.ts!"],
+      // `cloudflare:workers` is a module workerd provides, not a package any manifest can declare.
+      "ignoreDependencies": ["tslib", "cloudflare"],
+    },
+    "packages/realtime-client": {
+      "project": ["src/**/*.ts!"],
+      // An optional peer that only the `./react` entry imports. `--strict` counts only required peers as
+      // declared.
+      "ignoreDependencies": ["tslib", "react"],
+    },
+    "packages/routing": {
+      "project": ["src/**/*.ts!"],
+      // An optional peer that only `bindQuery`, in the `./search` entry, imports as a type. knip reads it
+      // from the emitted declarations, so it is reported only where the package is built. `--strict`
+      // counts only required peers as declared.
+      "ignoreDependencies": ["tslib", "@zeroxsolutions/query"],
+    },
+    "packages/typeid": {
+      "project": ["src/**/*.ts!"],
+      // An optional peer that only the `./zod` entry imports. `--strict` counts only required peers as
+      // declared.
+      "ignoreDependencies": ["tslib", "zod"],
+    },
+  },
+}
