@@ -43,5 +43,10 @@
   },
   "devDependencies": {
     "zod": "^4.3.6"
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
   }
 }

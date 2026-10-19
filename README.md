@@ -68,7 +68,7 @@ type-checked by that fourth target.
 
 ```bash
 pnpm nx g @nx/js:library packages/<name> --name=@zeroxsolutions/<name> \
-  --bundler=tsc --unitTestRunner=vitest --linter=eslint --publishable --dry-run
+  --bundler=tsc --unitTestRunner=vitest --linter=oxlint --publishable --dry-run
 ```
 
 Read the file list, then run it without `--dry-run`. Three things the flags are load-bearing
