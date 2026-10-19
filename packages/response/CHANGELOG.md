@@ -1,3 +1,14 @@
+## 0.14.5 (2026-10-19)
+
+### 🚀 Features
+
+- **response:** hold every error answer to the codes a transport publishes ([0824f8e](https://github.com/zeroxsolutions/zeroxsolutions/commit/0824f8e))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 0.14.4 (2026-10-06)
 
 ### 🩹 Fixes
