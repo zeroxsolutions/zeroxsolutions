@@ -136,6 +136,7 @@ type FindOneOptions = {
   read?: Read; // what loads; every column and no relation where absent
   softDeleted?: boolean; // whether marked root rows match (default: false)
   at?: Date; // the instant a virtual name is decided at (default: the call)
+  context?: unknown; // the request's own values a virtual name is decided against, handed through unchecked
 };
 type FindAllOptions = FindOneOptions & {
   filter?: FilterNode[]; // the condition tree; root nodes join by `and`
@@ -143,7 +144,7 @@ type FindAllOptions = FindOneOptions & {
   limit?: number; // with none, every match
   offset?: number;
 };
-type CountOptions = { filter?: FilterNode[]; softDeleted?: boolean; at?: Date };
+type CountOptions = { filter?: FilterNode[]; softDeleted?: boolean; at?: Date; context?: unknown };
 ```
 
 A read holds no transaction: one that must see a write in progress belongs to an aggregate repository on the unit of
@@ -174,7 +175,9 @@ before any SQL is built.
 ```ts
 import { defineReads } from '@zeroxsolutions/db/utils';
 
-export const READS = defineReads(schema, {
+type PlaceReadContext = { origin: { lat: number; lng: number } };
+
+export const READS = defineReads<typeof schema, PlaceReadContext>(schema, {
   openingHoursTable: { orderBy: [{ field: 'weekday', direction: 'asc' }] },
   placesTable: {
     virtual: {
@@ -182,13 +185,23 @@ export const READS = defineReads(schema, {
         filter: (condition, { at }) => sql`(<an expression over ${placesTable.id} and ${at}>) = ${condition.value}`,
         order: ({ at }) => sql`<an expression over ${placesTable.id} and ${at}>`,
       },
+      distance: {
+        order: ({ context }) => sql`<the distance from ${context?.origin.lat}, ${context?.origin.lng} to the place>`,
+      },
     },
   },
 });
+
+// a route hands the request's values beside the guarded query
+places.findAllAndCount({ ...findOptionsOf(query, permits), context: { origin } });
 ```
 
 Each key is a table's export name and each order field one of its columns, checked when `defineReads` runs. A
 `virtual` filter expression is wrapped in parentheses, so its `or` cannot reach the soft-delete condition.
+
+A `virtual` name receives `at` and the finder's `context`, typed by `defineReads`'s second type argument. The finder
+does not check `context`, and hands `undefined` where the caller passed none, so a name reading it decides what it
+means without one. A count reads `context` as the page does, so a total and its page match the same rows.
 
 #### Nullify FK
 

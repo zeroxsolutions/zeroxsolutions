@@ -48,6 +48,7 @@ export type FindOneOptions<
   read?: Read<ColumnName<TSchema, TTableName>>;
   softDeleted?: boolean;
   at?: Date;
+  context?: unknown;
 };
 
 /**
@@ -462,7 +463,14 @@ export abstract class BaseViewRepository<
   }
 
   private get fields(): FieldContext {
-    return { columns: this.selectable, relationKeys: {}, virtual: {}, at: new Date(), caseInsensitiveOperator: true };
+    return {
+      columns: this.selectable,
+      relationKeys: {},
+      virtual: {},
+      at: new Date(),
+      context: undefined,
+      caseInsensitiveOperator: true,
+    };
   }
 
   async findAll<R extends Partial<InferSelectViewModel<ViewTable>> = InferSelectViewModel<ViewTable>>(

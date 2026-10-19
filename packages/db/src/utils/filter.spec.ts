@@ -33,6 +33,7 @@ function fieldsOf(
     relationKeys,
     virtual,
     at: new Date(),
+    context: undefined,
     caseInsensitiveOperator: is(table, PgTable),
   };
 }

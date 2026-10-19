@@ -7,32 +7,38 @@ import type { VirtualField } from './filter.js';
 import type { ColumnName, OrderEntry } from './read.js';
 
 /** What holds for one table whichever read reaches it. */
-export interface TableReads<TColumn extends string = string> {
+export interface TableReads<TColumn extends string = string, TContext = unknown> {
   /** The order its rows load in as a relation that holds many; a relation's own `orderBy` replaces it. */
   orderBy?: readonly OrderEntry<TColumn>[];
   /** The filter and order names no column of it holds, each with the expression it becomes. */
-  virtual?: Readonly<Record<string, VirtualField>>;
+  virtual?: Readonly<Record<string, VirtualField<TContext>>>;
 }
 
-/** A context's reads, keyed by each table's EXPORT name in the schema. */
-export type Reads<TSchema extends Record<string, unknown> = Record<string, unknown>> = {
-  readonly [K in keyof ExtractTablesWithRelations<TSchema> & string]?: TableReads<ColumnName<TSchema, K>>;
+/**
+ * A context's reads, keyed by each table's EXPORT name in the schema. `TContext` types the request values its `virtual`
+ * names are decided against.
+ */
+export type Reads<TSchema extends Record<string, unknown> = Record<string, unknown>, TContext = unknown> = {
+  readonly [K in keyof ExtractTablesWithRelations<TSchema> & string]?: TableReads<ColumnName<TSchema, K>, TContext>;
 };
 
 /**
  * Declares, once per context, what holds for each table whichever read reaches it: the order its rows load in as a
  * relation, and its `virtual` filter and order names. Every repository of the context hands the same value to its base.
  *
+ * `TContext` is the shape of the `context` a finder is handed for its `virtual` names; each receives it, or
+ * `undefined` where the caller handed none.
+ *
  * @param schema - the schema barrel the repositories are typed by; each key is checked against it
  * @throws Error at declaration on a key that is no table export of `schema`, or an order naming a column its table
  *   does not hold
  */
-export function defineReads<TSchema extends Record<string, unknown>>(
+export function defineReads<TSchema extends Record<string, unknown>, TContext = unknown>(
   schema: TSchema,
-  reads: Reads<TSchema>,
-): Reads<TSchema> {
+  reads: Reads<TSchema, TContext>,
+): Reads<TSchema, TContext> {
   const { tables } = extractTablesRelationalConfig(schema, createTableRelationsHelpers);
-  for (const [key, declared] of Object.entries(reads) as [string, TableReads | undefined][]) {
+  for (const [key, declared] of Object.entries(reads) as [string, TableReads<string, TContext> | undefined][]) {
     const table = Object.hasOwn(tables, key) ? tables[key] : undefined;
     if (!table) throw new Error(`"${key}" is no table export of the schema.`);
     for (const entry of declared?.orderBy ?? []) {

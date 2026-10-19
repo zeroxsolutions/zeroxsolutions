@@ -63,14 +63,19 @@ function relationKeysOf(source: ReadSource, metadata: RelationalMetadata | undef
   return keys;
 }
 
-/** What resolving a filter or an order name of this table needs, decided at `at`. */
-export function fieldContextOf(source: ReadSource, executor: unknown, at: Date | undefined): FieldContext {
+/** What resolving a filter or an order name of this table needs, decided at `at` against `context`. */
+export function fieldContextOf(
+  source: ReadSource,
+  executor: unknown,
+  options: Pick<MatchOptions, 'at' | 'context'> | undefined,
+): FieldContext {
   const metadata = metadataOf(executor);
   return {
     columns: getTableColumns(source.table),
     relationKeys: relationKeysOf(source, metadata),
     virtual: (source.queryKey !== undefined ? source.reads[source.queryKey]?.virtual : undefined) ?? {},
-    at: at ?? new Date(),
+    at: options?.at ?? new Date(),
+    context: options?.context,
     caseInsensitiveOperator: source.caseInsensitiveOperator,
   };
 }
@@ -88,7 +93,7 @@ export function conditionOf(
   where: SQL | undefined,
   options: MatchOptions | undefined,
 ): SQL | undefined {
-  const context = fieldContextOf(source, executor, options?.at);
+  const context = fieldContextOf(source, executor, options);
   return and(where, whereOf(context, options?.filter), liveCondition(source.table, options?.softDeleted));
 }
 
@@ -96,9 +101,11 @@ export function conditionOf(
 export function orderClausesOf(
   source: ReadSource,
   executor: unknown,
-  options: { orderBy?: readonly { field: string; direction: 'asc' | 'desc' }[]; at?: Date } | undefined,
+  options:
+    | ({ orderBy?: readonly { field: string; direction: 'asc' | 'desc' }[] } & Pick<MatchOptions, 'at' | 'context'>)
+    | undefined,
 ): SQL[] {
-  return orderOf(fieldContextOf(source, executor, options?.at), options?.orderBy, primaryKeyFields(source.table));
+  return orderOf(fieldContextOf(source, executor, options), options?.orderBy, primaryKeyFields(source.table));
 }
 
 /** Whether a read loads any relation, which only drizzle's relational query can. */

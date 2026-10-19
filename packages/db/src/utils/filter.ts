@@ -122,18 +122,25 @@ export class UnknownQueryField extends Error {
   }
 }
 
-/** What a `virtual` name is decided against: the instant the finder was handed. */
-export interface VirtualContext {
+/**
+ * What a `virtual` name is decided against: the instant the finder was handed, and the request's own values it was
+ * handed as `context`, such as a traveller's position. The finder passes `context` through unchecked; `undefined` where
+ * the caller handed none.
+ */
+export interface VirtualContext<TContext = unknown> {
   at: Date;
+  context: TContext | undefined;
 }
 
 /**
  * A filter or an order name no column holds, as `READS` declares it: the expression a condition on it becomes, and the
  * expression it orders by. A `filter` answering `undefined` contributes no condition, like an empty `in`.
  */
-export interface VirtualField {
-  filter?: (condition: FilterValue, context: VirtualContext) => SQL | undefined;
-  order?: (context: VirtualContext) => SQL | Column;
+export interface VirtualField<TContext = unknown> {
+  // Methods, not function properties: a method's parameters compare both ways, so a `READS` typed by its own context
+  // is handed to a base that holds every context's `READS` as `Reads<TSchema>`.
+  filter?(condition: FilterValue, context: VirtualContext<TContext>): SQL | undefined;
+  order?(context: VirtualContext<TContext>): SQL | Column;
 }
 
 /** What resolving a field needs: the table's columns, its relations to one row by their key, and its `virtual` names. */
@@ -143,6 +150,7 @@ export interface FieldContext {
   relationKeys: Readonly<Record<string, Column>>;
   virtual: Readonly<Record<string, VirtualField>>;
   at: Date;
+  context: unknown;
   /** Postgres matches text case-insensitively with `ILIKE`; SQLite has no `ILIKE`, and its `LIKE` already is. */
   caseInsensitiveOperator: boolean;
 }
@@ -176,7 +184,7 @@ function buildCondition(context: FieldContext, filter: FilterValue): SQL | undef
   if (virtual?.filter) {
     // Parenthesized because the expression may be a bare `a or b`, and `and()` joins its operands without grouping
     // them: beside a sibling or the soft-delete condition it would read `a or (b and deleted_at is null)`.
-    const expression = virtual.filter(filter, { at: context.at });
+    const expression = virtual.filter(filter, { at: context.at, context: context.context });
     return expression === undefined ? undefined : sql`(${expression})`;
   }
   const relationKey = Object.hasOwn(context.relationKeys, filter.field)
@@ -275,7 +283,7 @@ export function orderOf(
   return entries.map((entry) => {
     const virtual = Object.hasOwn(context.virtual, entry.field) ? context.virtual[entry.field] : undefined;
     const expression =
-      virtual?.order?.({ at: context.at }) ??
+      virtual?.order?.({ at: context.at, context: context.context }) ??
       (Object.hasOwn(context.columns, entry.field) ? context.columns[entry.field] : undefined);
     if (!expression) throw new UnknownQueryField(entry.field);
     return entry.direction === 'desc' ? desc(expression) : asc(expression);
