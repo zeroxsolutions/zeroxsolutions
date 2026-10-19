@@ -97,8 +97,8 @@ describe('bootstrap', () => {
     const root = rootContainer();
     root.register(COMMAND_TOKEN, { useValue: commandHandler([]) });
 
-    expect(() =>
-      bootstrap(root, { commandHandler: COMMAND_TOKEN, eventHandler: EVENT_TOKEN }),
-    ).toThrow(/nothing is registered under "ctx.eventHandler"/);
+    expect(() => bootstrap(root, { commandHandler: COMMAND_TOKEN, eventHandler: EVENT_TOKEN })).toThrow(
+      /nothing is registered under "ctx.eventHandler"/,
+    );
   });
 });

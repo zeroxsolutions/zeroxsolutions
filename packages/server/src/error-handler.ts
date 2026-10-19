@@ -123,7 +123,9 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
   // content-length are this render's own to set, not the thrown response's.
   const kept =
     err instanceof HTTPException && err.res
-      ? Object.fromEntries([...err.res.headers].filter(([name]) => name !== 'content-type' && name !== 'content-length'))
+      ? Object.fromEntries(
+          [...err.res.headers].filter(([name]) => name !== 'content-type' && name !== 'content-length'),
+        )
       : undefined;
   return {
     claimedBy: 'status',
@@ -163,7 +165,10 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
     const requestId = options.requestId?.(c);
     const stamp = (e: ErrorObject): ErrorObject => (requestId && !e.id ? { ...e, id: requestId } : e);
 
-    const { claimedBy, resolved, logged, headers } = withChallenge(claimError(err, c, options), options.authenticationChallenge);
+    const { claimedBy, resolved, logged, headers } = withChallenge(
+      claimError(err, c, options),
+      options.authenticationChallenge,
+    );
 
     const line = {
       // First, so a step's own facts can never take the place of the ones every line carries.

@@ -38,7 +38,7 @@ This was a version bump only for @zeroxsolutions/realtime-client to align it wit
 
 - **realtime-client:** refuse an outbound frame the room would refuse ([6e80fbe](https://github.com/zeroxsolutions/zeroxsolutions/commit/6e80fbe))
 - **realtime-client:** clear the whole room on every exit from one ([851fb79](https://github.com/zeroxsolutions/zeroxsolutions/commit/851fb79))
-- ⚠️  send and accept only the two fields a subscribe needs ([eef5e7a](https://github.com/zeroxsolutions/zeroxsolutions/commit/eef5e7a))
+- ⚠️ send and accept only the two fields a subscribe needs ([eef5e7a](https://github.com/zeroxsolutions/zeroxsolutions/commit/eef5e7a))
 - **realtime-client:** rebuild a participant stream per track ([f678a1f](https://github.com/zeroxsolutions/zeroxsolutions/commit/f678a1f))
 - **realtime-client:** clear the room a leave leaves behind ([c138512](https://github.com/zeroxsolutions/zeroxsolutions/commit/c138512))
 - **realtime-client:** scope the connect cancellation to one run ([3df7b16](https://github.com/zeroxsolutions/zeroxsolutions/commit/3df7b16))
@@ -50,15 +50,15 @@ This was a version bump only for @zeroxsolutions/realtime-client to align it wit
 
 ### 💅 Refactors
 
-- ⚠️  **realtime:** publish only the contract each entry documents ([a8627c1](https://github.com/zeroxsolutions/zeroxsolutions/commit/a8627c1))
+- ⚠️ **realtime:** publish only the contract each entry documents ([a8627c1](https://github.com/zeroxsolutions/zeroxsolutions/commit/a8627c1))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- send and accept only the two fields a subscribe needs  ([eef5e7a](https://github.com/zeroxsolutions/zeroxsolutions/commit/eef5e7a))
+- send and accept only the two fields a subscribe needs ([eef5e7a](https://github.com/zeroxsolutions/zeroxsolutions/commit/eef5e7a))
   subscribedTrackSchema and localTrackSchema reject undeclared
   keys. A caller passing a whole RemoteTrack to a subscribe frame was accepted and
   trimmed, and is now refused.
-- **realtime:** publish only the contract each entry documents  ([a8627c1](https://github.com/zeroxsolutions/zeroxsolutions/commit/a8627c1))
+- **realtime:** publish only the contract each entry documents ([a8627c1](https://github.com/zeroxsolutions/zeroxsolutions/commit/a8627c1))
   the nine presence reducers and the per-variant frame schemas are
   no longer exported; `./server` publishes `createRealtime` with the machine, presence
   and port types, and the root publishes the wire schemas and their types.

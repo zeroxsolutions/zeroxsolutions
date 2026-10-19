@@ -184,7 +184,7 @@ This was a version bump only for @zeroxsolutions/db to align it with other proje
 - **db:** the audit columns store an instant, not a wall clock ([8760d45](https://github.com/zeroxsolutions/zeroxsolutions/commit/8760d45))
   every Postgres consumer must run `drizzle:generate` and apply the
   migration it emits. Read that SQL before committing it: a bare `ALTER COLUMN ... SET DATA
-TYPE timestamptz` reinterprets existing values in the session's time zone, so a store
+  TYPE timestamptz` reinterprets existing values in the session's time zone, so a store
   holding rows needs `USING <column> AT TIME ZONE 'UTC'` written explicitly rather than the
   server default. A consumer that bumps without migrating keeps its old columns and gets the
   new type only on tables it creates afterwards, which is the state this is worth a major to

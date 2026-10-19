@@ -8,7 +8,10 @@ const lenientContent = z.object({ html: z.string().catch('') });
 
 /** The authored markup with its tags dropped, for the text arm; dropped before the values are filled, so a value's own `<` survives. */
 function withoutTags(html: string): string {
-  return html.replace(/<[^>]*>/g, '').replace(/[ \t]+\n/g, '\n').trim();
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim();
 }
 
 /** Raw markup, written once and never translated: the only block an author can break the layout with. */

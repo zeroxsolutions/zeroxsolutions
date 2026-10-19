@@ -16,15 +16,17 @@ compiles, and the gateway clamps every `size=200` page to 100 rows while the pag
   routing type reads the same one.
 - `SizesWithin<Keys, P>` takes the limit to compare against from `P`:
 
-  | `P` | Compared with |
-  | --- | --- |
-  | names `maxLimit` with a literal type | that literal, as today |
+  | `P`                                            | Compared with                                          |
+  | ---------------------------------------------- | ------------------------------------------------------ |
+  | names `maxLimit` with a literal type           | that literal, as today                                 |
   | names `maxLimit` with a literal type, optional | that literal, which caps the page wherever it is given |
-| names `maxLimit` with a wide `number`, required or optional | nothing in the type; the map's runtime `maxLimit`, as today |
-  | does not name `maxLimit` at all | `typeof DEFAULT_MAX_LIMIT` |
 
-  `bind-query.ts` takes the constant with `import type` and `typeof`, so `dist/search/` still loads
-  nothing of `query`.
+| names `maxLimit` with a wide `number`, required or optional | nothing in the type; the map's runtime `maxLimit`, as today |
+| does not name `maxLimit` at all | `typeof DEFAULT_MAX_LIMIT` |
+
+`bind-query.ts` takes the constant with `import type` and `typeof`, so `dist/search/` still loads
+nothing of `query`.
+
 - The runtime check is unchanged. At runtime `bindQuery` cannot see whether `P` named a limit, so
   defaulting there would refuse a size a literal `maxLimit` of `P` allows.
 - `routing`'s peer range on `query` rises to the version that first exports the constant. Its
@@ -39,14 +41,15 @@ literal is the separate deferred item about fixed sizes.
 `SearchRoute` decides from `Parameters<Route['build']>`. Where the two disagree, every function is
 called with its arguments shifted:
 
-| Route | Type says | Runtime does today |
-| --- | --- | --- |
-| `createStaticRoute('/trips/:id', () => '/trips/1')` | `read(input)` | takes `input` as params; `toParams(undefined)` throws a `TypeError` |
+| Route                                                                         | Type says             | Runtime does today                                                         |
+| ----------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------- |
+| `createStaticRoute('/trips/:id', () => '/trips/1')`                           | `read(input)`         | takes `input` as params; `toParams(undefined)` throws a `TypeError`        |
 | `createDynamicRoute<{ id: string }>('/trips', ({ id }) => `/trips?id=${id}`)` | `read(params, input)` | takes `params` as the input; `build()` destructures `undefined` and throws |
 
 `defineSearch` asks the runtime question the type asks: the route takes params when `route.build.length
-> 0`. A `build` written with no parameter, or with a default, is static in both; one with a parameter is
-dynamic in both. The pattern parse, `hasParams` and the `path-to-regexp` import leave `define-search.ts`.
+
+> 0`. A `build`written with no parameter, or with a default, is static in both; one with a parameter is
+> dynamic in both. The pattern parse,`hasParams`and the`path-to-regexp`import leave`define-search.ts`.
 
 Considered and set aside: refusing a param pattern in `createStaticRoute`. It fixes the first row only,
 would refuse a static route whose pattern is a catch-all kept for matching, and leaves `defineSearch` deciding
@@ -75,13 +78,13 @@ does.
 
 Every spec is written before the code and watched failing.
 
-| Spec | Covers |
-| --- | --- |
-| `bind-query.types.spec.ts` | `@ts-expect-error` on a route offering 200 bound to a `P` with no `maxLimit`; a route offering 100 to the same `P` compiles; a `P` whose `maxLimit` is optional and wide still compiles with 200 |
-| `query-parser.spec.ts`, `query-schema.spec.ts` (`query`) | unchanged cases stay green; one case each that a limit of 500 under no `maxLimit` is clamped to, and documented as, `DEFAULT_MAX_LIMIT` |
-| `read.spec.ts`, `build.spec.ts` | a static route with a param pattern reads `?q=x` and builds its state; a dynamic route whose pattern has no param reads and builds with its params |
-| `keys.spec.ts` | `numeric` reads `5`, `-5`, `2.5`, `1e-7`, `1e+21`; reads `0x10`, `1e3`, `+5`, `.5`, `5.`, ` 5` as absent; a round trip of a clamped value |
-| `paging.spec.ts` | `lastPage` with `NaN`, `Infinity`, `-Infinity` answers 1; with a total past `MAX_PAGE` pages answers `MAX_PAGE` |
+| Spec                                                     | Covers                                                                                                                                                                                           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bind-query.types.spec.ts`                               | `@ts-expect-error` on a route offering 200 bound to a `P` with no `maxLimit`; a route offering 100 to the same `P` compiles; a `P` whose `maxLimit` is optional and wide still compiles with 200 |
+| `query-parser.spec.ts`, `query-schema.spec.ts` (`query`) | unchanged cases stay green; one case each that a limit of 500 under no `maxLimit` is clamped to, and documented as, `DEFAULT_MAX_LIMIT`                                                          |
+| `read.spec.ts`, `build.spec.ts`                          | a static route with a param pattern reads `?q=x` and builds its state; a dynamic route whose pattern has no param reads and builds with its params                                               |
+| `keys.spec.ts`                                           | `numeric` reads `5`, `-5`, `2.5`, `1e-7`, `1e+21`; reads `0x10`, `1e3`, `+5`, `.5`, `5.`, ` 5` as absent; a round trip of a clamped value                                                        |
+| `paging.spec.ts`                                         | `lastPage` with `NaN`, `Infinity`, `-Infinity` answers 1; with a total past `MAX_PAGE` pages answers `MAX_PAGE`                                                                                  |
 
 ## Release
 

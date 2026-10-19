@@ -1,4 +1,4 @@
-import type { ExtraConfigColumn, IndexBuilder} from 'drizzle-orm/pg-core';
+import type { ExtraConfigColumn, IndexBuilder } from 'drizzle-orm/pg-core';
 import { index, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { v7 as uuidv7 } from 'uuid';
 

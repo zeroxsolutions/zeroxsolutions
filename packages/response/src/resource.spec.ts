@@ -4,7 +4,12 @@ import { jsonApiResource, type JsonApiResource } from './resource.js';
 
 const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
 const students = jsonApiResource('students', z.object({ displayName: z.string(), gradeLevel: z.number() }), {
-  relationships: { org: toOne(() => orgs, (row) => ({ id: row.orgId, name: 'Acme', billingRef: 'secret' })) },
+  relationships: {
+    org: toOne(
+      () => orgs,
+      (row) => ({ id: row.orgId, name: 'Acme', billingRef: 'secret' }),
+    ),
+  },
 });
 
 const row = { id: 'stu_1', displayName: 'Tú', gradeLevel: 5, orgId: 'org_1', passwordHash: 'secret' };
@@ -99,7 +104,12 @@ describe('a row id that is not a string', () => {
 
   it('throws on an embedded related row whose id is not a string', async () => {
     const withOrg = jsonApiResource('members', z.object({}), {
-      relationships: { org: toOne(() => orgs, () => ({ id: 1, name: 'A' })) },
+      relationships: {
+        org: toOne(
+          () => orgs,
+          () => ({ id: 1, name: 'A' }),
+        ),
+      },
     });
     await expect(withOrg.serialize({ id: 'm1' })).rejects.toThrow(TypeError);
   });
@@ -109,10 +119,20 @@ describe('two resources naming each other', () => {
   // One side of the pair carries an explicit type: tsc infers neither from the other (TS7022).
   const classAttributes = z.object({ name: z.string() });
   const classes: JsonApiResource<typeof classAttributes> = jsonApiResource('classes', classAttributes, {
-    relationships: { subject: toOne(() => subjects, (r) => r.subject) },
+    relationships: {
+      subject: toOne(
+        () => subjects,
+        (r) => r.subject,
+      ),
+    },
   });
   const subjects = jsonApiResource('subjects', z.object({ title: z.string() }), {
-    relationships: { classes: toMany(() => classes, (r) => r.classes) },
+    relationships: {
+      classes: toMany(
+        () => classes,
+        (r) => r.classes,
+      ),
+    },
   });
 
   it('serializes through the cycle without recursing forever', async () => {
@@ -161,10 +181,7 @@ describe('a declaration the standard does not allow', () => {
 
   it('throws on a nested member name behind a transform', () => {
     expect(() =>
-      jsonApiResource(
-        'things',
-        z.object({ outer: z.object({ 'a.b': z.string() }).transform((x) => x) }),
-      ),
+      jsonApiResource('things', z.object({ outer: z.object({ 'a.b': z.string() }).transform((x) => x) })),
     ).toThrow();
   });
 

@@ -120,10 +120,10 @@ export async function loadIncludedRows<C>(
 
     // The relationships reached at one depth are separate services, so their loads run together.
     const entries = [...reached];
-    const walked = await Promise.all(entries.map(([, { parent, def }]) => loadRelated(def, parent.rows, loaded, context)));
-    depth = new Map(
-      entries.map(([path, { def }], at) => [path, { resource: def.related(), rows: walked[at] ?? [] }]),
+    const walked = await Promise.all(
+      entries.map(([, { parent, def }]) => loadRelated(def, parent.rows, loaded, context)),
     );
+    depth = new Map(entries.map(([path, { def }], at) => [path, { resource: def.related(), rows: walked[at] ?? [] }]));
   }
 
   return loaded.size === 0 ? undefined : loaded;

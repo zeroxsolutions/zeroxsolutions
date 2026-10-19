@@ -49,11 +49,13 @@ Expected: `Successfully ran targets typecheck, test for 1 project`. If it fails,
 ### Task 1: The two shared schemas
 
 **Files:**
+
 - Modify: `packages/response/src/primitives.ts` (after `paginationLinksSchema`)
 - Modify: `packages/response/src/index.ts` (the `./primitives.js` export)
 - Test: `packages/response/src/primitives.spec.ts`
 
 **Interfaces:**
+
 - Produces: `countedCollectionMetaSchema: ZodObject<{ total: ZodNumber }>` and `offsetPaginationLinksSchema: ZodObject<{ self, first, last: ZodString; prev, next: ZodNullable<ZodString> }>`, both exported from the root.
 
 - [ ] **Step 1: Write the failing tests**
@@ -80,7 +82,9 @@ describe('offsetPaginationLinksSchema', () => {
   });
 
   it('refuses a link object where a string is declared', () => {
-    expect(offsetPaginationLinksSchema.safeParse({ ...singlePage, next: { href: '/v1/places?page[offset]=20' } }).success).toBe(false);
+    expect(
+      offsetPaginationLinksSchema.safeParse({ ...singlePage, next: { href: '/v1/places?page[offset]=20' } }).success,
+    ).toBe(false);
   });
 
   it('refuses a page with no last link, which offset paging always knows', () => {
@@ -143,11 +147,13 @@ Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 ### Task 2: `listResponse` declares members
 
 **Files:**
+
 - Modify: `packages/response/src/document.ts:47-54` (`CollectionDocument`), `:119-129` (`collectionDocumentSchema`)
 - Modify: `packages/response/src/api-response.ts:78-84` (`listResponse`)
 - Test: `packages/response/src/api-response.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `countedCollectionMetaSchema` and `offsetPaginationLinksSchema` (Task 1).
 - Produces:
   - `type CollectionDocument<A, M = never, L = never>`. `never` means not declared: that member is optional and loose. Anything else means the member is required and has that type.
@@ -320,12 +326,14 @@ Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 ### Task 3: `serializeMany` types what it was handed
 
 **Files:**
+
 - Modify: `packages/response/src/resource.ts:73-79` (the interface) and `:235-249` (the implementation)
 - Modify: `packages/response/src/document.ts` (add `CollectionDocumentFor`)
 - Modify: `packages/response/src/index.ts` (export `CollectionDocumentFor` beside `CollectionDocument`)
 - Create: `packages/response/src/collection-members.types.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `CollectionDocument<A, M, L>` and `listResponse(..., members)` (Task 2).
 - Produces: `type CollectionDocumentFor<A, X> = CollectionDocument<A, X extends { meta: infer M } ? M : never, X extends { links: infer L } ? L : never>`, and `serializeMany<X extends CollectionExtras = Record<never, never>>(rows, extras?: X, requested?, ...context): Promise<CollectionDocumentFor<output<A>, X>>`.
 
@@ -348,7 +356,10 @@ import {
 type DocumentOf<R> = R extends JsonApiResponse<ZodType<infer D>> ? D : never;
 
 const places = jsonApiResource('places', z.object({ name: z.string() }));
-const declared = listResponse('Places', places, { meta: countedCollectionMetaSchema, links: offsetPaginationLinksSchema });
+const declared = listResponse('Places', places, {
+  meta: countedCollectionMetaSchema,
+  links: offsetPaginationLinksSchema,
+});
 const loose = listResponse('Places', places);
 type Declared = DocumentOf<typeof declared>;
 type Loose = DocumentOf<typeof loose>;
@@ -462,6 +473,7 @@ Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>"
 ### Task 4: README and the whole gate
 
 **Files:**
+
 - Modify: `packages/response/README.md:8-20` (the opening example), `:261-275` (Exports)
 
 - [ ] **Step 1: Edit the opening example**

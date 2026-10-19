@@ -54,17 +54,17 @@ production runs.
 One `send` is one `POST https://rest.esms.vn/MainService.svc/json/SendMultipleMessage_V4_post_json/`
 with a JSON body:
 
-| Field | Value |
-| --- | --- |
-| `ApiKey`, `SecretKey` | the options |
-| `Brandname` | `message.from` |
-| `SmsType` | `"2"`, customer care, the type a one-time code is sent as |
-| `Phone` | `message.to` in national form: `+84901234567` becomes `0901234567` |
-| `Content` | `message.text` |
-| `IsUnicode` | `"1"` when `message.text` holds a character outside ASCII, `"0"` otherwise |
-| `Sandbox` | `"1"` when `sandbox` is set; absent otherwise |
-| `RequestId` | `message.reference`, when present; absent otherwise |
-| `CallbackUrl` | `callbackUrl`, when set; absent otherwise |
+| Field                 | Value                                                                      |
+| --------------------- | -------------------------------------------------------------------------- |
+| `ApiKey`, `SecretKey` | the options                                                                |
+| `Brandname`           | `message.from`                                                             |
+| `SmsType`             | `"2"`, customer care, the type a one-time code is sent as                  |
+| `Phone`               | `message.to` in national form: `+84901234567` becomes `0901234567`         |
+| `Content`             | `message.text`                                                             |
+| `IsUnicode`           | `"1"` when `message.text` holds a character outside ASCII, `"0"` otherwise |
+| `Sandbox`             | `"1"` when `sandbox` is set; absent otherwise                              |
+| `RequestId`           | `message.reference`, when present; absent otherwise                        |
+| `CallbackUrl`         | `callbackUrl`, when set; absent otherwise                                  |
 
 A `to` that does not start with `+84` is refused with `SmsRecipientInvalid` before any request is
 made: eSMS delivers inside Vietnam, and every number in its documentation is in national form.
@@ -74,18 +74,18 @@ handset received the message; the delivery report below carries that.
 
 ### Refusals, by eSMS's `CodeResult`
 
-| `CodeResult` | eSMS's meaning | Refusal |
-| --- | --- | --- |
-| `108` | the number is malformed | `SmsRecipientInvalid` |
-| `99` | the number is blocked | `SmsRecipientUnreachable` |
-| `104` | the brandname does not exist | `SmsSenderNotRegistered` |
-| `177` | the brandname is not registered with this carrier | `SmsSenderNotRegistered` |
-| `146` | the text does not match the registered customer-care template | `SmsMessageRejected` |
-| `201` | the text holds a blocked keyword | `SmsMessageRejected` |
-| `103` | the balance cannot cover the message | `SmsBalanceExhausted` |
-| `160` | the account sent faster than its TPS limit | `SmsRateLimited` |
-| `124` | the `RequestId` was sent within the last 24 hours | none: answered as sent, see below |
-| `101`, `102`, `118`, `140`, `143`, `300`, any other | wrong keys, no price list, unsupported type, IP not whitelisted, account locked, missing type, or unknown | `SmsSendFailed` |
+| `CodeResult`                                        | eSMS's meaning                                                                                            | Refusal                           |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `108`                                               | the number is malformed                                                                                   | `SmsRecipientInvalid`             |
+| `99`                                                | the number is blocked                                                                                     | `SmsRecipientUnreachable`         |
+| `104`                                               | the brandname does not exist                                                                              | `SmsSenderNotRegistered`          |
+| `177`                                               | the brandname is not registered with this carrier                                                         | `SmsSenderNotRegistered`          |
+| `146`                                               | the text does not match the registered customer-care template                                             | `SmsMessageRejected`              |
+| `201`                                               | the text holds a blocked keyword                                                                          | `SmsMessageRejected`              |
+| `103`                                               | the balance cannot cover the message                                                                      | `SmsBalanceExhausted`             |
+| `160`                                               | the account sent faster than its TPS limit                                                                | `SmsRateLimited`                  |
+| `124`                                               | the `RequestId` was sent within the last 24 hours                                                         | none: answered as sent, see below |
+| `101`, `102`, `118`, `140`, `143`, `300`, any other | wrong keys, no price list, unsupported type, IP not whitelisted, account locked, missing type, or unknown | `SmsSendFailed`                   |
 
 A response that is not HTTP 2xx, a body that is not JSON, and a `fetch` that rejects are
 `SmsProviderUnavailable`.
@@ -141,14 +141,14 @@ export function parseEsmsDeliveryReport(query: URLSearchParams): SmsDeliveryRepo
 export const ESMS_CALLBACK_SOURCE_ADDRESSES: readonly string[];
 ```
 
-| Query | Report |
-| --- | --- |
-| `SMSID` | `messageId`; absent or empty is `SmsDeliveryReportInvalid` |
-| `RequestId` | `reference`; empty is absent |
-| `SendStatus=5` and `SendSuccess` at least 1 | `outcome: 'delivered'` |
-| `SendStatus=5` and `SendFailed` at least 1 | `outcome: 'failed'` |
-| any other `SendStatus`, or `SendStatus=5` with both counts at 0 | `outcome: 'pending'` |
-| `TotalPrice` | `cost: { amount, currency: 'VND' }`, `"470.0000"` read as `470`; VND has no minor unit |
+| Query                                                           | Report                                                                                 |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `SMSID`                                                         | `messageId`; absent or empty is `SmsDeliveryReportInvalid`                             |
+| `RequestId`                                                     | `reference`; empty is absent                                                           |
+| `SendStatus=5` and `SendSuccess` at least 1                     | `outcome: 'delivered'`                                                                 |
+| `SendStatus=5` and `SendFailed` at least 1                      | `outcome: 'failed'`                                                                    |
+| any other `SendStatus`, or `SendStatus=5` with both counts at 0 | `outcome: 'pending'`                                                                   |
+| `TotalPrice`                                                    | `cost: { amount, currency: 'VND' }`, `"470.0000"` read as `470`; VND has no minor unit |
 
 `SendStatus`, `SendSuccess`, `SendFailed` or `TotalPrice` present but not a number is
 `SmsDeliveryReportInvalid`.

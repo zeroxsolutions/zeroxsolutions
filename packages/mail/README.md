@@ -55,17 +55,17 @@ state and not something this package can check, so it surfaces as `MailRecipient
 A refusal is one plain `Error` subclass per meaning a caller acts on differently - no wire status, no
 code, no envelope. A caller maps them by class.
 
-| Class | What happened |
-| --- | --- |
-| `MailRecipientSuppressed` | the recipient is on the provider's suppression list |
-| `MailRecipientNotAllowed` | the account may not send to this recipient |
-| `MailSenderNotVerified` | the sending address or its domain is not verified |
-| `MailMessageRejected` | the message as composed breaks a provider rule; resending it unchanged fails again |
-| `MailRateLimited` | the provider is throttling the send rate |
-| `MailDailyLimitExceeded` | the daily sending quota is spent |
-| `MailDeliveryFailed` | the provider could not deliver the message |
-| `MailProviderUnavailable` | the provider failed on its own side |
-| `MailSendFailed` | a refusal none of the above names |
+| Class                     | What happened                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `MailRecipientSuppressed` | the recipient is on the provider's suppression list                                |
+| `MailRecipientNotAllowed` | the account may not send to this recipient                                         |
+| `MailSenderNotVerified`   | the sending address or its domain is not verified                                  |
+| `MailMessageRejected`     | the message as composed breaks a provider rule; resending it unchanged fails again |
+| `MailRateLimited`         | the provider is throttling the send rate                                           |
+| `MailDailyLimitExceeded`  | the daily sending quota is spent                                                   |
+| `MailDeliveryFailed`      | the provider could not deliver the message                                         |
+| `MailProviderUnavailable` | the provider failed on its own side                                                |
+| `MailSendFailed`          | a refusal none of the above names                                                  |
 
 The Cloudflare adapter translates every `code` the Email Sending binding documents onto one of these
 through one table, and a code it does not know raises `MailSendFailed`. Each class extends `Error`

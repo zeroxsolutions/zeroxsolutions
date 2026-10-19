@@ -135,7 +135,10 @@ function membersOf(schema: ZodType): ZodType[] {
 function memberNames(schema: ZodType): string[] {
   return membersOf(schema).flatMap((member) =>
     member instanceof z.ZodObject
-      ? Object.entries(member.shape as Record<string, ZodType>).flatMap(([name, inner]) => [name, ...memberNames(inner)])
+      ? Object.entries(member.shape as Record<string, ZodType>).flatMap(([name, inner]) => [
+          name,
+          ...memberNames(inner),
+        ])
       : [],
   );
 }
@@ -160,10 +163,12 @@ function assertDeclaration(
     if (name === 'type' || name === 'id') throw new Error(`"${type}" cannot declare a field named "${name}".`);
   }
   for (const [name, def] of Object.entries(relationships)) {
-    if (attributeNames.includes(name)) throw new Error(`"${type}" declares "${name}" as an attribute and a relationship.`);
+    if (attributeNames.includes(name))
+      throw new Error(`"${type}" declares "${name}" as an attribute and a relationship.`);
     const keys = def.cardinality === 'one' ? [`${name}Id`, `${name}_id`] : [`${name}Ids`, `${name}_ids`];
     const foreignKey = keys.find((key) => attributeNames.includes(key));
-    if (foreignKey) throw new Error(`"${type}" publishes "${foreignKey}"; the "${name}" relationship already carries it.`);
+    if (foreignKey)
+      throw new Error(`"${type}" publishes "${foreignKey}"; the "${name}" relationship already carries it.`);
   }
 }
 
@@ -247,12 +252,9 @@ export function jsonApiResource<
     ): Promise<CollectionDocumentFor<output<A>, X>> {
       for (const row of rows) assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, rows, requested, loadContext(context));
-      return serializeCollection(
-        resource.serializerFor(requested, loaded),
-        rows,
-        extras,
-        loaded,
-      ) as unknown as Promise<CollectionDocumentFor<output<A>, X>>;
+      return serializeCollection(resource.serializerFor(requested, loaded), rows, extras, loaded) as unknown as Promise<
+        CollectionDocumentFor<output<A>, X>
+      >;
     },
   };
   return resource;

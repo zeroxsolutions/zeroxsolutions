@@ -45,7 +45,9 @@ describe('CloudflareQueueSender', () => {
     const send = new CloudflareQueueSender(binding).send(oversized);
 
     await expect(send).rejects.toBeInstanceOf(QueueSendFailed);
-    await expect(send).rejects.toMatchObject({ cause: new Error('Queue send failed: message too large for mai@example.com') });
+    await expect(send).rejects.toMatchObject({
+      cause: new Error('Queue send failed: message too large for mai@example.com'),
+    });
   });
 
   it("keeps the refusal's text out of the message and name a caller logs", async () => {

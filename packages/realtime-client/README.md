@@ -14,10 +14,10 @@ pnpm add @zeroxsolutions/realtime-client
 
 Two subpaths.
 
-| Import | Use in | What it holds |
-| --- | --- | --- |
-| `@zeroxsolutions/realtime-client` | Any browser-side caller, framework-free | `SignalingClient` (a WebSocket adapter class), `parseServerFrame`, `reduceRoomState`, `initialRoomState`, `describeLocalTracks`, and the `RoomState` / `SignalingHandlers` / `SendOutcome` types. |
-| `@zeroxsolutions/realtime-client/react` | A React app | `useRealtimeRoom(options)` - the connection lifecycle owner: it resolves the ticket URL, opens the socket, negotiates the peer connection, and tears both down on leave or unmount. Plus `UseRealtimeRoomOptions`, `RoomConnection`, `RoomConnectionStatus`, `RoomConnectionError`. |
+| Import                                  | Use in                                  | What it holds                                                                                                                                                                                                                                                                       |
+| --------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@zeroxsolutions/realtime-client`       | Any browser-side caller, framework-free | `SignalingClient` (a WebSocket adapter class), `parseServerFrame`, `reduceRoomState`, `initialRoomState`, `describeLocalTracks`, and the `RoomState` / `SignalingHandlers` / `SendOutcome` types.                                                                                   |
+| `@zeroxsolutions/realtime-client/react` | A React app                             | `useRealtimeRoom(options)` - the connection lifecycle owner: it resolves the ticket URL, opens the socket, negotiates the peer connection, and tears both down on leave or unmount. Plus `UseRealtimeRoomOptions`, `RoomConnection`, `RoomConnectionStatus`, `RoomConnectionError`. |
 
 `react` is a peer dependency marked optional, so `.` installs without pulling it in - only
 `./react` needs it at runtime.
@@ -117,10 +117,10 @@ The change behind `0.2.0` is breaking in BOTH directions, so a room and a client
 one deploy. `subscribedTrackSchema` became a strict two-field object where it had been a four-field
 one, and neither payload survives the other's schema:
 
-| a `subscribe` carrying | a `0.2.x` room | a four-field room |
-| --- | --- | --- |
-| `{sfuSessionId, trackName}` | accepted | refused - `invalid_type ownerUserId` |
-| the four-field advertisement | refused - `unrecognized_keys` | accepted |
+| a `subscribe` carrying       | a `0.2.x` room                | a four-field room                    |
+| ---------------------------- | ----------------------------- | ------------------------------------ |
+| `{sfuSessionId, trackName}`  | accepted                      | refused - `invalid_type ownerUserId` |
+| the four-field advertisement | refused - `unrecognized_keys` | accepted                             |
 
 An order exists only where one side accepts strictly more than the other sends. Widening what a
 room accepts lets the room go first; narrowing it, or making a field required, leaves no safe point

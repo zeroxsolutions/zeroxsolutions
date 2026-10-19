@@ -58,31 +58,31 @@
 ### 🚀 Features
 
 - **response:** answer a created resource with its location ([e9c0086](https://github.com/zeroxsolutions/zeroxsolutions/commit/e9c0086))
-- ⚠️  **response:** refuse a declaration the standard's field rules forbid ([30e6b77](https://github.com/zeroxsolutions/zeroxsolutions/commit/30e6b77))
+- ⚠️ **response:** refuse a declaration the standard's field rules forbid ([30e6b77](https://github.com/zeroxsolutions/zeroxsolutions/commit/30e6b77))
 
 ### 🩹 Fixes
 
-- ⚠️  **response:** walk a pipe's input when checking member names ([0949d22](https://github.com/zeroxsolutions/zeroxsolutions/commit/0949d22))
+- ⚠️ **response:** walk a pipe's input when checking member names ([0949d22](https://github.com/zeroxsolutions/zeroxsolutions/commit/0949d22))
 - **response:** match link types to their schemas ([0f7c79b](https://github.com/zeroxsolutions/zeroxsolutions/commit/0f7c79b))
-- ⚠️  **response:** refuse a resource id that is not a string ([57f60ab](https://github.com/zeroxsolutions/zeroxsolutions/commit/57f60ab))
+- ⚠️ **response:** refuse a resource id that is not a string ([57f60ab](https://github.com/zeroxsolutions/zeroxsolutions/commit/57f60ab))
 - **response:** keep a primary resource out of included ([c38859f](https://github.com/zeroxsolutions/zeroxsolutions/commit/c38859f))
-- ⚠️  **response:** read only the document members the standard defines ([fc5c51a](https://github.com/zeroxsolutions/zeroxsolutions/commit/fc5c51a))
-- ⚠️  **response:** refuse an error object that carries no member ([7d888ed](https://github.com/zeroxsolutions/zeroxsolutions/commit/7d888ed))
+- ⚠️ **response:** read only the document members the standard defines ([fc5c51a](https://github.com/zeroxsolutions/zeroxsolutions/commit/fc5c51a))
+- ⚠️ **response:** refuse an error object that carries no member ([7d888ed](https://github.com/zeroxsolutions/zeroxsolutions/commit/7d888ed))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** walk a pipe's input when checking member names  ([0949d22](https://github.com/zeroxsolutions/zeroxsolutions/commit/0949d22))
+- **response:** walk a pipe's input when checking member names ([0949d22](https://github.com/zeroxsolutions/zeroxsolutions/commit/0949d22))
   a nested attribute member name that breaks the
   standard's member-name rule, and sits behind a .transform() or
   .pipe(), now throws at jsonApiResource's own declaration where it
   previously passed unchecked.
-- **response:** refuse a declaration the standard's field rules forbid  ([30e6b77](https://github.com/zeroxsolutions/zeroxsolutions/commit/30e6b77))
+- **response:** refuse a declaration the standard's field rules forbid ([30e6b77](https://github.com/zeroxsolutions/zeroxsolutions/commit/30e6b77))
   jsonApiResource throws, and fails to compile, on a field named type or id, a name shared by an attribute and a relationship, an illegal member name, or a foreign-key attribute beside its relationship.
-- **response:** refuse a resource id that is not a string  ([57f60ab](https://github.com/zeroxsolutions/zeroxsolutions/commit/57f60ab))
+- **response:** refuse a resource id that is not a string ([57f60ab](https://github.com/zeroxsolutions/zeroxsolutions/commit/57f60ab))
   Row['id'] is typed string, and serializing a row, embedded row or foreign key whose id is not a string throws TypeError.
-- **response:** read only the document members the standard defines  ([fc5c51a](https://github.com/zeroxsolutions/zeroxsolutions/commit/fc5c51a))
+- **response:** read only the document members the standard defines ([fc5c51a](https://github.com/zeroxsolutions/zeroxsolutions/commit/fc5c51a))
   a data document carrying errors, an error document carrying data, and an empty relationship object are refused.
-- **response:** refuse an error object that carries no member  ([7d888ed](https://github.com/zeroxsolutions/zeroxsolutions/commit/7d888ed))
+- **response:** refuse an error object that carries no member ([7d888ed](https://github.com/zeroxsolutions/zeroxsolutions/commit/7d888ed))
   toErrorDocument throws on an empty error object.
 
 ### ❤️ Thank You
@@ -94,28 +94,28 @@
 
 ### 🚀 Features
 
-- ⚠️  **response:** type the fieldsets and include paths a document answers ([98bbb58](https://github.com/zeroxsolutions/zeroxsolutions/commit/98bbb58))
-- ⚠️  **response:** keep a resource's type, attributes and relationships as literals ([738889e](https://github.com/zeroxsolutions/zeroxsolutions/commit/738889e))
+- ⚠️ **response:** type the fieldsets and include paths a document answers ([98bbb58](https://github.com/zeroxsolutions/zeroxsolutions/commit/98bbb58))
+- ⚠️ **response:** keep a resource's type, attributes and relationships as literals ([738889e](https://github.com/zeroxsolutions/zeroxsolutions/commit/738889e))
 
 ### 🩹 Fixes
 
-- ⚠️  **response:** pin an include path stopping at a wide edge ([515a3e9](https://github.com/zeroxsolutions/zeroxsolutions/commit/515a3e9))
+- ⚠️ **response:** pin an include path stopping at a wide edge ([515a3e9](https://github.com/zeroxsolutions/zeroxsolutions/commit/515a3e9))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** pin an include path stopping at a wide edge  ([515a3e9](https://github.com/zeroxsolutions/zeroxsolutions/commit/515a3e9))
+- **response:** pin an include path stopping at a wide edge ([515a3e9](https://github.com/zeroxsolutions/zeroxsolutions/commit/515a3e9))
   jsonApiResource's type parameters moved from <A, C> to
   <T, A, R, C>, so an explicit `jsonApiResource<typeof attrs, Ctx>` no
   longer compiles; remove the type arguments and let inference type it.
   The exported ResourceOptions<C> is now ResourceOptions<R>.
   BREAKING CHANGE: an explicit toOne<Ctx> or toMany<Ctx> no longer
   compiles; remove the type argument.
-- **response:** type the fieldsets and include paths a document answers  ([98bbb58](https://github.com/zeroxsolutions/zeroxsolutions/commit/98bbb58))
+- **response:** type the fieldsets and include paths a document answers ([98bbb58](https://github.com/zeroxsolutions/zeroxsolutions/commit/98bbb58))
   declaredDocumentShape answers typed fieldsets and include
   paths, walks at most three relationships by default, and answers a fieldset
   only for a type a kept path reaches. DeclaredDocumentShape is removed;
   TypedDocumentShape replaces it.
-- **response:** keep a resource's type, attributes and relationships as literals  ([738889e](https://github.com/zeroxsolutions/zeroxsolutions/commit/738889e))
+- **response:** keep a resource's type, attributes and relationships as literals ([738889e](https://github.com/zeroxsolutions/zeroxsolutions/commit/738889e))
   toOne and toMany take the related resource as their first type
   parameter and infer the loader context; a call passing the context explicitly,
   toOne<Ctx>(...), no longer compiles and drops the explicit argument.
@@ -153,13 +153,13 @@
 
 ### 💅 Refactors
 
-- ⚠️  **response:** list the names the package root publishes ([7b8a95d](https://github.com/zeroxsolutions/zeroxsolutions/commit/7b8a95d))
-- ⚠️  **response:** answer mapped errors with links and meta ([b78bc08](https://github.com/zeroxsolutions/zeroxsolutions/commit/b78bc08))
-- ⚠️  **response:** render every member of a JSON:API error object ([ca0c551](https://github.com/zeroxsolutions/zeroxsolutions/commit/ca0c551))
+- ⚠️ **response:** list the names the package root publishes ([7b8a95d](https://github.com/zeroxsolutions/zeroxsolutions/commit/7b8a95d))
+- ⚠️ **response:** answer mapped errors with links and meta ([b78bc08](https://github.com/zeroxsolutions/zeroxsolutions/commit/b78bc08))
+- ⚠️ **response:** render every member of a JSON:API error object ([ca0c551](https://github.com/zeroxsolutions/zeroxsolutions/commit/ca0c551))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** list the names the package root publishes  ([7b8a95d](https://github.com/zeroxsolutions/zeroxsolutions/commit/7b8a95d))
+- **response:** list the names the package root publishes ([7b8a95d](https://github.com/zeroxsolutions/zeroxsolutions/commit/7b8a95d))
   the root no longer exports `createSerializer`,
   `serializeResource`, `serializeCollection`, `reachableResources`,
   `resourceObjectSchema`, `resourceDocumentSchema`,
@@ -169,7 +169,7 @@
   `errorObjectSchema`. Their inferred types stay listed. A resource's own
   `document`, `collectionDocument`, `serialize` and `serializeMany` declare
   and render its documents; the schema consts have no public replacement.
-- **response:** answer mapped errors with links and meta  ([b78bc08](https://github.com/zeroxsolutions/zeroxsolutions/commit/b78bc08))
+- **response:** answer mapped errors with links and meta ([b78bc08](https://github.com/zeroxsolutions/zeroxsolutions/commit/b78bc08))
   `ErrorMeta` is `DomainErrorAnswer`, whose `code` is
   required. `defineErrorMap` takes `DomainErrorEntry` objects, which
   `errorEntry(type, answer)` builds, in place of `[type, meta]` tuples.
@@ -177,7 +177,7 @@
   type argument. `UpstreamErrorMeta` is `UpstreamErrorAnswer`, and
   `toUpstreamError(map, document, fallback)` is
   `createUpstreamErrorTranslator(map, fallback)(document)`.
-- **response:** render every member of a JSON:API error object  ([ca0c551](https://github.com/zeroxsolutions/zeroxsolutions/commit/ca0c551))
+- **response:** render every member of a JSON:API error object ([ca0c551](https://github.com/zeroxsolutions/zeroxsolutions/commit/ca0c551))
   `buildErrorDocument` is `toErrorDocument`, and the
   document it renders carries `jsonapi: { version: '1.1' }`.
   `ErrorCodeMeta` is `ErrorStatus`; `ErrorRegistry` and `ErrorLike` are
@@ -225,19 +225,19 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 🚀 Features
 
-- ⚠️  **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+- ⚠️ **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
 
 ### 💅 Refactors
 
-- ⚠️  **query,response:** drop the seams the second spelling paid for ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
+- ⚠️ **query,response:** drop the seams the second spelling paid for ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **server,jsonapi:** one surface, one error-code vocabulary  ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+- **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
   createErrorHandler, createValidationHook and
   jsonApiContentNegotiation take a required `namespace`; negotiateJsonApi takes it
   as a third argument. Codes these mint are now `<namespace>.<name>`.
-- **query,response:** drop the seams the second spelling paid for  ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
+- **query,response:** drop the seams the second spelling paid for ([40f1bca](https://github.com/zeroxsolutions/zeroxsolutions/commit/40f1bca))
   @zeroxsolutions/query no longer exports CollectionQueryParser,
   CollectionQueryRenderer, collectionLinksWith, collectionQueryParser, parseSort,
   parseFields, parseInclude or parsePagination. collectionLinks and
@@ -253,11 +253,11 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 💅 Refactors
 
-- ⚠️  **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+- ⚠️ **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **query,response,server:** one wire spelling, flat exports  ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+- **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
   `@zeroxsolutions/response/http`, `@zeroxsolutions/query/http`
   and `@zeroxsolutions/server/hono/http` are gone, and the surviving `/jsonapi`
   and `/hono` subpaths move to the package root. Every import drops its subpath.
@@ -270,11 +270,11 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 💅 Refactors
 
-- ⚠️  **response:** key the upstream map by string, drop its builder ([d5c5e6b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d5c5e6b))
+- ⚠️ **response:** key the upstream map by string, drop its builder ([d5c5e6b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d5c5e6b))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** key the upstream map by string, drop its builder  ([d5c5e6b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d5c5e6b))
+- **response:** key the upstream map by string, drop its builder ([d5c5e6b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d5c5e6b))
   defineUpstreamErrorMap is gone from both spellings. Declare the
   map as an object literal with `satisfies UpstreamErrorMap<UpstreamErrorMeta>`;
   toUpstreamError takes it unchanged.
@@ -288,11 +288,11 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 💅 Refactors
 
-- ⚠️  **response:** move the Hono handlers out, translate upstream errors ([ce60636](https://github.com/zeroxsolutions/zeroxsolutions/commit/ce60636))
+- ⚠️ **response:** move the Hono handlers out, translate upstream errors ([ce60636](https://github.com/zeroxsolutions/zeroxsolutions/commit/ce60636))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** move the Hono handlers out, translate upstream errors  ([ce60636](https://github.com/zeroxsolutions/zeroxsolutions/commit/ce60636))
+- **response:** move the Hono handlers out, translate upstream errors ([ce60636](https://github.com/zeroxsolutions/zeroxsolutions/commit/ce60636))
   the ./http/server and ./jsonapi/server subpaths are gone -
   createErrorHandler and createValidationHook are @zeroxsolutions/server/http
   and @zeroxsolutions/server. Both remaining subpaths resolve to
@@ -340,11 +340,11 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 🚀 Features
 
-- ⚠️  **response:** type /jsonapi's documents off the resource's attributes ([1dcf923](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dcf923))
+- ⚠️ **response:** type /jsonapi's documents off the resource's attributes ([1dcf923](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dcf923))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** type /jsonapi's documents off the resource's attributes  ([1dcf923](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dcf923))
+- **response:** type /jsonapi's documents off the resource's attributes ([1dcf923](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dcf923))
   `serialize` returns `ResourceDocument<A>` and `serializeMany`
   `CollectionDocument<A>` instead of `Row`, and `okResponse`/`listResponse` are
   generic in the resource's attribute schema.
@@ -368,11 +368,11 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 🚀 Features
 
-- ⚠️  **response:** bring /jsonapi's server half up to /http's ([a40fed4](https://github.com/zeroxsolutions/zeroxsolutions/commit/a40fed4))
+- ⚠️ **response:** bring /jsonapi's server half up to /http's ([a40fed4](https://github.com/zeroxsolutions/zeroxsolutions/commit/a40fed4))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** bring /jsonapi's server half up to /http's  ([a40fed4](https://github.com/zeroxsolutions/zeroxsolutions/commit/a40fed4))
+- **response:** bring /jsonapi's server half up to /http's ([a40fed4](https://github.com/zeroxsolutions/zeroxsolutions/commit/a40fed4))
   /jsonapi/server's createErrorHandler now requires `category`.
 
 ### ❤️ Thank You
@@ -384,19 +384,19 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 🚀 Features
 
-- ⚠️  **response:** declare each JSON:API resource once ([748e006](https://github.com/zeroxsolutions/zeroxsolutions/commit/748e006))
-- ⚠️  **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+- ⚠️ **response:** declare each JSON:API resource once ([748e006](https://github.com/zeroxsolutions/zeroxsolutions/commit/748e006))
+- ⚠️ **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** declare each JSON:API resource once  ([748e006](https://github.com/zeroxsolutions/zeroxsolutions/commit/748e006))
+- **response:** declare each JSON:API resource once ([748e006](https://github.com/zeroxsolutions/zeroxsolutions/commit/748e006))
   `/jsonapi`'s `okResponse` / `listResponse` take a resource
   declaration instead of `(type, attributesSchema)`. `resourceDocument`,
   `resourceCollectionDocument`, `applyFields`, `mergeIncluded`,
   `documentResources` and `ResourceObject` are removed - the descriptor covers
   them. `/jsonapi/server` now exports only `createErrorHandler`; the serializer
   entry points moved behind the descriptor.
-- **db:** let each table declare its own id column  ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
+- **db:** let each table declare its own id column ([eca4aca](https://github.com/zeroxsolutions/zeroxsolutions/commit/eca4aca))
   `baseTable` is removed - take `idColumn` and spread
   `timestamps`. `defaultIndexedBaseColumns` is now `timestampIndexes` and
   `BaseTableShape` is `TimestampColumns`; both were named for the removed concept.
@@ -410,11 +410,11 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 🚀 Features
 
-- ⚠️  **response:** take the isolate's own logging category, not the library's ([3409798](https://github.com/zeroxsolutions/zeroxsolutions/commit/3409798))
+- ⚠️ **response:** take the isolate's own logging category, not the library's ([3409798](https://github.com/zeroxsolutions/zeroxsolutions/commit/3409798))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** take the isolate's own logging category, not the library's  ([3409798](https://github.com/zeroxsolutions/zeroxsolutions/commit/3409798))
+- **response:** take the isolate's own logging category, not the library's ([3409798](https://github.com/zeroxsolutions/zeroxsolutions/commit/3409798))
   `createErrorHandler` takes one options object and `category` is
   required - `createErrorHandler(errors)` becomes
   `createErrorHandler({ category, errors })`. Required rather than defaulted
@@ -429,11 +429,11 @@ Repackaged only, no source change: the previous tarball still carried the pre-fl
 
 ### 🚀 Features
 
-- ⚠️  **response:** write the unhandled 500 through logtape, under the caller's id ([fdcb75b](https://github.com/zeroxsolutions/zeroxsolutions/commit/fdcb75b))
+- ⚠️ **response:** write the unhandled 500 through logtape, under the caller's id ([fdcb75b](https://github.com/zeroxsolutions/zeroxsolutions/commit/fdcb75b))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **response:** write the unhandled 500 through logtape, under the caller's id  ([fdcb75b](https://github.com/zeroxsolutions/zeroxsolutions/commit/fdcb75b))
+- **response:** write the unhandled 500 through logtape, under the caller's id ([fdcb75b](https://github.com/zeroxsolutions/zeroxsolutions/commit/fdcb75b))
   `@logtape/logtape` is a new peer of `./http/server`, and the
   unhandled-500 line is silent in an isolate that never calls `configureSync`.
   It previously always reached stdout.

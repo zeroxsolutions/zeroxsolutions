@@ -32,8 +32,7 @@ export interface D1UowContext<TSchema extends Record<string, unknown> = Record<s
 export class DrizzleD1UnitOfWork<
   TSchema extends Record<string, unknown>,
   TRepositories,
-> implements IUnitOfWork<TRepositories>
-{
+> implements IUnitOfWork<TRepositories> {
   constructor(
     private readonly db: DrizzleD1Database<TSchema>,
     private readonly makeRepositories: (ctx: D1UowContext<TSchema>) => TRepositories,
@@ -50,9 +49,7 @@ export class DrizzleD1UnitOfWork<
     const result = await work(repositories);
     // `db.batch` requires a non-empty readonly tuple; the cast narrows the array to one.
     if (collected.length > 0) {
-      await this.db.batch(
-        collected as unknown as Readonly<[BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]>,
-      );
+      await this.db.batch(collected as unknown as Readonly<[BatchItem<'sqlite'>, ...BatchItem<'sqlite'>[]]>);
     }
     return result;
   }

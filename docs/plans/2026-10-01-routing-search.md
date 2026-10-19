@@ -67,11 +67,13 @@ Every line of code below ran in a scratch copy against nuqs 2.10.1 before this p
 ### Task 1: Add nuqs and the React peer
 
 **Files:**
+
 - Modify: `packages/routing/package.json`
 - Modify: `packages/routing/eslint.config.mjs`
 - Modify: `pnpm-lock.yaml` (by `pnpm install`)
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: `nuqs/server` resolvable from `packages/routing/src/`, and React installed for its specs.
 
@@ -148,6 +150,7 @@ git commit -F /tmp/routing-msg-1.txt -- packages/routing/package.json packages/r
 ### Task 2: Read a URL into a state
 
 **Files:**
+
 - Create: `packages/routing/src/search/keys.ts`
 - Create: `packages/routing/src/search/codec.ts`
 - Create: `packages/routing/src/search/read.ts`
@@ -156,6 +159,7 @@ git commit -F /tmp/routing-msg-1.txt -- packages/routing/package.json packages/r
 - Test: `packages/routing/src/search/read.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `StaticRoute`, `createStaticRoute`, `createDynamicRoute` from `src/lib/create-route.ts`.
 - Produces:
   - `keys.ts`: `text`, `oneOf`, `listOf`, `sortOf`, `paging`, `record`, `flag`, `day`, `numeric`; types
@@ -720,7 +724,10 @@ export type Values = Record<string, unknown>;
 
 /** The four shapes a screen holds its search params in. */
 export type SearchInput =
-  URLSearchParams | URL | string | Readonly<Record<string, string | readonly string[] | undefined>>;
+  | URLSearchParams
+  | URL
+  | string
+  | Readonly<Record<string, string | readonly string[] | undefined>>;
 
 type AnyKey = SearchKey<unknown>;
 
@@ -858,7 +865,7 @@ export function readSearch(codec: SearchCodec, path: string, input: SearchInput)
 
 Create `packages/routing/src/search/define-search.ts`:
 
-```ts
+````ts
 import { parse, type Token } from 'path-to-regexp';
 import type { StaticRoute } from '../lib/create-route.js';
 import { createCodec, type SearchInput } from './codec.js';
@@ -876,12 +883,13 @@ type Flat<Keys extends SearchKeys> = { -readonly [Name in keyof Keys]: ValueOf<K
 /** At most one record key holds a value: each one set with the others `null`, or all of them `null`. */
 type OneOpen<Records> = [keyof Records] extends [never]
   ? unknown
-  : | {
-        [Open in keyof Records]: {
-          [Name in keyof Records]: Name extends Open ? NonNullable<Records[Name]> : null;
-        };
-      }[keyof Records]
-    | { [Name in keyof Records]: null };
+  :
+      | {
+          [Open in keyof Records]: {
+            [Name in keyof Records]: Name extends Open ? NonNullable<Records[Name]> : null;
+          };
+        }[keyof Records]
+      | { [Name in keyof Records]: null };
 
 type Expand<T> = T extends infer O ? { [K in keyof O]: O[K] } : never;
 
@@ -961,7 +969,7 @@ export function defineSearch(route: AnyRoute, keys: SearchKeys): unknown {
     },
   };
 }
-```
+````
 
 The `@example` shows `build(state, changes)`, which Task 3 adds; until then the example is ahead of the
 code by one task and nothing compiles it.
@@ -1001,6 +1009,7 @@ git commit -F /tmp/routing-msg-2.txt -- packages/routing/src/search/keys.ts pack
 ### Task 3: Build an href and reset a screen
 
 **Files:**
+
 - Create: `packages/routing/src/search/build.ts`
 - Create: `packages/routing/src/search/reset.ts`
 - Modify: `packages/routing/src/search/define-search.ts`
@@ -1009,6 +1018,7 @@ git commit -F /tmp/routing-msg-2.txt -- packages/routing/src/search/keys.ts pack
 - Test: `packages/routing/src/search/define-search.round-trip.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `SearchCodec`, `Values`, `normalise` from `codec.ts`; `places`, `moderation`, `trip`,
   `PLACE_ID` from `define-search.testing.ts`.
 - Produces: `applyChanges(codec, state, changes?)`, `buildSearch(codec, path, state, changes?)` in
@@ -1298,23 +1308,23 @@ export type SearchChanges<Route> = ChangesOf<KeysOf<Route>>;
 Replace the returned object with:
 
 ```ts
-  return {
-    ...route,
-    build: (...args: unknown[]): string => {
-      const [path, [state, changes]] = split(args);
-      if (state === undefined) return path;
-      return buildSearch(codec, path, state as Values, changes as Values | undefined);
-    },
-    read: (...args: unknown[]): unknown => {
-      const [path, [input]] = split(args);
-      return readSearch(codec, path, input as SearchInput);
-    },
-    reset: (...args: unknown[]): string => {
-      const [path, [state]] = split(args);
-      return resetSearch(codec, path, state as Values);
-    },
-    isFiltered: (state: Values): boolean => isFiltered(codec, state),
-  };
+return {
+  ...route,
+  build: (...args: unknown[]): string => {
+    const [path, [state, changes]] = split(args);
+    if (state === undefined) return path;
+    return buildSearch(codec, path, state as Values, changes as Values | undefined);
+  },
+  read: (...args: unknown[]): unknown => {
+    const [path, [input]] = split(args);
+    return readSearch(codec, path, input as SearchInput);
+  },
+  reset: (...args: unknown[]): string => {
+    const [path, [state]] = split(args);
+    return resetSearch(codec, path, state as Values);
+  },
+  isFiltered: (state: Values): boolean => isFiltered(codec, state),
+};
 ```
 
 - [ ] **Step 6: Run them to see them pass**
@@ -1353,6 +1363,7 @@ The grep prints nothing.
 ### Task 4: Forms and the last page
 
 **Files:**
+
 - Create: `packages/routing/src/search/form.ts`
 - Create: `packages/routing/src/search/paging.ts`
 - Modify: `packages/routing/src/search/define-search.ts`
@@ -1360,6 +1371,7 @@ The grep prints nothing.
 - Test: `packages/routing/src/search/paging.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `SearchCodec`, `Values` from `codec.ts`; `places`, `trip` from `define-search.testing.ts`.
 - Produces: `fromForm(codec, path, formData)`, `carried(codec, state, except?)` in `form.ts`;
   `lastPage(codec, state, total)` in `paging.ts`; on the route, `fromForm(formData)`,
@@ -1615,6 +1627,7 @@ The grep prints nothing.
 ### Task 5: Publish the subpath
 
 **Files:**
+
 - Create: `packages/routing/src/search/index.ts`
 - Create: `packages/routing/src/search/define-search.types.spec.ts`
 - Create: `packages/routing/src/index.spec.ts`
@@ -1622,6 +1635,7 @@ The grep prints nothing.
 - Modify: `packages/routing/README.md`
 
 **Interfaces:**
+
 - Consumes: everything Tasks 2 to 4 produce.
 - Produces: `@zeroxsolutions/routing/search` exporting `defineSearch`, `day`, `flag`, `listOf`, `numeric`,
   `oneOf`, `paging`, `record`, `sortOf`, `text`, and the types `AnyRoute`, `ListRole`, `PageKey`,
@@ -1776,11 +1790,14 @@ into a typed state, and `build` turns a state back into the one href it names:
 import { createStaticRoute } from '@zeroxsolutions/routing';
 import { defineSearch, oneOf, paging, text } from '@zeroxsolutions/routing/search';
 
-const places = defineSearch(createStaticRoute('/places', () => '/places'), {
-  q: text({ max: 200 }),
-  status: oneOf(['draft', 'published']),
-  ...paging({ sizes: [10, 20, 50], default: 10 }),
-});
+const places = defineSearch(
+  createStaticRoute('/places', () => '/places'),
+  {
+    q: text({ max: 200 }),
+    status: oneOf(['draft', 'published']),
+    ...paging({ sizes: [10, 20, 50], default: 10 }),
+  },
+);
 
 const { state } = places.read('?q=hoi&page=3');
 places.build(state, { status: 'draft' }); // '/places?q=hoi&status=draft'

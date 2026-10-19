@@ -32,11 +32,13 @@
 ### Task 1: `query` exports the cap a permit list defaults to
 
 **Files:**
+
 - Modify: `packages/query/src/query-permits.ts:4-8`
 - Modify: `packages/query/src/query-parser.ts:26`
 - Modify: `packages/query/src/query-schema.ts:136`
 
 **Interfaces:**
+
 - Produces: `export const DEFAULT_MAX_LIMIT = 100;` from `@zeroxsolutions/query` (re-exported through `export * from './query-permits.js'`), typed as the literal `100`.
 
 The behaviour is already pinned: `query-parser.spec.ts` "still resolves a page window, which needs no permit-list" expects a limit of 500 clamped to `100`, and `query-schema.spec.ts` "publishes the page window as integers within its bounds" expects `maximum: 100`. Those cases keep their literal `100`: asserting against the constant would pass whatever the constant became. This task is a refactor under them, so its RED is in Task 2, which is the first consumer.
@@ -62,7 +64,7 @@ export const DEFAULT_MAX_LIMIT = 100;
 `packages/query/src/query-parser.ts:26`:
 
 ```ts
-  const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = bounds;
+const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = bounds;
 ```
 
 with `DEFAULT_MAX_LIMIT` added to its existing import from `./query-permits.js` (add the import if the file takes only types from there: `import { DEFAULT_MAX_LIMIT, type PaginationBounds } from './query-permits.js';`, keeping whatever else it already imports).
@@ -70,7 +72,7 @@ with `DEFAULT_MAX_LIMIT` added to its existing import from `./query-permits.js` 
 `packages/query/src/query-schema.ts:136`:
 
 ```ts
-  const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = permits;
+const { defaultLimit = 20, maxLimit = DEFAULT_MAX_LIMIT } = permits;
 ```
 
 with the same import change.
@@ -104,11 +106,13 @@ git commit -F <message file> -- packages/query/src/query-permits.ts packages/que
 ### Task 2: offered sizes are held to query's default cap
 
 **Files:**
+
 - Modify: `packages/routing/src/search/bind-query.types.spec.ts`
 - Modify: `packages/routing/src/search/bind-query.ts:1-20` (imports), `:110-122` (`SizesWithin`)
 - Modify: `packages/routing/package.json` (`peerDependencies['@zeroxsolutions/query']`)
 
 **Interfaces:**
+
 - Consumes: `DEFAULT_MAX_LIMIT` from Task 1, as a type: `import type { DEFAULT_MAX_LIMIT } from '@zeroxsolutions/query'`.
 - Produces: no new name; `QueryBinder<P>` refuses a route whose sizes pass 100 where `P` names no `maxLimit`.
 
@@ -204,11 +208,13 @@ git commit -F <message file> -- packages/routing/src/search/bind-query.ts packag
 ### Task 3: a route's path params are decided by its `build`
 
 **Files:**
+
 - Modify: `packages/routing/src/search/read.spec.ts`
 - Modify: `packages/routing/src/search/build.spec.ts`
 - Modify: `packages/routing/src/search/define-search.ts:1` (imports), `:107-113` (`hasParams`), `:115-135` (doc comment), `:138-141` (`dynamic`)
 
 **Interfaces:**
+
 - Produces: no new name; `defineSearch` behaviour only.
 
 - [ ] **Step 1: Write the failing cases in `read.spec.ts`**
@@ -216,20 +222,23 @@ git commit -F <message file> -- packages/routing/src/search/bind-query.ts packag
 Add `createDynamicRoute` to the `../lib/create-route.js` import and `text` to the `./keys.js` import. Inside `describe('read', ...)`, at the end:
 
 ```ts
-  it('reads a static route whose pattern names a param, as its type says', () => {
-    const pinned = defineSearch(createStaticRoute('/trips/:tripId', () => '/trips/trip_1'), { q: text({ max: 20 }) });
+it('reads a static route whose pattern names a param, as its type says', () => {
+  const pinned = defineSearch(
+    createStaticRoute('/trips/:tripId', () => '/trips/trip_1'),
+    { q: text({ max: 20 }) },
+  );
 
-    expect(pinned.read('?q=hoi')).toEqual({ state: { q: 'hoi' }, canonicalHref: '/trips/trip_1?q=hoi', repeated: false });
-  });
+  expect(pinned.read('?q=hoi')).toEqual({ state: { q: 'hoi' }, canonicalHref: '/trips/trip_1?q=hoi', repeated: false });
+});
 
-  it('reads a dynamic route whose pattern names no param, as its type says', () => {
-    const byQuery = defineSearch(
-      createDynamicRoute<{ tripId: string }>('/trips', ({ tripId }) => `/trips?trip=${tripId}`),
-      { q: text({ max: 20 }) },
-    );
+it('reads a dynamic route whose pattern names no param, as its type says', () => {
+  const byQuery = defineSearch(
+    createDynamicRoute<{ tripId: string }>('/trips', ({ tripId }) => `/trips?trip=${tripId}`),
+    { q: text({ max: 20 }) },
+  );
 
-    expect(byQuery.read(tripId, '?q=hoi').state).toEqual({ q: 'hoi' });
-  });
+  expect(byQuery.read(tripId, '?q=hoi').state).toEqual({ q: 'hoi' });
+});
 ```
 
 - [ ] **Step 2: Write the failing cases in `build.spec.ts`**
@@ -239,7 +248,10 @@ Add the imports `import { createDynamicRoute, createStaticRoute } from '../lib/c
 ```ts
 describe('build on a route whose pattern and build disagree', () => {
   it('builds a static route whose pattern names a param from its state', () => {
-    const pinned = defineSearch(createStaticRoute('/trips/:tripId', () => '/trips/trip_1'), { q: text({ max: 20 }) });
+    const pinned = defineSearch(
+      createStaticRoute('/trips/:tripId', () => '/trips/trip_1'),
+      { q: text({ max: 20 }) },
+    );
 
     expect(pinned.build({ q: 'hoi' })).toBe('/trips/trip_1?q=hoi');
   });
@@ -267,16 +279,16 @@ Expected: FAIL on the four new cases: the static ones with `TypeError: Cannot co
 In `define-search.ts`: delete the `import { parse, type Token } from 'path-to-regexp';` line and the whole `hasParams` function. Replace the two lines
 
 ```ts
-  // A dynamic route's functions take its path params first; whether it has any is in its pattern.
-  const dynamic = hasParams(parse(route.pathname).tokens);
+// A dynamic route's functions take its path params first; whether it has any is in its pattern.
+const dynamic = hasParams(parse(route.pathname).tokens);
 ```
 
 with
 
 ```ts
-  // A dynamic route's functions take its path params first. It has them where its `build` declares a parameter,
-  // the question `SearchRoute` asks of the type; the pattern can say otherwise.
-  const dynamic = route.build.length > 0;
+// A dynamic route's functions take its path params first. It has them where its `build` declares a parameter,
+// the question `SearchRoute` asks of the type; the pattern can say otherwise.
+const dynamic = route.build.length > 0;
 ```
 
 In the doc comment of `defineSearch`, after its first paragraph, add:
@@ -314,10 +326,12 @@ git commit -F <message file> -- packages/routing/src/search/define-search.ts pac
 ### Task 4: `numeric` reads only the spellings it writes
 
 **Files:**
+
 - Modify: `packages/routing/src/search/read.spec.ts`
 - Modify: `packages/routing/src/search/keys.ts:310-330` (`numeric`)
 
 **Interfaces:**
+
 - Produces: no new name; `numeric`'s parser only.
 
 - [ ] **Step 1: Write the failing cases**
@@ -326,9 +340,12 @@ Add `numeric` to the `./keys.js` import of `read.spec.ts`. After the `describe('
 
 ```ts
 describe('a number key', () => {
-  const priced = defineSearch(createStaticRoute('/priced', () => '/priced'), {
-    price: numeric({ min: -1e30, max: 1e30 }),
-  });
+  const priced = defineSearch(
+    createStaticRoute('/priced', () => '/priced'),
+    {
+      price: numeric({ min: -1e30, max: 1e30 }),
+    },
+  );
   const priceOf = (value: string): number | null => priced.read(`?price=${encodeURIComponent(value)}`).state.price;
 
   it.each(['5', '-5', '2.5', '1e-7', '1e+21'])('reads %p, a spelling String writes', (value) => {
@@ -402,11 +419,13 @@ git commit -F <message file> -- packages/routing/src/search/keys.ts packages/rou
 ### Task 5: `lastPage` answers a page a link reads
 
 **Files:**
+
 - Modify: `packages/routing/src/search/paging.spec.ts`
 - Modify: `packages/routing/src/search/keys.ts:57-61` (`MAX_PAGE`)
 - Modify: `packages/routing/src/search/paging.ts`
 
 **Interfaces:**
+
 - Produces: `export const MAX_PAGE = 1_000_000;` from `keys.ts`, imported by `paging.ts` only.
 
 - [ ] **Step 1: Write the failing cases**
@@ -414,22 +433,22 @@ git commit -F <message file> -- packages/routing/src/search/keys.ts packages/rou
 In `paging.spec.ts`, inside `describe('lastPage', ...)`:
 
 ```ts
-  it('answers 1 for a total that is not a finite number', () => {
-    const state = places.read('').state;
+it('answers 1 for a total that is not a finite number', () => {
+  const state = places.read('').state;
 
-    expect(places.lastPage(state, Number.NaN)).toBe(1);
-    expect(places.lastPage(state, Number.POSITIVE_INFINITY)).toBe(1);
-    expect(places.lastPage(state, Number.NEGATIVE_INFINITY)).toBe(1);
-  });
+  expect(places.lastPage(state, Number.NaN)).toBe(1);
+  expect(places.lastPage(state, Number.POSITIVE_INFINITY)).toBe(1);
+  expect(places.lastPage(state, Number.NEGATIVE_INFINITY)).toBe(1);
+});
 
-  it('answers no page past the highest one a link reads back', () => {
-    const state = places.read('?size=10').state;
-    const last = places.lastPage(state, 10 * 1_000_000 + 1);
+it('answers no page past the highest one a link reads back', () => {
+  const state = places.read('?size=10').state;
+  const last = places.lastPage(state, 10 * 1_000_000 + 1);
 
-    expect(places.lastPage(state, 10 * 1_000_000)).toBe(1_000_000);
-    expect(last).toBe(1_000_000);
-    expect(places.read(places.build(state, { page: last }).split('?')[1] ?? '').state.page).toBe(last);
-  });
+  expect(places.lastPage(state, 10 * 1_000_000)).toBe(1_000_000);
+  expect(last).toBe(1_000_000);
+  expect(places.read(places.build(state, { page: last }).split('?')[1] ?? '').state.page).toBe(last);
+});
 ```
 
 - [ ] **Step 2: Run them to see them fail**

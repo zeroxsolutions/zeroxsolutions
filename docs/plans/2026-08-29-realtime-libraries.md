@@ -79,6 +79,7 @@ makes each `exports` subpath resolve. No `additionalEntryPoints` exists in this 
 ## Task 1: Scaffold `realtime` and ship the wire contract
 
 **Files:**
+
 - Create: `packages/realtime/` (via generator)
 - Create: `packages/realtime/src/lib/protocol/participant.ts`
 - Create: `packages/realtime/src/lib/protocol/signaling.ts`
@@ -88,6 +89,7 @@ makes each `exports` subpath resolve. No `additionalEntryPoints` exists in this 
 - Modify: `packages/realtime/package.json`, `packages/realtime/tsconfig.spec.json`
 
 **Interfaces:**
+
 - Produces: `participantSchema`, `remoteTrackSchema`, `localTrackSchema`, `clientMessageSchema`,
   `serverMessageSchema`, `negotiationContextSchema` and the types `Participant`, `RemoteTrack`,
   `LocalTrack`, `ClientMessage`, `ServerMessage`, `NegotiationContext`.
@@ -179,10 +181,10 @@ Replace `packages/realtime/package.json` with this, keeping whatever `version` t
   "files": ["dist", "README.md", "CHANGELOG.md", "!**/*.tsbuildinfo"],
   "exports": {
     "./package.json": "./package.json",
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" }
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" },
   },
   "dependencies": { "tslib": "^2.3.0" },
-  "peerDependencies": { "zod": "^4.0.0" }
+  "peerDependencies": { "zod": "^4.0.0" },
 }
 ```
 
@@ -214,6 +216,7 @@ The schemas name no product concept, so they are house infrastructure."
 ## Task 2: The presence and track reducers
 
 **Files:**
+
 - Create: `packages/realtime/src/lib/presence/types.ts`
 - Create: `packages/realtime/src/lib/presence/roster.ts`
 - Create: `packages/realtime/src/lib/presence/tracks.ts`
@@ -221,6 +224,7 @@ The schemas name no product concept, so they are house infrastructure."
 - Test: `packages/realtime/src/lib/presence/roster.spec.ts`, `packages/realtime/src/lib/presence/tracks.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `Participant`, `RemoteTrack`, `LocalTrack`, `ServerMessage` from Task 1.
 - Produces: `PresenceConnection`, `DispatchAudience`, `Dispatch`; `rosterOf`, `joinDispatches`,
   `departureDispatches`; `recordPublishedTracks`, `publishedTracksOf`, `publishDispatches`,
@@ -290,6 +294,7 @@ move with their specs unchanged, which is what proves the move lossless."
 ## Task 3: The room session machine and the `./server` entry
 
 **Files:**
+
 - Create: `packages/realtime/src/lib/provider/port.ts`
 - Create: `packages/realtime/src/lib/provider/index.ts`
 - Create: `packages/realtime/src/lib/session/machine.ts`
@@ -299,6 +304,7 @@ move with their specs unchanged, which is what proves the move lossless."
 - Modify: `packages/realtime/package.json`
 
 **Interfaces:**
+
 - Consumes: everything from Tasks 1 and 2.
 - Produces: `IRealtimeProvider`, `RealtimeSession`, `PublishTracksInput`, `PublishTracksResult`,
   `SubscribeTrackInput`, `SubscribeTrackResult`, `RenegotiateInput`, `CloseTracksInput`;
@@ -634,6 +640,7 @@ spec pins: closing it would make a later message type a behaviour change."
 ## Task 4: The Cloudflare half
 
 **Files:**
+
 - Create: `packages/realtime/src/lib/cloudflare/sfu.ts`
 - Create: `packages/realtime/src/lib/cloudflare/realtime-room.ts`
 - Create: `packages/realtime/src/lib/cloudflare/upgrade.ts`
@@ -643,6 +650,7 @@ spec pins: closing it would make a later message type a behaviour change."
 - Modify: `packages/realtime/package.json`
 
 **Interfaces:**
+
 - Consumes: `IRealtimeProvider`, `Realtime`, `PresenceConnection`, `Dispatch`, `ServerMessage`.
 - Produces: `cloudflareRealtime(config: { appId: string; appSecret: string }): IRealtimeProvider`;
   `RealtimeRoom<Bindings>`; `realtimeUpgrade(config: { room: DurableObjectNamespace }): (request: Request, key: string) => Promise<Response>`.
@@ -692,7 +700,10 @@ function filesUnder(dir: string): string[] {
 
 describe('the ./server entry', () => {
   it('names no Cloudflare type anywhere it reaches', () => {
-    const reachable = ['src/server.ts', ...['presence', 'provider', 'session'].flatMap((d) => filesUnder(`src/lib/${d}`))];
+    const reachable = [
+      'src/server.ts',
+      ...['presence', 'provider', 'session'].flatMap((d) => filesUnder(`src/lib/${d}`)),
+    ];
     const offenders = reachable.filter((file) => BANNED.test(readFileSync(file, 'utf8')));
 
     expect(offenders).toEqual([]);
@@ -776,7 +787,7 @@ export function realtimeUpgrade(config: { room: DurableObjectNamespace }) {
 `/Users/tus/ZeroXSolutions/classify/packages/rooms/src/entrypoints/signaling/app.ts` with every decision
 delegated to the machine:
 
-```ts
+````ts
 import { DurableObject } from 'cloudflare:workers';
 import type { Realtime } from '../session/index.js';
 import type { Dispatch, PresenceConnection } from '../presence/index.js';
@@ -903,7 +914,7 @@ export abstract class RealtimeRoom<Bindings> extends DurableObject<Bindings> {
     }
   }
 }
-```
+````
 
 - [ ] **Step 7: Write the barrel and the entry**
 
@@ -965,6 +976,7 @@ not a regex that matches nothing."
 ## Task 5: `realtime` README
 
 **Files:**
+
 - Create: `packages/realtime/README.md`
 - Modify: `README.md` (the repo root package table)
 
@@ -999,6 +1011,7 @@ whose audience is unstated gets loaded by the wrong side."
 ## Task 6: Scaffold `realtime-client` and move the browser transport
 
 **Files:**
+
 - Create: `packages/realtime-client/` (via generator)
 - Create: `packages/realtime-client/src/lib/frames/parse-server-frame.ts` + `index.ts`
 - Create: `packages/realtime-client/src/lib/transport/signaling-client.ts`, `types.ts`, `index.ts`
@@ -1008,6 +1021,7 @@ whose audience is unstated gets loaded by the wrong side."
   `packages/realtime-client/src/lib/state/room-state.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `ClientMessage`, `ServerMessage`, `serverMessageSchema`, `Participant`, `RemoteTrack` from
   `@zeroxsolutions/realtime`.
 - Produces: `parseServerFrame`, `SignalingClient`, `SignalingHandlers`, `RoomState`, `initialRoomState`,
@@ -1098,14 +1112,14 @@ Expected: PASS. A `WebSocket is not defined` failure means Step 1 wrote `node` i
   "files": ["dist", "README.md", "CHANGELOG.md", "!**/*.tsbuildinfo"],
   "exports": {
     "./package.json": "./package.json",
-    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" }
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" },
   },
   "dependencies": { "tslib": "^2.3.0" },
   "peerDependencies": {
     "@zeroxsolutions/realtime": "^0.1.0",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
   },
-  "devDependencies": { "@zeroxsolutions/realtime": "workspace:*" }
+  "devDependencies": { "@zeroxsolutions/realtime": "workspace:*" },
 }
 ```
 
@@ -1133,6 +1147,7 @@ realtime is a peer, so one wire contract cannot be satisfied by two versions."
 ## Task 7: The React binding
 
 **Files:**
+
 - Create: `packages/realtime-client/src/lib/react/use-realtime-room.ts`
 - Create: `packages/realtime-client/src/lib/react/index.ts`
 - Create: `packages/realtime-client/src/react.ts`
@@ -1140,6 +1155,7 @@ realtime is a peer, so one wire contract cannot be satisfied by two versions."
 - Modify: `packages/realtime-client/package.json`
 
 **Interfaces:**
+
 - Consumes: `SignalingClient`, `parseServerFrame`, `reduceRoomState`, `initialRoomState`,
   `describeLocalTracks`, `RoomState` from Task 6; `RemoteTrack` from `@zeroxsolutions/realtime`.
 - Produces: `useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection`;
@@ -1246,7 +1262,7 @@ export interface UseRealtimeRoomOptions {
   readonly autoSubscribe?: boolean | ((track: RemoteTrack) => boolean);
 }
 
-export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection
+export function useRealtimeRoom(options: UseRealtimeRoomOptions): RoomConnection;
 ```
 
 2. Every `useRoomTicket(...)`/`resolveTicketUrl()` call site becomes `options.resolveUrl()`.
@@ -1311,6 +1327,7 @@ hostage to it."
 ## Task 8: `realtime-client` README and release readiness
 
 **Files:**
+
 - Create: `packages/realtime-client/README.md`
 - Modify: `README.md` (root package table)
 
