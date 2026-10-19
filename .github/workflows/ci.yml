@@ -1,7 +1,8 @@
-# The pull-request gate. One job:
+# The pull-request gate. Two jobs:
 #
-#   gate - the `nx-gate` workflow beside this one: the pre-push hook's targets over the projects
-#          the change reaches, on a clean checkout.
+#   gate   - the `nx-gate` workflow beside this one: the pre-push hook's targets over the projects
+#            the change reaches, on a clean checkout.
+#   format - the whole tree through the formatter, which no nx target runs.
 #
 # Nothing here publishes. A release goes through `nx release`, run by hand from a clean tree.
 #
@@ -31,3 +32,15 @@ jobs:
     uses: ./.github/workflows/nx-gate.yml
     with:
       targets: lint typecheck build test
+
+  # The pre-commit hook formats only what it is given, and git runs no hook at all in a worktree
+  # whose install never created `.husky/_`, so unformatted files reach master and every later
+  # merge reformats them into an unrelated pull request. A sweep, because the files that drift
+  # are docs no project owns and `affected` would never reach.
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/nx-setup
+      - run: pnpm nx format:check --all
