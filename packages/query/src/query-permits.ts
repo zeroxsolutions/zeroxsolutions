@@ -113,9 +113,8 @@ export interface CollectionQueryPermits<
   FilterItem extends ZodType = ZodType,
   Field extends string = string,
   Op extends string = string,
-> extends PaginationBounds,
-    FilterTreeBounds,
-    ResourceQueryPermits {
+>
+  extends PaginationBounds, FilterTreeBounds, ResourceQueryPermits {
   /** Attribute names a client may sort by. */
   sortable?: readonly Field[];
   /** Filter paths an order needs in the root `and` group - a price ordered with no currency orders two units. */

@@ -1,9 +1,5 @@
 import { pgTable, text } from 'drizzle-orm/pg-core';
-import {
-  CONTAINER_TIMEOUT_MS,
-  type DisposablePostgres,
-  startDisposablePostgres,
-} from '../../testing/index.js';
+import { CONTAINER_TIMEOUT_MS, type DisposablePostgres, startDisposablePostgres } from '../../testing/index.js';
 import { POSTGRES_IMAGE } from '../../testing/postgres-image.js';
 import type { Transaction } from './repository.js';
 import { DrizzleUnitOfWork } from './unit-of-work.js';

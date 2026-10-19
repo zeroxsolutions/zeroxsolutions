@@ -17,17 +17,17 @@ refusals) and `parseEsmsDeliveryReport`, and publishes as the subpath `@zeroxsol
 
 ## Global Constraints
 
-| Constraint | Check |
-| --- | --- |
-| Every change is additive: a caller of `send({ from, to, text })` compiles and behaves as before | `errors.spec.ts`'s `ConformingSender` still compiles, unchanged |
-| The subpath takes no runtime dependency and no peer dependency; it calls the global `fetch` | `packages/sms/package.json` `dependencies` stays `{ "tslib": "^2.3.0" }` and has no `peerDependencies` |
-| `fetch` is not a constructor parameter | `EsmsSmsSenderOptions` has exactly `apiKey`, `secretKey`, `sandbox?`, `callbackUrl?` |
-| The entry is a folder's `index.ts`, mirrored under `dist/` | `exports["./esms"]` names `./dist/lib/esms/index.js` and `./dist/lib/esms/index.d.ts` |
-| Every refusal message is a constant; eSMS's body stays in `cause` | the refusal cases assert `cause` and a constant `message` |
-| The delivery report carries no phone number | `SmsDeliveryReport` has exactly `messageId`, `reference?`, `outcome`, `cost?` |
-| `msw` is a plain pin in `packages/sms` `devDependencies`, `"2.15.0"` | one declarer in this workspace, so no catalog entry (`declaring-a-dependency`) |
-| ASCII only in every file this plan touches | `LC_ALL=C grep -n '[^ -~]' <file>` prints nothing; Vietnamese in a spec is written with `\u` escapes |
-| The workspace sweep is green | the pre-commit hook prints `Successfully ran targets lint, typecheck, build, test for 13 projects` |
+| Constraint                                                                                      | Check                                                                                                  |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Every change is additive: a caller of `send({ from, to, text })` compiles and behaves as before | `errors.spec.ts`'s `ConformingSender` still compiles, unchanged                                        |
+| The subpath takes no runtime dependency and no peer dependency; it calls the global `fetch`     | `packages/sms/package.json` `dependencies` stays `{ "tslib": "^2.3.0" }` and has no `peerDependencies` |
+| `fetch` is not a constructor parameter                                                          | `EsmsSmsSenderOptions` has exactly `apiKey`, `secretKey`, `sandbox?`, `callbackUrl?`                   |
+| The entry is a folder's `index.ts`, mirrored under `dist/`                                      | `exports["./esms"]` names `./dist/lib/esms/index.js` and `./dist/lib/esms/index.d.ts`                  |
+| Every refusal message is a constant; eSMS's body stays in `cause`                               | the refusal cases assert `cause` and a constant `message`                                              |
+| The delivery report carries no phone number                                                     | `SmsDeliveryReport` has exactly `messageId`, `reference?`, `outcome`, `cost?`                          |
+| `msw` is a plain pin in `packages/sms` `devDependencies`, `"2.15.0"`                            | one declarer in this workspace, so no catalog entry (`declaring-a-dependency`)                         |
+| ASCII only in every file this plan touches                                                      | `LC_ALL=C grep -n '[^ -~]' <file>` prints nothing; Vietnamese in a spec is written with `\u` escapes   |
+| The workspace sweep is green                                                                    | the pre-commit hook prints `Successfully ran targets lint, typecheck, build, test for 13 projects`     |
 
 ## Review Focus
 
@@ -71,41 +71,41 @@ refusals) and `parseEsmsDeliveryReport`, and publishes as the subpath `@zeroxsol
 In `errors.spec.ts`, change the count case to nine:
 
 ```ts
-  it('publishes nine of them', () => {
-    // The count is what makes every case below mean something: with an empty barrel they all pass
-    // having examined nothing.
-    expect(refusals).toHaveLength(9);
-  });
+it('publishes nine of them', () => {
+  // The count is what makes every case below mean something: with an empty barrel they all pass
+  // having examined nothing.
+  expect(refusals).toHaveLength(9);
+});
 ```
 
 and add, after the `describe('the port', ...)` block's existing case, inside it:
 
 ```ts
-  it('carries a caller reference beside the message', async () => {
-    // `reference` is optional, so the three-field message above still compiles; this pins the
-    // fourth field to the port rather than to one adapter.
-    const message: SmsMessage = {
-      from: 'TRIPVN',
-      to: '+84900000000',
-      text: 'Ma xac thuc cua ban la 123456.',
-      reference: 'msg_01j9',
-    };
+it('carries a caller reference beside the message', async () => {
+  // `reference` is optional, so the three-field message above still compiles; this pins the
+  // fourth field to the port rather than to one adapter.
+  const message: SmsMessage = {
+    from: 'TRIPVN',
+    to: '+84900000000',
+    text: 'Ma xac thuc cua ban la 123456.',
+    reference: 'msg_01j9',
+  };
 
-    expect(await new ConformingSender().send(message)).toEqual({ messageId: 'sent-+84900000000' });
-  });
+  expect(await new ConformingSender().send(message)).toEqual({ messageId: 'sent-+84900000000' });
+});
 
-  it('describes a delivery report without the number it was sent to', () => {
-    // A report is logged, and a number in a logged type is how one leaks. `satisfies` turns a
-    // widened type red here before it reaches a consumer.
-    const report = {
-      messageId: 'd8e0f1f0702544b2',
-      reference: 'msg_01j9',
-      outcome: 'delivered',
-      cost: { amount: 470, currency: 'VND' },
-    } satisfies SmsDeliveryReport;
+it('describes a delivery report without the number it was sent to', () => {
+  // A report is logged, and a number in a logged type is how one leaks. `satisfies` turns a
+  // widened type red here before it reaches a consumer.
+  const report = {
+    messageId: 'd8e0f1f0702544b2',
+    reference: 'msg_01j9',
+    outcome: 'delivered',
+    cost: { amount: 470, currency: 'VND' },
+  } satisfies SmsDeliveryReport;
 
-    expect(Object.keys(report).sort()).toEqual(['cost', 'messageId', 'outcome', 'reference']);
-  });
+  expect(Object.keys(report).sort()).toEqual(['cost', 'messageId', 'outcome', 'reference']);
+});
 ```
 
 and change the type import at the top to:
@@ -937,16 +937,16 @@ const { messageId } = await sender.send({
 `send` resolving means eSMS accepted the message, not that the handset received it. A number outside
 `+84` is refused before any request is made.
 
-| eSMS `CodeResult` | Refusal |
-| --- | --- |
-| `108` | `SmsRecipientInvalid` |
-| `99` | `SmsRecipientUnreachable` |
-| `104`, `177` | `SmsSenderNotRegistered` |
-| `146`, `201` | `SmsMessageRejected` |
-| `103` | `SmsBalanceExhausted` |
-| not 2xx, not JSON, or no answer | `SmsProviderUnavailable` |
-| `124` with a `reference` | none: answered as sent, with the `reference` as its `messageId` |
-| any other | `SmsSendFailed` |
+| eSMS `CodeResult`               | Refusal                                                         |
+| ------------------------------- | --------------------------------------------------------------- |
+| `108`                           | `SmsRecipientInvalid`                                           |
+| `99`                            | `SmsRecipientUnreachable`                                       |
+| `104`, `177`                    | `SmsSenderNotRegistered`                                        |
+| `146`, `201`                    | `SmsMessageRejected`                                            |
+| `103`                           | `SmsBalanceExhausted`                                           |
+| not 2xx, not JSON, or no answer | `SmsProviderUnavailable`                                        |
+| `124` with a `reference`        | none: answered as sent, with the `reference` as its `messageId` |
+| any other                       | `SmsSendFailed`                                                 |
 
 The account has to meet four conditions no code can check:
 

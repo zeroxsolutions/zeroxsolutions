@@ -5,6 +5,7 @@
 **Goal:** Publish `@zeroxsolutions/template@0.1.0`: the token grammar, the SMS render and an email renderer a product themes, overrides per block and layout, and extends with block types.
 
 **Architecture:** One new package, `packages/template`, with four entries:
+
 - `.` is the token grammar, interpolation, redaction and display width.
 - `./sms` is the SMS render and its segment measure.
 - `./email` is the block definitions, the render context, the default blocks and layout, and `createEmailRenderer`.
@@ -83,6 +84,7 @@ git -C "$TRAVEL" diff --stat e8e189d2 -- packages/notification/src/lib/utils pac
 ### Task 1: The package and its `.` entry
 
 **Files:**
+
 - Create: `packages/template/{package.json,README.md,eslint.config.mjs,tsconfig.json,tsconfig.lib.json,tsconfig.spec.json,vitest.config.mts}`
 - Create: `packages/template/src/index.ts`
 - Create: `packages/template/src/lib/variables/{variable-tokens,interpolate,redact,variable-type,variables}.ts`
@@ -91,6 +93,7 @@ git -C "$TRAVEL" diff --stat e8e189d2 -- packages/notification/src/lib/utils pac
 - Modify: `tsconfig.json` (root references), `pnpm-lock.yaml`
 
 **Interfaces:**
+
 - Produces: `VARIABLE_TOKEN: RegExp`, `variableTokens(value: unknown): string[]`, `sameVariableTokens(a: unknown, b: unknown): boolean`, `escapeHtml(value: string): string`, `interpolate(template: string, variables: Variables, arm: 'html' | 'text'): string`, `redactVariables<V>(variables: Readonly<Record<string, V>>, nonSensitive: ReadonlySet<string>): Record<string, V | null>`, `VARIABLE_TYPES`, `type VariableType = 'string' | 'duration' | 'url' | 'email'`, `type Variables = Readonly<Record<string, string | null>>`, `displayWidth(value: string): number`.
 
 - [ ] **Step 1: Scaffold the project files, copied from `packages/sms` and renamed**
@@ -120,9 +123,21 @@ grep -n "tsconfig.lib.json" packages/template/tsconfig.spec.json   # expect the 
   "exports": {
     "./package.json": "./package.json",
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js", "default": "./dist/index.js" },
-    "./sms": { "types": "./dist/lib/sms/index.d.ts", "import": "./dist/lib/sms/index.js", "default": "./dist/lib/sms/index.js" },
-    "./email": { "types": "./dist/lib/email/index.d.ts", "import": "./dist/lib/email/index.js", "default": "./dist/lib/email/index.js" },
-    "./email/testing": { "types": "./dist/lib/email/testing/index.d.ts", "import": "./dist/lib/email/testing/index.js", "default": "./dist/lib/email/testing/index.js" }
+    "./sms": {
+      "types": "./dist/lib/sms/index.d.ts",
+      "import": "./dist/lib/sms/index.js",
+      "default": "./dist/lib/sms/index.js"
+    },
+    "./email": {
+      "types": "./dist/lib/email/index.d.ts",
+      "import": "./dist/lib/email/index.js",
+      "default": "./dist/lib/email/index.js"
+    },
+    "./email/testing": {
+      "types": "./dist/lib/email/testing/index.d.ts",
+      "import": "./dist/lib/email/testing/index.js",
+      "default": "./dist/lib/email/testing/index.js"
+    }
   },
   "dependencies": {
     "get-east-asian-width": "1.6.0",
@@ -231,10 +246,12 @@ git commit -m "feat(template): add the package and the token grammar every chann
 ### Task 2: The `./sms` entry
 
 **Files:**
+
 - Create: `packages/template/src/lib/sms/{measure,render,index}.ts`
 - Test: `packages/template/src/lib/sms/{measure,render}.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `interpolate`, `variableTokens`, `Variables` (Task 1).
 - Produces: `SMS_SEGMENT_UNITS`, `type SmsEncoding`, `interface SmsMeasure { encoding: SmsEncoding; units: number }`, `measureSms(text: string): SmsMeasure`, `fitsOneSmsSegment(measure: SmsMeasure): boolean`, `interface RenderedSms { text; measure; fitsOneSegment; missing: string[] }`, `renderSms(body: string, variables: Variables): RenderedSms`.
 
@@ -299,12 +316,14 @@ git commit -m "feat(template): render an sms template and measure what it costs"
 ### Task 3: The theme and the render context
 
 **Files:**
+
 - Create: `packages/template/src/lib/email/{block,theme,context}.ts`
 - Create: `packages/template/src/lib/email/fixtures.fixture.ts`
 - Modify: `packages/template/tsconfig.lib.json`, `packages/template/tsconfig.spec.json`
 - Test: `packages/template/src/lib/email/{theme,context}.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `escapeHtml`, `interpolate`, `variableTokens`, `Variables`, `VariableType` (Task 1).
 - Produces, in `block.ts`:
 
@@ -316,10 +335,21 @@ export interface EmailBlock<Type extends string = string> {
   readonly content: unknown;
   readonly lanes?: readonly (readonly EmailBlock<Type>[])[];
 }
-export interface RenderedBlock { readonly html: string; readonly text: string }
+export interface RenderedBlock {
+  readonly html: string;
+  readonly text: string;
+}
 export type RenderProblemKind =
-  | 'variable-missing' | 'href-not-url-variable' | 'href-scheme-refused' | 'unknown-block-type' | 'block-nested-too-deep';
-export interface RenderProblem { readonly blockId: string | null; readonly kind: RenderProblemKind; readonly name?: string }
+  | 'variable-missing'
+  | 'href-not-url-variable'
+  | 'href-scheme-refused'
+  | 'unknown-block-type'
+  | 'block-nested-too-deep';
+export interface RenderProblem {
+  readonly blockId: string | null;
+  readonly kind: RenderProblemKind;
+  readonly name?: string;
+}
 export interface RenderContext {
   readonly theme: EmailTheme;
   readonly locale: string;
@@ -328,15 +358,24 @@ export interface RenderContext {
   href(template: string): RenderedBlock;
   lane(index: number): RenderedBlock;
 }
-export interface BlockView<Attributes, Content> { readonly id: string; readonly attributes: Attributes; readonly content: Content }
-export type BlockRenderer<Attributes, Content> = (block: BlockView<Attributes, Content>, ctx: RenderContext) => RenderedBlock;
+export interface BlockView<Attributes, Content> {
+  readonly id: string;
+  readonly attributes: Attributes;
+  readonly content: Content;
+}
+export type BlockRenderer<Attributes, Content> = (
+  block: BlockView<Attributes, Content>,
+  ctx: RenderContext,
+) => RenderedBlock;
 export interface BlockSample {
   readonly attributes: unknown;
   readonly content: unknown;
   readonly variableTypes: Readonly<Record<string, VariableType>>;
   readonly lanes?: readonly (readonly EmailBlock[])[];
 }
-export interface BlockDefinition<Type extends string = string, Attributes = unknown, Content = unknown> { /* below */ }
+export interface BlockDefinition<Type extends string = string, Attributes = unknown, Content = unknown> {
+  /* below */
+}
 export function defineBlock<const Type extends string, Attributes, Content>(
   definition: BlockDefinition<Type, Attributes, Content>,
 ): BlockDefinition<Type, Attributes, Content>;
@@ -359,8 +398,13 @@ import type { EmailTheme } from './theme.js';
 /** The design's mail frame in hex. */
 export const FIXTURE_THEME: EmailTheme = {
   colors: {
-    background: '#FFFFFF', foreground: '#09090B', primary: '#007A55', primaryForeground: '#ECFDF5',
-    muted: '#F4F4F5', mutedForeground: '#63636D', border: '#E4E4E7',
+    background: '#FFFFFF',
+    foreground: '#09090B',
+    primary: '#007A55',
+    primaryForeground: '#ECFDF5',
+    muted: '#F4F4F5',
+    mutedForeground: '#63636D',
+    border: '#E4E4E7',
   },
   radius: 10,
   font: { family: 'Inter', fallback: 'Arial, Helvetica, sans-serif' },
@@ -378,24 +422,32 @@ import { assertEmailTheme, EmailThemeInvalid, fontStack } from './theme.js';
 
 describe('assertEmailTheme', () => {
   it('accepts six- and eight-digit hex colours', () => {
-    expect(() => assertEmailTheme({ ...FIXTURE_THEME, colors: { ...FIXTURE_THEME.colors, border: '#FFFFFF1A' } })).not.toThrow();
+    expect(() =>
+      assertEmailTheme({ ...FIXTURE_THEME, colors: { ...FIXTURE_THEME.colors, border: '#FFFFFF1A' } }),
+    ).not.toThrow();
   });
 
-  it.each(['oklch(0.5 0.1 165)', 'var(--primary)', '#FFF', 'red'])('refuses %s, which a mail client cannot read', (value) => {
-    const theme = { ...FIXTURE_THEME, colors: { ...FIXTURE_THEME.colors, primary: value } };
-    expect(() => assertEmailTheme(theme)).toThrow(new EmailThemeInvalid('colors.primary'));
-  });
+  it.each(['oklch(0.5 0.1 165)', 'var(--primary)', '#FFF', 'red'])(
+    'refuses %s, which a mail client cannot read',
+    (value) => {
+      const theme = { ...FIXTURE_THEME, colors: { ...FIXTURE_THEME.colors, primary: value } };
+      expect(() => assertEmailTheme(theme)).toThrow(new EmailThemeInvalid('colors.primary'));
+    },
+  );
 
   it('refuses a negative or non-finite radius', () => {
     expect(() => assertEmailTheme({ ...FIXTURE_THEME, radius: -1 })).toThrow(EmailThemeInvalid);
     expect(() => assertEmailTheme({ ...FIXTURE_THEME, radius: Number.NaN })).toThrow(EmailThemeInvalid);
   });
 
-  it.each(['Inter";color:red', 'Inter;color:red', 'Inter<'])('refuses a font family %s that would leave its style attribute', (family) => {
-    expect(() => assertEmailTheme({ ...FIXTURE_THEME, font: { ...FIXTURE_THEME.font, family } })).toThrow(
-      new EmailThemeInvalid('font.family'),
-    );
-  });
+  it.each(['Inter";color:red', 'Inter;color:red', 'Inter<'])(
+    'refuses a font family %s that would leave its style attribute',
+    (family) => {
+      expect(() => assertEmailTheme({ ...FIXTURE_THEME, font: { ...FIXTURE_THEME.font, family } })).toThrow(
+        new EmailThemeInvalid('font.family'),
+      );
+    },
+  );
 
   it('writes the family before its fallback', () => {
     expect(fontStack(FIXTURE_THEME)).toBe('Inter, Arial, Helvetica, sans-serif');
@@ -606,7 +658,10 @@ describe('createRenderContext', () => {
       'b1',
       NO_LANES,
     );
-    expect(ctx.href(' {{verify_url}} ')).toEqual({ html: 'https://x.test/v?a=1&amp;b=2', text: 'https://x.test/v?a=1&b=2' });
+    expect(ctx.href(' {{verify_url}} ')).toEqual({
+      html: 'https://x.test/v?a=1&amp;b=2',
+      text: 'https://x.test/v?a=1&b=2',
+    });
   });
 
   it.each([
@@ -617,7 +672,11 @@ describe('createRenderContext', () => {
   ])('answers no link for %s', (_case, template, variableTypes) => {
     const problems: RenderProblem[] = [];
     const ctx = createRenderContext(
-      state({ problems, variableTypes, variables: { verify_url: 'https://x.test', a: 'https://a.test', b: 'https://b.test', name: 'Mai' } }),
+      state({
+        problems,
+        variableTypes,
+        variables: { verify_url: 'https://x.test', a: 'https://a.test', b: 'https://b.test', name: 'Mai' },
+      }),
       'b1',
       NO_LANES,
     );
@@ -625,16 +684,19 @@ describe('createRenderContext', () => {
     expect(problems.map((problem) => problem.kind)).toEqual(['href-not-url-variable']);
   });
 
-  it.each(['javascript:alert(1)', 'data:text/html,x', ' JavaScript:alert(1)'])('answers no link for a url value %s', (value) => {
-    const problems: RenderProblem[] = [];
-    const ctx = createRenderContext(
-      state({ problems, variables: { verify_url: value }, variableTypes: { verify_url: 'url' } }),
-      'b1',
-      NO_LANES,
-    );
-    expect(ctx.href('{{verify_url}}')).toEqual({ html: '', text: '' });
-    expect(problems).toEqual([{ blockId: 'b1', kind: 'href-scheme-refused', name: 'verify_url' }]);
-  });
+  it.each(['javascript:alert(1)', 'data:text/html,x', ' JavaScript:alert(1)'])(
+    'answers no link for a url value %s',
+    (value) => {
+      const problems: RenderProblem[] = [];
+      const ctx = createRenderContext(
+        state({ problems, variables: { verify_url: value }, variableTypes: { verify_url: 'url' } }),
+        'b1',
+        NO_LANES,
+      );
+      expect(ctx.href('{{verify_url}}')).toEqual({ html: '', text: '' });
+      expect(problems).toEqual([{ blockId: 'b1', kind: 'href-scheme-refused', name: 'verify_url' }]);
+    },
+  );
 
   it('accepts a mailto link', () => {
     const ctx = createRenderContext(
@@ -752,10 +814,12 @@ git commit -m "feat(template): add the email theme and the context every block r
 ### Task 4: The eight default blocks
 
 **Files:**
+
 - Create: `packages/template/src/lib/email/blocks/{shared,paragraph,button,code,list,callout,divider,columns,html,index}.ts`
 - Test: `packages/template/src/lib/email/blocks/index.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `defineBlock`, `BlockDefinition`, `RenderContext` (Task 3), `fontStack`, `EmailTheme` (Task 3).
 - Produces: `defaultBlocks` (an object keyed by type), `type DefaultBlocks = typeof defaultBlocks`, `type DefaultBlockType = keyof DefaultBlocks`, each `paragraph | button | code | list | callout | divider | columns | html`. Every default renders one `<tr>` per block, so a block list joins into a table body and a lane into its own table.
 
@@ -785,8 +849,15 @@ function render(
     'b1',
     (index) => lanes[index] ?? { html: '', text: '' },
   );
-  const view = { id: 'b1', attributes: definition.readAttributes(attributes), content: definition.readContent(content) };
-  return { ...(definition.render as (v: typeof view, c: typeof ctx) => { html: string; text: string })(view, ctx), problems };
+  const view = {
+    id: 'b1',
+    attributes: definition.readAttributes(attributes),
+    content: definition.readContent(content),
+  };
+  return {
+    ...(definition.render as (v: typeof view, c: typeof ctx) => { html: string; text: string })(view, ctx),
+    problems,
+  };
 }
 
 describe('the default blocks', () => {
@@ -821,7 +892,13 @@ describe('the default blocks', () => {
   });
 
   it('stretch a full-width button', () => {
-    const { html } = render('button', { width: 'full' }, { label: 'Go', href: '{{u}}' }, { u: 'https://x.test' }, { u: 'url' });
+    const { html } = render(
+      'button',
+      { width: 'full' },
+      { label: 'Go', href: '{{u}}' },
+      { u: 'https://x.test' },
+      { u: 'url' },
+    );
     expect(html).toContain('display:block');
   });
 
@@ -850,7 +927,10 @@ describe('the default blocks', () => {
   });
 
   it("render a columns block's lanes at the ratio's own weights", () => {
-    const lanes = [{ html: '<tr><td>L</td></tr>', text: 'L\n' }, { html: '<tr><td>R</td></tr>', text: 'R\n' }];
+    const lanes = [
+      { html: '<tr><td>L</td></tr>', text: 'L\n' },
+      { html: '<tr><td>R</td></tr>', text: 'R\n' },
+    ];
     const { html, text } = render('columns', { ratio: [2, 1] }, {}, {}, {}, lanes);
     expect(html).toContain('width="67%"');
     expect(html).toContain('width="33%"');
@@ -912,7 +992,9 @@ describe('the default blocks', () => {
   });
 
   it('hold text in every type but a divider and a columns block', () => {
-    const holding = Object.values(defaultBlocks).filter((d) => d.holdsText).map((d) => d.type);
+    const holding = Object.values(defaultBlocks)
+      .filter((d) => d.holdsText)
+      .map((d) => d.type);
     expect(holding.sort()).toEqual(['button', 'callout', 'code', 'html', 'list', 'paragraph']);
   });
 });
@@ -1000,7 +1082,10 @@ export const paragraph = defineBlock({
     return { text: await translateOne(source.text) };
   },
   render({ attributes: a, content: c }, ctx) {
-    return { html: row(a, `<div style="${textStyle(ctx.theme)}">${ctx.html(c.text)}</div>`), text: `${ctx.text(c.text)}\n\n` };
+    return {
+      html: row(a, `<div style="${textStyle(ctx.theme)}">${ctx.html(c.text)}</div>`),
+      text: `${ctx.text(c.text)}\n\n`,
+    };
   },
   sample: { attributes: {}, content: { text: 'Hi {{name}},' }, variableTypes: { name: 'string' } },
 });
@@ -1016,7 +1101,10 @@ import { align, BUTTON_HREF_MAX_LENGTH, BUTTON_LABEL_MAX_LENGTH, readOr, row, sp
 
 const attributes = z.object({ align, spaceAfter, width: z.enum(['inline', 'full']).optional() }).strict();
 const content = z
-  .object({ label: z.string().min(1).max(BUTTON_LABEL_MAX_LENGTH), href: z.string().min(1).max(BUTTON_HREF_MAX_LENGTH) })
+  .object({
+    label: z.string().min(1).max(BUTTON_LABEL_MAX_LENGTH),
+    href: z.string().min(1).max(BUTTON_HREF_MAX_LENGTH),
+  })
   .strict();
 const lenientContent = z.object({ label: z.string().catch(''), href: z.string().catch('') });
 
@@ -1045,7 +1133,11 @@ export const button = defineBlock({
       text: `${ctx.text(c.label)}: ${href.text}\n\n`,
     };
   },
-  sample: { attributes: {}, content: { label: 'Verify email', href: '{{verify_url}}' }, variableTypes: { verify_url: 'url' } },
+  sample: {
+    attributes: {},
+    content: { label: 'Verify email', href: '{{verify_url}}' },
+    variableTypes: { verify_url: 'url' },
+  },
 });
 ```
 
@@ -1113,7 +1205,10 @@ export const list = defineBlock({
   render({ attributes: a, content: c }, ctx) {
     const html = c.items.map((item) => `<li>${ctx.html(item)}</li>`).join('');
     const text = c.items.map((item) => `- ${ctx.text(item)}`).join('\n');
-    return { html: row(a, `<ul style="margin:0;padding-left:20px;${textStyle(ctx.theme)}">${html}</ul>`), text: `${text}\n\n` };
+    return {
+      html: row(a, `<ul style="margin:0;padding-left:20px;${textStyle(ctx.theme)}">${html}</ul>`),
+      text: `${text}\n\n`,
+    };
   },
   sample: { attributes: {}, content: { items: ['Day 1: {{place}}'] }, variableTypes: { place: 'string' } },
 });
@@ -1197,7 +1292,10 @@ const attributes = z
   .object({ ratio: z.array(z.number().int().positive().max(COLUMN_WEIGHT_MAX)).min(2).max(MAX_LANES), spaceAfter })
   .strict();
 const content = z.object({}).strict();
-const lenientAttributes = z.object({ ratio: z.array(z.number().positive()).catch([]), spaceAfter: spaceAfter.catch(undefined) });
+const lenientAttributes = z.object({
+  ratio: z.array(z.number().positive()).catch([]),
+  spaceAfter: spaceAfter.catch(undefined),
+});
 
 /** Lanes side by side, the only block that holds other blocks, one level deep. */
 export const columns = defineBlock({
@@ -1250,7 +1348,10 @@ const lenientContent = z.object({ html: z.string().catch('') });
 
 /** The authored markup with its tags dropped, for the text arm; dropped before the values are filled, so a value's own `<` survives. */
 function withoutTags(html: string): string {
-  return html.replace(/<[^>]*>/g, '').replace(/[ \t]+\n/g, '\n').trim();
+  return html
+    .replace(/<[^>]*>/g, '')
+    .replace(/[ \t]+\n/g, '\n')
+    .trim();
 }
 
 /** Raw markup, written once and never translated: the only block an author can break the layout with. */
@@ -1311,11 +1412,13 @@ git commit -m "feat(template): draw the eight default blocks from the design sys
 ### Task 5: The default layout and `createEmailRenderer`
 
 **Files:**
+
 - Create: `packages/template/src/lib/email/{layout,renderer,index}.ts`
 - Modify: `packages/template/src/lib/email/fixtures.fixture.ts`
 - Test: `packages/template/src/lib/email/{layout,renderer}.spec.ts`
 
 **Interfaces:**
+
 - Consumes: everything Task 3 and Task 4 produce.
 - Produces, in `layout.ts`:
 
@@ -1335,21 +1438,38 @@ export const defaultLayout: EmailLayout<DefaultLayoutProps>;
 - Produces, in `renderer.ts`:
 
 ```ts
-export class BlockTypeCollision extends Error { readonly type: string }
-export type BlockOverrides = { readonly [K in DefaultBlockType]?: BlockRenderer<AttributesOf<DefaultBlocks[K]>, ContentOf<DefaultBlocks[K]>> };
+export class BlockTypeCollision extends Error {
+  readonly type: string;
+}
+export type BlockOverrides = {
+  readonly [K in DefaultBlockType]?: BlockRenderer<AttributesOf<DefaultBlocks[K]>, ContentOf<DefaultBlocks[K]>>;
+};
 export interface EmailRendererOptions<Props, Extra extends readonly BlockDefinition[]> {
-  readonly theme: EmailTheme; readonly layout?: EmailLayout<Props>; readonly blocks?: BlockOverrides; readonly extraBlocks?: Extra;
+  readonly theme: EmailTheme;
+  readonly layout?: EmailLayout<Props>;
+  readonly blocks?: BlockOverrides;
+  readonly extraBlocks?: Extra;
 }
 export interface RenderEmailInput<Props> {
-  readonly blocks: readonly EmailBlock[]; readonly subject: string; readonly preheader: string | null;
-  readonly locale: string; readonly variables: Variables; readonly variableTypes: Readonly<Record<string, VariableType>>;
+  readonly blocks: readonly EmailBlock[];
+  readonly subject: string;
+  readonly preheader: string | null;
+  readonly locale: string;
+  readonly variables: Variables;
+  readonly variableTypes: Readonly<Record<string, VariableType>>;
   readonly layoutProps: Props;
 }
-export interface RenderedEmail { readonly subject: string; readonly preheader: string; readonly html: string; readonly text: string; readonly problems: readonly RenderProblem[] }
+export interface RenderedEmail {
+  readonly subject: string;
+  readonly preheader: string;
+  readonly html: string;
+  readonly text: string;
+  readonly problems: readonly RenderProblem[];
+}
 export interface EmailRenderer<Type extends string, Props> {
   readonly types: readonly Type[];
   render(input: RenderEmailInput<Props>): RenderedEmail;
-  attributesOf(type: Type, raw: unknown): unknown | null;   // the strict write check; null where refused
+  attributesOf(type: Type, raw: unknown): unknown | null; // the strict write check; null where refused
   contentOf(type: Type, raw: unknown): unknown | null;
   holdsText(type: Type): boolean;
   holdsLanes(type: Type): boolean;
@@ -1543,9 +1663,17 @@ const itinerary = defineBlock({
   sample: { attributes: {}, content: { stops: ['{{from}}', 'Hoi An'] }, variableTypes: { from: 'string' } },
 });
 
-const paragraph = (id: string, text: string): EmailBlock => ({ id, type: 'paragraph', attributes: {}, content: { text } });
+const paragraph = (id: string, text: string): EmailBlock => ({
+  id,
+  type: 'paragraph',
+  attributes: {},
+  content: { text },
+});
 
-function input(blocks: readonly EmailBlock[], overrides: Partial<Parameters<ReturnType<typeof createEmailRenderer>['render']>[0]> = {}) {
+function input(
+  blocks: readonly EmailBlock[],
+  overrides: Partial<Parameters<ReturnType<typeof createEmailRenderer>['render']>[0]> = {},
+) {
   return {
     blocks,
     subject: 'Verify your email',
@@ -1562,7 +1690,10 @@ describe('createEmailRenderer', () => {
   it('level 1: paints the default blocks and layout in the theme it is given', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
     const rendered = renderer.render(
-      input([paragraph('p1', 'Hi {{name}},'), { id: 'b1', type: 'button', attributes: {}, content: { label: 'Verify', href: '{{verify_url}}' } }]),
+      input([
+        paragraph('p1', 'Hi {{name}},'),
+        { id: 'b1', type: 'button', attributes: {}, content: { label: 'Verify', href: '{{verify_url}}' } },
+      ]),
     );
     expect(rendered.html).toContain('background:#007A55');
     expect(rendered.html).toContain('Hi Mai,');
@@ -1577,15 +1708,22 @@ describe('createEmailRenderer', () => {
   it("level 2: replaces one type's render and keeps its write check", () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
-      blocks: { button: ({ content }, ctx) => ({ html: `<tr><td data-own>${ctx.html(content.label)}</td></tr>`, text: 'own\n' }) },
+      blocks: {
+        button: ({ content }, ctx) => ({
+          html: `<tr><td data-own>${ctx.html(content.label)}</td></tr>`,
+          text: 'own\n',
+        }),
+      },
     });
-    expect(renderer.render(input([{ id: 'b1', type: 'button', attributes: {}, content: { label: 'Go', href: '{{verify_url}}' } }])).html).toContain(
-      '<td data-own>Go</td>',
-    );
+    expect(
+      renderer.render(
+        input([{ id: 'b1', type: 'button', attributes: {}, content: { label: 'Go', href: '{{verify_url}}' } }]),
+      ).html,
+    ).toContain('<td data-own>Go</td>');
     expect(renderer.contentOf('button', { label: 'Go' })).toBeNull();
   });
 
-  it('level 2: frames the body in the layout it is given, with that layout\'s props', () => {
+  it("level 2: frames the body in the layout it is given, with that layout's props", () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
       layout: ({ body, props }: { body: { html: string; text: string }; props: { brand: string } }) => ({
@@ -1602,21 +1740,41 @@ describe('createEmailRenderer', () => {
     expect(renderer.types).toContain('itinerary');
     expect(renderer.contentOf('itinerary', { stops: ['Hue'] })).toEqual({ stops: ['Hue'] });
     expect(renderer.contentOf('itinerary', { stops: [] })).toBeNull();
-    await expect(renderer.translateContent('itinerary', { stops: ['a'] }, async (s) => s.toUpperCase())).resolves.toEqual({ stops: ['A'] });
-    const rendered = renderer.render(input([{ id: 'i1', type: 'itinerary', attributes: {}, content: { stops: ['Hue', 'Hoi An'] } }]));
+    await expect(
+      renderer.translateContent('itinerary', { stops: ['a'] }, async (s) => s.toUpperCase()),
+    ).resolves.toEqual({ stops: ['A'] });
+    const rendered = renderer.render(
+      input([{ id: 'i1', type: 'itinerary', attributes: {}, content: { stops: ['Hue', 'Hoi An'] } }]),
+    );
     expect(rendered.text).toContain('Hue -> Hoi An');
   });
 
   it('refuses an extra type that collides with a default or another extra', () => {
     const clash = defineBlock({ ...itinerary, type: 'paragraph' });
-    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [clash] })).toThrow(new BlockTypeCollision('paragraph'));
-    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [itinerary, itinerary] })).toThrow(BlockTypeCollision);
+    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [clash] })).toThrow(
+      new BlockTypeCollision('paragraph'),
+    );
+    expect(() => createEmailRenderer({ theme: FIXTURE_THEME, extraBlocks: [itinerary, itinerary] })).toThrow(
+      BlockTypeCollision,
+    );
   });
 
   it('renders a columns block one level deep and skips one nested in a lane', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
-    const inner: EmailBlock = { id: 'c2', type: 'columns', attributes: { ratio: [1, 1] }, content: {}, lanes: [[paragraph('deep', 'deep')], []] };
-    const outer: EmailBlock = { id: 'c1', type: 'columns', attributes: { ratio: [1, 1] }, content: {}, lanes: [[paragraph('l', 'left')], [inner]] };
+    const inner: EmailBlock = {
+      id: 'c2',
+      type: 'columns',
+      attributes: { ratio: [1, 1] },
+      content: {},
+      lanes: [[paragraph('deep', 'deep')], []],
+    };
+    const outer: EmailBlock = {
+      id: 'c1',
+      type: 'columns',
+      attributes: { ratio: [1, 1] },
+      content: {},
+      lanes: [[paragraph('l', 'left')], [inner]],
+    };
     const rendered = renderer.render(input([outer]));
     expect(rendered.text).toContain('left');
     expect(rendered.text).not.toContain('deep');
@@ -1625,7 +1783,9 @@ describe('createEmailRenderer', () => {
 
   it('renders the rest of the mail around a type it does not know, and reports it', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
-    const rendered = renderer.render(input([paragraph('p1', 'kept'), { id: 'x1', type: 'poll', attributes: {}, content: {} }]));
+    const rendered = renderer.render(
+      input([paragraph('p1', 'kept'), { id: 'x1', type: 'poll', attributes: {}, content: {} }]),
+    );
     expect(rendered.text).toContain('kept');
     expect(rendered.problems).toEqual([{ blockId: 'x1', kind: 'unknown-block-type', name: 'poll' }]);
   });
@@ -1639,7 +1799,11 @@ describe('createEmailRenderer', () => {
   it('fills the subject and preheader on the text arm, and the layout escapes them', () => {
     const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
     const rendered = renderer.render(
-      input([], { subject: 'For {{name}} <3', preheader: 'Valid {{expiry}}', variables: { name: '<Mai>', expiry: '30 minutes' } }),
+      input([], {
+        subject: 'For {{name}} <3',
+        preheader: 'Valid {{expiry}}',
+        variables: { name: '<Mai>', expiry: '30 minutes' },
+      }),
     );
     expect(rendered.subject).toBe('For <Mai> <3');
     expect(rendered.preheader).toBe('Valid 30 minutes');
@@ -1769,7 +1933,9 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
 
   const definitions = new Map<string, BlockDefinition>();
   for (const definition of Object.values(defaultBlocks) as BlockDefinition[]) {
-    const override = options.blocks?.[definition.type as DefaultBlockType] as unknown as BlockDefinition['render'] | undefined;
+    const override = options.blocks?.[definition.type as DefaultBlockType] as unknown as
+      | BlockDefinition['render']
+      | undefined;
     definitions.set(definition.type, override === undefined ? definition : { ...definition, render: override });
   }
   for (const definition of options.extraBlocks ?? []) {
@@ -1812,7 +1978,11 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
           definition.holdsLanes ? renderList(lanes[index] ?? [], true) : EMPTY,
         );
         return definition.render(
-          { id: block.id, attributes: definition.readAttributes(block.attributes), content: definition.readContent(block.content) },
+          {
+            id: block.id,
+            attributes: definition.readAttributes(block.attributes),
+            content: definition.readContent(block.content),
+          },
           ctx,
         );
       };
@@ -1821,7 +1991,14 @@ export function createEmailRenderer<Props = DefaultLayoutProps, const Extra exte
       const inbox = createRenderContext(state, null, () => EMPTY);
       const subject = inbox.text(input.subject);
       const preheader = input.preheader === null ? '' : inbox.text(input.preheader);
-      const { html, text } = layout({ body, subject, preheader, locale: input.locale, theme, props: input.layoutProps });
+      const { html, text } = layout({
+        body,
+        subject,
+        preheader,
+        locale: input.locale,
+        theme,
+        props: input.layoutProps,
+      });
       return { subject, preheader, html, text, problems: distinct(problems) };
     },
 
@@ -1913,10 +2090,12 @@ git commit -m "feat(template): compose an email renderer from a theme, overrides
 ### Task 6: `./email/testing`, the conformance check
 
 **Files:**
+
 - Create: `packages/template/src/lib/email/testing/index.ts`
 - Test: `packages/template/src/lib/email/testing/index.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `EmailRenderer`, `EmailBlock`, `createEmailRenderer` (Task 5), `escapeHtml`, `variableTokens` (Task 1).
 - Produces: `interface ConformanceFailure { readonly type: string; readonly problem: 'value-unescaped' | 'text-empty' | 'href-foreign' | 'render-threw'; readonly detail?: string }`, `checkEmailRenderer<Type extends string, Props>(renderer: EmailRenderer<Type, Props>, options: { readonly layoutProps: Props }): ConformanceFailure[]`.
 
@@ -1932,15 +2111,25 @@ import { checkEmailRenderer } from './index.js';
 
 describe('checkEmailRenderer', () => {
   it('passes the defaults', () => {
-    expect(checkEmailRenderer(createEmailRenderer({ theme: FIXTURE_THEME }), { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([]);
+    expect(
+      checkEmailRenderer(createEmailRenderer({ theme: FIXTURE_THEME }), { layoutProps: FIXTURE_LAYOUT_PROPS }),
+    ).toEqual([]);
   });
 
   it('fails a block that prints a value raw', () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
-      blocks: { paragraph: ({ content }, ctx) => ({ html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }) },
+      blocks: {
+        paragraph: ({ content }, ctx) => ({
+          html: `<tr><td>${ctx.text(content.text)}</td></tr>`,
+          text: ctx.text(content.text),
+        }),
+      },
     });
-    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({ type: 'paragraph', problem: 'value-unescaped' });
+    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({
+      type: 'paragraph',
+      problem: 'value-unescaped',
+    });
   });
 
   it('fails a block that holds text and drops the text arm', () => {
@@ -1948,13 +2137,21 @@ describe('checkEmailRenderer', () => {
       theme: FIXTURE_THEME,
       blocks: { callout: ({ content }, ctx) => ({ html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: '' }) },
     });
-    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({ type: 'callout', problem: 'text-empty' });
+    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual({
+      type: 'callout',
+      problem: 'text-empty',
+    });
   });
 
   it('fails a block that writes its own link', () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
-      blocks: { button: ({ content }, ctx) => ({ html: `<tr><td><a href="https://elsewhere.test">${ctx.html(content.label)}</a></td></tr>`, text: `${ctx.text(content.label)}\n` }) },
+      blocks: {
+        button: ({ content }, ctx) => ({
+          html: `<tr><td><a href="https://elsewhere.test">${ctx.html(content.label)}</a></td></tr>`,
+          text: `${ctx.text(content.label)}\n`,
+        }),
+      },
     });
     expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual(
       expect.objectContaining({ type: 'button', problem: 'href-foreign' }),
@@ -1977,9 +2174,14 @@ describe('checkEmailRenderer', () => {
   it('fails a layout that prints the subject raw', () => {
     const renderer = createEmailRenderer({
       theme: FIXTURE_THEME,
-      layout: ({ body, subject }: { body: { html: string; text: string }; subject: string }) => ({ html: `<h1>${subject}</h1>${body.html}`, text: body.text }),
+      layout: ({ body, subject }: { body: { html: string; text: string }; subject: string }) => ({
+        html: `<h1>${subject}</h1>${body.html}`,
+        text: body.text,
+      }),
     });
-    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual(expect.objectContaining({ problem: 'value-unescaped' }));
+    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toContainEqual(
+      expect.objectContaining({ problem: 'value-unescaped' }),
+    );
   });
 });
 ```
@@ -2081,11 +2283,13 @@ git commit -m "feat(template): check a composed email renderer against the rules
 ### Task 7: The README, the root README row, and the built entries
 
 **Files:**
+
 - Modify: `packages/template/README.md`, `README.md` (the packages table), `CLAUDE.md` (the package count)
 
 - [ ] **Step 1: Write the package README**
 
 `packages/template/README.md` has these sections, each written from the code as built:
+
 - `# @zeroxsolutions/template` and one paragraph: what it owns, and that template storage, keys, locales and delivery stay in the product.
 - `## Install`: `pnpm add @zeroxsolutions/template zod`.
 - `## Variables`: `interpolate`, the two arms and why only the html arm escapes, and `redactVariables` as an allow-list.
@@ -2129,6 +2333,7 @@ for (const entry of ['', '/sms', '/email', '/email/testing']) {
 ```
 
 Expected, one line per entry:
+
 - `.` lists `VARIABLE_TOKEN VARIABLE_TYPES displayWidth escapeHtml interpolate redactVariables sameVariableTokens variableTokens`.
 - `/sms` lists `SMS_SEGMENT_UNITS fitsOneSmsSegment measureSms renderSms`.
 - `/email` lists `BlockTypeCollision EmailThemeInvalid assertEmailTheme createEmailRenderer defaultBlocks defaultLayout defineBlock sameBlockContent`.

@@ -29,16 +29,16 @@ Each departure follows a gundam skill over the spec, as `reaching-for-a-skill` r
 
 ## Global Constraints
 
-| Constraint | Check |
-|------------|-------|
-| No `export *` in the four entries | `rg -n 'export \*' packages/response/src/index.ts packages/server/src/index.ts packages/jsonapi/src/index.ts packages/jsonapi/src/client/index.ts` prints nothing (after Task 5) |
-| The retired names are gone from source and docs | `rg -n 'buildErrorDocument\|toUpstreamError\|ErrorCodeMeta\|ErrorRegistry\|ErrorLike\|UpstreamErrorMeta\|\bErrorMeta\b\|\bErrorMap<' packages --glob '!**/CHANGELOG.md' --glob '!**/dist/**' --glob '!**/out-tsc/**' --glob '!**/node_modules/**'` prints nothing (after Task 4) |
-| Every authored character is ASCII | `git diff --name-only master... \| xargs grep -nP '[^\x00-\x7F]'` prints nothing |
-| Each `refactor` commit touches only its own package | `git show --stat --format= HEAD` lists paths under one `packages/<pkg>/` only |
-| Commit subject is 72 characters or fewer | `git log -1 --format=%s \| awk '{ exit length($0) > 72 }'` exits 0 |
-| The gate is green on the runner's own line, with the project count | `grep -q 'Successfully ran targets lint, typecheck, build, test for 12 projects' "$LOG"` |
-| No package gains or changes `sideEffects` | `git diff master... -- 'packages/*/package.json' \| grep -c sideEffects` prints 0 |
-| No `version` field is edited by hand | `git diff master... -- 'packages/*/package.json' \| grep -c '"version"'` prints 0 before Task 6 |
+| Constraint                                                         | Check                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No `export *` in the four entries                                  | `rg -n 'export \*' packages/response/src/index.ts packages/server/src/index.ts packages/jsonapi/src/index.ts packages/jsonapi/src/client/index.ts` prints nothing (after Task 5)                                                                                                 |
+| The retired names are gone from source and docs                    | `rg -n 'buildErrorDocument\|toUpstreamError\|ErrorCodeMeta\|ErrorRegistry\|ErrorLike\|UpstreamErrorMeta\|\bErrorMeta\b\|\bErrorMap<' packages --glob '!**/CHANGELOG.md' --glob '!**/dist/**' --glob '!**/out-tsc/**' --glob '!**/node_modules/**'` prints nothing (after Task 4) |
+| Every authored character is ASCII                                  | `git diff --name-only master... \| xargs grep -nP '[^\x00-\x7F]'` prints nothing                                                                                                                                                                                                 |
+| Each `refactor` commit touches only its own package                | `git show --stat --format= HEAD` lists paths under one `packages/<pkg>/` only                                                                                                                                                                                                    |
+| Commit subject is 72 characters or fewer                           | `git log -1 --format=%s \| awk '{ exit length($0) > 72 }'` exits 0                                                                                                                                                                                                               |
+| The gate is green on the runner's own line, with the project count | `grep -q 'Successfully ran targets lint, typecheck, build, test for 12 projects' "$LOG"`                                                                                                                                                                                         |
+| No package gains or changes `sideEffects`                          | `git diff master... -- 'packages/*/package.json' \| grep -c sideEffects` prints 0                                                                                                                                                                                                |
+| No `version` field is edited by hand                               | `git diff master... -- 'packages/*/package.json' \| grep -c '"version"'` prints 0 before Task 6                                                                                                                                                                                  |
 
 Standing rules for every task: stage by path, write the message to a file under the session scratchpad
 and pass `-F`, never `--no-verify` or `HUSKY=0`, never a bare `git stash`. Commands run from
@@ -75,6 +75,7 @@ git switch -c refactor/error-document
 ### Task 1: response - the wire document, the throwable, `toErrorDocument`
 
 **Files:**
+
 - Modify: `packages/response/src/errors/error-document.ts`
 - Create: `packages/response/src/errors/error-document.spec.ts`
 - Modify: `packages/response/src/errors/error-registry.ts`
@@ -87,6 +88,7 @@ git switch -c refactor/error-document
 - Modify: `packages/response/src/upstream-error.ts:3,7` (the `ErrorCodeMeta` import only)
 
 **Interfaces:**
+
 - Produces: `ErrorStatus { status: number; title: string }`; `ErrorLinks`; `ErrorObject.links` as
   `{ about?: Link; type?: Link }`; `ErrorDocument` with optional `meta`, `links`, `jsonapi`;
   `JsonApiErrorInit` with `detail?`, `source?`, `links?: ErrorLinks`, `meta?: Meta`; `JsonApiError`
@@ -446,6 +448,7 @@ and the stat lists paths under `packages/response/` only, including both renames
 ### Task 2: response - the domain answer and the upstream translator
 
 **Files:**
+
 - Modify: `packages/response/src/error-map.ts`
 - Modify: `packages/response/src/domain-error-resolver.ts`
 - Modify: `packages/response/src/domain-error-resolver.spec.ts`
@@ -453,6 +456,7 @@ and the stat lists paths under `packages/response/` only, including both renames
 - Modify: `packages/response/src/upstream-error.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `ErrorStatus`, `ErrorLinks`, `ErrorSource`, `ErrorDocument`, `JsonApiError`, `toErrorObject`
   from Task 1; `Meta` from `primitives.ts`.
 - Produces:
@@ -581,7 +585,12 @@ import { createUpstreamErrorTranslator, type UpstreamErrorAnswer } from './upstr
 const heldMetaSchema = z.object({ holders: z.array(z.string()) });
 
 const answers = {
-  'place.blocked': { status: 409, title: 'Conflict', code: 'api.place.blocked', detail: 'This place cannot be booked.' },
+  'place.blocked': {
+    status: 409,
+    title: 'Conflict',
+    code: 'api.place.blocked',
+    detail: 'This place cannot be booked.',
+  },
   'place.held': {
     status: 409,
     title: 'Conflict',
@@ -601,7 +610,9 @@ const translate = createUpstreamErrorTranslator(answers, fallback);
 describe('createUpstreamErrorTranslator', () => {
   it('answers a mapped code with this transport answer, dropping what the upstream error carried', () => {
     const error = translate({
-      errors: [{ code: 'place.blocked', detail: 'Place is blocked', source: { pointer: '/data' }, meta: { placeId: 'p1' } }],
+      errors: [
+        { code: 'place.blocked', detail: 'Place is blocked', source: { pointer: '/data' }, meta: { placeId: 'p1' } },
+      ],
     });
 
     expect(toErrorObject(error)).toStrictEqual({
@@ -861,6 +872,7 @@ Expected: the hook's gate prints `Successfully ran targets lint, typecheck, buil
 ### Task 3: server - the rejected request renders through the error handler
 
 **Files:**
+
 - Create: `packages/server/src/request-invalid.ts`
 - Modify: `packages/server/src/validation-hook.ts`
 - Modify: `packages/server/src/validation-hook.spec.ts`
@@ -870,6 +882,7 @@ Expected: the hook's gate prints `Successfully ran targets lint, typecheck, buil
 - Modify: `packages/server/README.md` (a new section before `## Why a binder rather than a ready middleware`)
 
 **Interfaces:**
+
 - Consumes: `toErrorDocument`, `toErrorObject`, `JsonApiError`, `BASE_ERROR_CODES`, `ErrorObject`,
   `ErrorSource`, `ResolvedError` from `@zeroxsolutions/response` (Task 1).
 - Produces: `RequestInvalid` (module export only, not listed by `index.ts`);
@@ -887,32 +900,44 @@ import { RequestInvalid } from './request-invalid.js';
 and add these two cases inside `describe('createErrorHandler', ...)`, after `'lets a transport resolve its own error type before the default dispatch'`:
 
 ```ts
-  it('renders a request the validation hook rejected at its status, with every error object it carries', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
-    const { c, calls } = fakeContext();
-    const errors = [
-      { status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity', detail: 'Required', source: { pointer: '/name' } },
-      { status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity', detail: 'Too big', source: { pointer: '/gradeLevel' } },
-    ];
+it('renders a request the validation hook rejected at its status, with every error object it carries', () => {
+  const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+  const { c, calls } = fakeContext();
+  const errors = [
+    {
+      status: '422',
+      code: 'test.unprocessable_entity',
+      title: 'Unprocessable Entity',
+      detail: 'Required',
+      source: { pointer: '/name' },
+    },
+    {
+      status: '422',
+      code: 'test.unprocessable_entity',
+      title: 'Unprocessable Entity',
+      detail: 'Too big',
+      source: { pointer: '/gradeLevel' },
+    },
+  ];
 
-    void handler(new RequestInvalid(422, errors), c);
+  void handler(new RequestInvalid(422, errors), c);
 
-    expect(calls[0].status).toBe(422);
-    expect(calls[0].headers['Content-Type']).toBe('application/vnd.api+json');
-    expect(JSON.parse(calls[0].data).errors).toStrictEqual(errors);
-    expect(captured).toHaveLength(0);
-  });
+  expect(calls[0].status).toBe(422);
+  expect(calls[0].headers['Content-Type']).toBe('application/vnd.api+json');
+  expect(JSON.parse(calls[0].data).errors).toStrictEqual(errors);
+  expect(captured).toHaveLength(0);
+});
 
-  it('asks resolve before a rejected request and a JsonApiError', () => {
-    const claimed = { status: 502, errors: [{ status: '502', code: 'test.claimed', title: 'Bad Gateway' }] };
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, resolve: () => claimed });
-    const { c, calls } = fakeContext();
+it('asks resolve before a rejected request and a JsonApiError', () => {
+  const claimed = { status: 502, errors: [{ status: '502', code: 'test.claimed', title: 'Bad Gateway' }] };
+  const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, resolve: () => claimed });
+  const { c, calls } = fakeContext();
 
-    void handler(new RequestInvalid(400, [{ status: '400', code: 'test.bad_request', title: 'Bad Request' }]), c);
-    void handler(new JsonApiError({ code: 'test.not_found', status: 404, title: 'Not Found' }), c);
+  void handler(new RequestInvalid(400, [{ status: '400', code: 'test.bad_request', title: 'Bad Request' }]), c);
+  void handler(new JsonApiError({ code: 'test.not_found', status: 404, title: 'Not Found' }), c);
 
-    expect(calls.map((call) => call.status)).toStrictEqual([502, 502]);
-  });
+  expect(calls.map((call) => call.status)).toStrictEqual([502, 502]);
+});
 ```
 
 In `packages/server/src/validation-hook.spec.ts`, add below the `@hono/zod-openapi` import:
@@ -933,12 +958,12 @@ app.onError(createErrorHandler({ namespace: 'test', category: ['test', 'http'], 
 and add this case first inside `describe('createValidationHook', ...)`:
 
 ```ts
-  it('reaches the app error handler, which stamps the request id on each error object', async () => {
-    const res = await post(`/orgs/${ORG_ID}/classes`, { name: '', gradeLevel: 47 });
+it('reaches the app error handler, which stamps the request id on each error object', async () => {
+  const res = await post(`/orgs/${ORG_ID}/classes`, { name: '', gradeLevel: 47 });
 
-    const doc = (await res.json()) as { errors: { id?: string }[] };
-    expect(doc.errors.map((error) => error.id)).toStrictEqual(['request-1', 'request-1']);
-  });
+  const doc = (await res.json()) as { errors: { id?: string }[] };
+  expect(doc.errors.map((error) => error.id)).toStrictEqual(['request-1', 'request-1']);
+});
 ```
 
 - [ ] **Step 2: Run the tests and see them fail**
@@ -1050,16 +1075,16 @@ replace the docblock above `export function createErrorHandler` with:
 replace the `claimed` statement with:
 
 ```ts
-    const claimed: ResolvedError | undefined =
-      options.resolve?.(err, c) ??
-      (err instanceof RequestInvalid ? { status: err.status, errors: err.errors } : undefined) ??
-      (err instanceof JsonApiError ? { status: err.status, errors: [toErrorObject(err)] } : undefined);
+const claimed: ResolvedError | undefined =
+  options.resolve?.(err, c) ??
+  (err instanceof RequestInvalid ? { status: err.status, errors: err.errors } : undefined) ??
+  (err instanceof JsonApiError ? { status: err.status, errors: [toErrorObject(err)] } : undefined);
 ```
 
 and replace `const doc = buildErrorDocument(resolved.errors.map(stamp));` with:
 
 ```ts
-    const doc = toErrorDocument(resolved.errors.map(stamp));
+const doc = toErrorDocument(resolved.errors.map(stamp));
 ```
 
 Replace the whole of `packages/server/src/index.ts`:
@@ -1110,7 +1135,6 @@ app.onError(
   }),
 );
 ```
-
 ````
 
 - [ ] **Step 5: Run the tests and typecheck, and see them pass**
@@ -1156,11 +1180,13 @@ and the stat lists paths under `packages/server/` only.
 ### Task 4: response - the root lists its names
 
 **Files:**
+
 - Modify: `packages/response/src/index.ts`
 - Modify: `packages/response/src/errors/to-error-document.ts` (delete the alias)
 - Modify: `packages/response/README.md:54-196` (sections "Errors", "A fronted service's failure", "Exports")
 
 **Interfaces:**
+
 - Consumes: every name from Tasks 1 and 2.
 - Produces: the root list below; no `buildErrorDocument`, no `JSON_API_VERSION`, no serializer
   functions or schema consts except `errorDocumentSchema`.
@@ -1170,7 +1196,6 @@ and the stat lists paths under `packages/server/` only.
 Delete these lines from the end of `packages/response/src/errors/to-error-document.ts`:
 
 ```ts
-
 /** @deprecated Use {@link toErrorDocument}. */
 export const buildErrorDocument = toErrorDocument;
 ```
@@ -1246,7 +1271,7 @@ export const academicsErrors = defineErrorMap([
     status: 409,
     title: 'Conflict',
     code: 'academics.class.full',
-    meta: (error) => ({ capacity: error.capacity }),   // `capacity` is typed off ClassFull
+    meta: (error) => ({ capacity: error.capacity }), // `capacity` is typed off ClassFull
   }),
 ]);
 ```
@@ -1277,7 +1302,7 @@ import { createErrorHandler } from '@zeroxsolutions/server';
 
 app.onError(
   createErrorHandler({
-    namespace: 'academics',   // every code THESE handlers mint carries it, so one surface has one vocabulary
+    namespace: 'academics', // every code THESE handlers mint carries it, so one surface has one vocabulary
     category: ['academics', 'http'],
     resolve: createDomainErrorResolver(academicsErrors),
   }),
@@ -1341,13 +1366,16 @@ export const PLACE_UPSTREAM_ERRORS = {
     // the return type is spelled: a callback in an object checked by `satisfies` alone is not a typed function
     // expression to @typescript-eslint/explicit-function-return-type
     meta: (upstream): Meta | undefined => {
-      const parsed = placeFullMetaSchema.safeParse(upstream);   // what the service promises, and nothing else
+      const parsed = placeFullMetaSchema.safeParse(upstream); // what the service promises, and nothing else
       return parsed.success ? parsed.data : undefined;
     },
   },
 } satisfies UpstreamErrorMap;
 
-export const translatePlaceUpstreamError = createUpstreamErrorTranslator(PLACE_UPSTREAM_ERRORS, PLACE_UPSTREAM_FALLBACK);
+export const translatePlaceUpstreamError = createUpstreamErrorTranslator(
+  PLACE_UPSTREAM_ERRORS,
+  PLACE_UPSTREAM_FALLBACK,
+);
 ```
 
 A route throws what the translator returns, so the one `onError` renders it like every other failure:
@@ -1417,7 +1445,6 @@ The document and resource-object schemas, the link and identifier primitives and
 functions are what `jsonApiResource` is built from, and the root does not publish them: a resource's own
 `document`, `collectionDocument`, `serialize` and `serializeMany` are the one way to declare and render a
 document.
-
 ````
 
 - [ ] **Step 4: Check the retired names and the ASCII rule**
@@ -1462,6 +1489,7 @@ Expected: the hook's gate prints `Successfully ran targets lint, typecheck, buil
 ### Task 5: jsonapi - both entries list their names, and `./client` is a folder
 
 **Files:**
+
 - Move: `packages/jsonapi/src/lib/deserialize/{deserialize.ts,deserialize.spec.ts,read-document.ts,read-document.spec.ts}` -> `packages/jsonapi/src/client/`
 - Move: `packages/jsonapi/src/lib/failure/{api-error.ts,api-error.spec.ts}` -> `packages/jsonapi/src/client/`
 - Delete: `packages/jsonapi/src/lib/deserialize/index.ts`, `packages/jsonapi/src/lib/failure/index.ts`, `packages/jsonapi/src/client.ts`
@@ -1471,6 +1499,7 @@ Expected: the hook's gate prints `Successfully ran targets lint, typecheck, buil
 - Modify: `packages/jsonapi/README.md:29`
 
 **Interfaces:**
+
 - Produces: root `negotiateJsonApi`; `./client` `deserializeDocument`, `readResource`,
   `readCollection`, `readRelated`, `ApiError`, and the types `Resource`, `Collection`, `ResourceOf`,
   `CollectionOf`.
@@ -1531,9 +1560,9 @@ In `packages/jsonapi/package.json`, replace the `./client` entry with:
 ```
 
 In `packages/jsonapi/README.md`, line 29, replace
-`` | `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, and `negotiateJsonApi` - the whole decision, ``
+``| `@zeroxsolutions/jsonapi` | services, gateway | `parseMediaType` / `isJsonApiWithDisallowedParams`, and `negotiateJsonApi` - the whole decision,``
 with
-`` | `@zeroxsolutions/jsonapi` | services, gateway | `negotiateJsonApi` - the whole decision, ``
+``| `@zeroxsolutions/jsonapi` | services, gateway | `negotiateJsonApi` - the whole decision,``
 leaving the rest of the row as it is.
 
 - [ ] **Step 4: Build clean and read both entries**
@@ -1627,6 +1656,7 @@ and three successful publishes. Record the three versions from the log; nothing 
 - [ ] **Step 5: Read the published tarballs**
 
 From the publish half of `$SCRATCH/release.log`, read each tarball's file listing:
+
 - response: holds `dist/errors/to-error-document.js`, and no `build-error-document`;
 - jsonapi: holds `dist/client/index.js`, and no `dist/client.js`, `dist/lib/deserialize` or `dist/lib/failure`;
 - server: holds `dist/request-invalid.js`.
@@ -1649,6 +1679,7 @@ Repository `/Users/tus/ZeroXSolutions/agent-plugins`, branch master, no hook. In
 below are the versions Task 6 printed.
 
 **Files:**
+
 - Modify: `plugins/gundam/skills/composing-a-hono-app/SKILL.md:130-142, 285-296, 330-409, 415`
 - Modify: `plugins/gundam/skills/writing-typescript/SKILL.md:336-364`
 - Modify: `plugins/gundam/skills/calling-another-service/SKILL.md:72-145`
@@ -1724,13 +1755,13 @@ Insert directly below `### The TypeScript form, not the class diagram`:
 **Whether a seam is a class is decided by the container and the dispatcher, before any pattern.** What
 goes into the container is `composing-a-hono-app`'s condition. Given that:
 
-| The seam is... | Its form |
-| --- | --- |
-| a port the container holds | an `I<Concern>` interface, because a fake takes its place in a test |
-| that port's implementation, constructed by the container | a class carrying `@injectable({ token })`, because the decorator attaches to a class |
-| a value an entrypoint hands the container with `useValue` | whatever satisfies the port - `@zeroxsolutions/cosmic`'s `systemClock: IClock` (`src/lib/clock.ts`) is an object literal |
-| a message the bus routes, or an error a map keys | a class - `MessageBus` finds a handler by `command.constructor` (`src/lib/message-bus.ts`), and `defineErrorMap` keys by constructor |
-| anything else a caller calls or passes | the form the table below gives |
+| The seam is...                                            | Its form                                                                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| a port the container holds                                | an `I<Concern>` interface, because a fake takes its place in a test                                                                  |
+| that port's implementation, constructed by the container  | a class carrying `@injectable({ token })`, because the decorator attaches to a class                                                 |
+| a value an entrypoint hands the container with `useValue` | whatever satisfies the port - `@zeroxsolutions/cosmic`'s `systemClock: IClock` (`src/lib/clock.ts`) is an object literal             |
+| a message the bus routes, or an error a map keys          | a class - `MessageBus` finds a handler by `command.constructor` (`src/lib/message-bus.ts`), and `defineErrorMap` keys by constructor |
+| anything else a caller calls or passes                    | the form the table below gives                                                                                                       |
 
 Injection does not make a dependency a class: Cosmic Python chapter 13 at `520d63a` ("Two types of
 dependencies") injects its unit of work as an abstract base class, and `send_mail` and `publish` as plain
@@ -1859,7 +1890,7 @@ export const <context>Errors = defineErrorMap([
 ]);
 ```
 
-Replace the paragraph `An entry is a plain \`[ErrorClass, meta]\` tuple. ...` through the line before the `QueryNotPermitted` fence with:
+Replace the paragraph `An entry is a plain \`[ErrorClass, meta]\` tuple. ...`through the line before the`QueryNotPermitted` fence with:
 
 ```md
 Every entry is `errorEntry(<Class>, { status, title, code })`, all three required, and `defineErrorMap`
@@ -1898,8 +1929,8 @@ Replace the fence under `### The spec derives the set from the barrel` with:
 ```ts
 // entrypoints/http/error-map.spec.ts
 const raisable = [...Object.values(<context>DomainErrors), ...TOOLKIT_ERRORS];
-expect(raisable.filter((E) => !<context>Errors.has(E))).toEqual([]);
-expect(raisable).toHaveLength(<context>Errors.size);   // an empty barrel passes the line above having checked nothing
+expect(raisable.filter((E) => !(<context>Errors.has(E)))).toEqual([]);
+expect(raisable).toHaveLength(<context>Errors.size); // an empty barrel passes the line above having checked nothing
 ```
 
 and add after the paragraph that follows it (`**Off the declaring barrel, never a maintained list** ...`):
@@ -1938,12 +1969,12 @@ Replace checklist line 334 with:
 
 - [ ] **Step 7: Check and commit**
 
-```bash
+````bash
 cd /Users/tus/ZeroXSolutions/agent-plugins/plugins/gundam/skills
 grep -rn 'toUpstreamError\|UpstreamErrorMeta\|\[ErrorClass, meta\]\|Object.create(E.prototype)\|hand-picked subset' . ; echo "retired: $?"
 grep -nP '[^\x00-\x7F]' composing-a-hono-app/SKILL.md writing-typescript/SKILL.md calling-another-service/SKILL.md composing-house-packages/SKILL.md releasing-a-library/SKILL.md; echo "ascii: $?"
 for f in composing-a-hono-app writing-typescript calling-another-service composing-house-packages releasing-a-library; do awk '/^```$/{c=NR} /^```[a-z]/ && NR==c+1 {print FILENAME": "NR}' "$f/SKILL.md"; done
-```
+````
 
 Expected: `retired: 1`, `ascii: 1`, and no adjacent-fence line printed.
 

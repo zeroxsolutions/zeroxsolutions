@@ -42,5 +42,10 @@
     "@cloudflare/workers-types": {
       "optional": true
     }
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
   }
 }

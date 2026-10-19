@@ -5,9 +5,10 @@ House libraries for the zeroxsolutions platform. Fourteen published packages, no
 ## Test runner and gate
 
 One runner: **vitest**, via `@nx/vitest`, the runner AffiTrack (the only consumer) also uses. Four
-gate targets - `lint typecheck build test` - in `.husky/pre-commit`. `typecheck` is the one that
-reads a spec file: the lib build excludes `*.spec.ts` and the runner's transpiler strips types
-without checking them, so without it a type error in a spec passes every check this repo runs.
+gate targets - `lint typecheck build test` - which the pull-request gate runs over the projects a
+change reaches; `.husky/pre-push` runs the first three and leaves `test` to it. `typecheck` is the
+one that reads a spec file: the lib build excludes `*.spec.ts` and the runner's transpiler strips
+types without checking them, so without it a type error in a spec passes every check this repo runs.
 
 Adding a project, two things `@nx/vitest:configuration` will not do for you:
 
@@ -34,7 +35,7 @@ in the tarball listing - it is the one place the orphans show.
 
 **`--dry-run` does not tell you which packages will publish.** It writes no version bump, so every
 project reports "skipped, vX already published" - which reads as "not in this release" and means
-only "the version file has not moved". Read the *versioning* half of its output instead.
+only "the version file has not moved". Read the _versioning_ half of its output instead.
 
 Two things widen a release past the package you changed, and the versioning half is where both show
 up:
@@ -45,7 +46,7 @@ up:
   carried `pnpm-lock.yaml` or this file made every package resolve a patch. Keep a `fix`/`feat`
   commit inside its package, or scope the release:
   `nx release patch --projects=@zeroxsolutions/<pkg>`.
-- **Scoping the release does not scope the *version* bump.** `--projects` limits what publishes, not
+- **Scoping the release does not scope the _version_ bump.** `--projects` limits what publishes, not
   what the fan-out versions and tags, so a scoped release can tag a dependent it never pushed to the
   registry - which is how `db@3.2.6` came to exist as a tag before it existed as a package. Read the
   versioning half, and publish anything it bumped: `nx release publish --projects=<the dependent>`.
@@ -67,10 +68,10 @@ that the breaking note beneath it belongs to the other package - a consumer upgr
 
 **Never move a version by hand, and that includes correcting one.** The tag is where `nx release`
 reads the current version from, so a `chore(release)` commit editing `version` publishes something it
-never recorded - and the cost lands on the *next* release rather than that one. `jsonapi@0.7.0` and
+never recorded - and the cost lands on the _next_ release rather than that one. `jsonapi@0.7.0` and
 `response@0.2.0` both shipped that way: the next release resolved jsonapi from its stale `@0.6.0` tag
 and would have written **0.6.1** over the published 0.7.0, on a change that never touched jsonapi.
 `--projects=` does not contain it, for the reason directly above. The repair is to record the missing
 tag at the commit that shipped that version (`git tag -a '@zeroxsolutions/<pkg>@X.Y.Z' <sha>`), and a
-package with *no* tag at all is the quieter half of the problem, not the safer one: versioning falls
+package with _no_ tag at all is the quieter half of the problem, not the safer one: versioning falls
 back to the manifest on disk and succeeds, so only the changelog fails and says so.

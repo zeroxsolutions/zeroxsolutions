@@ -26,12 +26,12 @@ must not break have to stay in one place: the escaping, the text twin and which 
 A new package, `@zeroxsolutions/template`, first published as `0.1.0`. It has three entries, and none
 of them imports a framework, a database, `@zeroxsolutions/cosmic` or anything of travel's.
 
-| Entry | Holds |
-| --- | --- |
-| `.` | the token grammar, interpolation and its html escape, redaction, display width |
-| `./email` | the block model, the email renderer and its three levels of customisation, the default theme and layout |
-| `./email/testing` | the conformance check a product runs against the renderer it composed |
-| `./sms` | the SMS render and its segment measure |
+| Entry             | Holds                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `.`               | the token grammar, interpolation and its html escape, redaction, display width                          |
+| `./email`         | the block model, the email renderer and its three levels of customisation, the default theme and layout |
+| `./email/testing` | the conformance check a product runs against the renderer it composed                                   |
+| `./sms`           | the SMS render and its segment measure                                                                  |
 
 `zod` is a peer at `^4.3.6`, as in `query`, `queue` and `server`, because a block definition's schemas are
 the product's zod values too. `get-east-asian-width` is a dependency, at the `1.6.0` travel pins today.
@@ -43,13 +43,13 @@ imports neither: a product composes a message here and hands it to them.
 
 Moved from travel with their specs, unchanged in behaviour:
 
-| Export | From travel |
-| --- | --- |
-| `VARIABLE_TOKEN`, `variableTokens`, `sameVariableTokens` | `lib/utils/variable-tokens.ts` |
+| Export                                                   | From travel                                                                                                 |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `VARIABLE_TOKEN`, `variableTokens`, `sameVariableTokens` | `lib/utils/variable-tokens.ts`                                                                              |
 | `interpolate(template, variables, arm)` and `escapeHtml` | `lib/utils/interpolate-variables.ts`, renamed: the package has no other interpolation to tell it apart from |
-| `redactVariables` | `lib/utils/redact-variables.ts` |
-| `displayWidth` | `lib/utils/display-width.ts` |
-| `VARIABLE_TYPES`, `VariableType` | `lib/constants/variable-type.ts` |
+| `redactVariables`                                        | `lib/utils/redact-variables.ts`                                                                             |
+| `displayWidth`                                           | `lib/utils/display-width.ts`                                                                                |
+| `VARIABLE_TYPES`, `VariableType`                         | `lib/constants/variable-type.ts`                                                                            |
 
 What stays in travel: the variable bounds (`MAX_VARIABLES`, the name and value lengths), which are its
 columns' sizes, and `VariableSet`, which is its aggregate's rule about declarations.
@@ -76,10 +76,10 @@ Each type is one definition, and the eight travel ships are the package's defaul
 ```ts
 interface BlockDefinition<Type extends string, Attributes, Content> {
   readonly type: Type;
-  readonly attributes: ZodType<Attributes>;  // strict: a key another type owns is refused
-  readonly content: ZodType<Content>;        // strict, for a write; render reads it leniently
+  readonly attributes: ZodType<Attributes>; // strict: a key another type owns is refused
+  readonly content: ZodType<Content>; // strict, for a write; render reads it leniently
   readonly holdsText: boolean;
-  readonly holdsLanes: boolean;              // true on `columns` alone, one level deep
+  readonly holdsLanes: boolean; // true on `columns` alone, one level deep
   /** The sentences a machine translation replaces, and how the translated ones go back. */
   translate(content: Content, translateOne: (sentence: string) => Promise<string>): Promise<Content>;
   render(block: EmailBlock<Type>, ctx: RenderContext): RenderedBlock;
@@ -90,12 +90,12 @@ interface BlockDefinition<Type extends string, Attributes, Content> {
 shapes and limits from `domain/block-content.ts`. Their attributes gain what the design's block
 attributes table names, every one optional, so a stored `{}` still parses:
 
-| Attribute | Values | On |
-| --- | --- | --- |
-| `align` | `left` `center` `right`, default `left` | paragraph, button, code, list, callout |
-| `spaceAfter` | `small` `medium` `large`, default `medium` | every type |
-| `width` | `inline` `full`, default `inline` | button |
-| `ratio` | as today: 2 to 4 weights of at most 12 | columns |
+| Attribute    | Values                                     | On                                     |
+| ------------ | ------------------------------------------ | -------------------------------------- |
+| `align`      | `left` `center` `right`, default `left`    | paragraph, button, code, list, callout |
+| `spaceAfter` | `small` `medium` `large`, default `medium` | every type                             |
+| `width`      | `inline` `full`, default `inline`          | button                                 |
+| `ratio`      | as today: 2 to 4 weights of at most 12     | columns                                |
 
 The definition's `render` decides colour, font, size and spacing inside a block. The design's table puts
 them out of a staff member's reach ("The shell owns them, and that is what keeps five templates looking
@@ -105,15 +105,15 @@ like one brand"), and a block definition is code a product owns, so they belong 
 
 ```ts
 const renderer = createEmailRenderer({
-  theme,                       // level 1, required
-  layout,                      // level 2, optional: the default layout otherwise
+  theme, // level 1, required
+  layout, // level 2, optional: the default layout otherwise
   blocks: { button, callout }, // level 2, optional: replaces the default for those types
-  extraBlocks: [itinerary],    // level 3, optional: types the defaults do not have
+  extraBlocks: [itinerary], // level 3, optional: types the defaults do not have
 });
 
 renderer.render({ blocks, subject, preheader, locale, variables, variableTypes, layoutProps });
 // -> { subject, preheader, html, text, problems }
-renderer.contentOf(type, content);       // the strict write check: the parsed value, or null where refused
+renderer.contentOf(type, content); // the strict write check: the parsed value, or null where refused
 renderer.attributesOf(type, value);
 renderer.translateContent(type, content, translateOne);
 ```
@@ -133,12 +133,15 @@ function the sender calls").
 ```ts
 interface EmailTheme {
   readonly colors: {
-    readonly background: string; readonly foreground: string;
-    readonly primary: string; readonly primaryForeground: string;
-    readonly muted: string; readonly mutedForeground: string;
+    readonly background: string;
+    readonly foreground: string;
+    readonly primary: string;
+    readonly primaryForeground: string;
+    readonly muted: string;
+    readonly mutedForeground: string;
     readonly border: string;
   };
-  readonly radius: number;                 // px
+  readonly radius: number; // px
   readonly font: { readonly family: string; readonly fallback: string };
 }
 ```
@@ -157,12 +160,12 @@ wrong content shape does not compile.
 
 ```ts
 type EmailLayout<Props> = (input: {
-  readonly body: RenderedBlock;            // the blocks, already rendered
+  readonly body: RenderedBlock; // the blocks, already rendered
   readonly subject: string;
   readonly preheader: string;
   readonly locale: string;
   readonly theme: EmailTheme;
-  readonly props: Props;                   // the product's own: a logo, footer lines
+  readonly props: Props; // the product's own: a logo, footer lines
 }) => { readonly html: string; readonly text: string };
 ```
 
@@ -194,14 +197,17 @@ A renderer, default or a product's, never sees a raw value:
 interface RenderContext {
   readonly theme: EmailTheme;
   readonly locale: string;
-  html(template: string): string;   // interpolated, the template's text and every value escaped
+  html(template: string): string; // interpolated, the template's text and every value escaped
   markup(template: string): string; // interpolated, the template's markup as written, every value escaped
-  text(template: string): string;   // interpolated, nothing escaped
+  text(template: string): string; // interpolated, nothing escaped
   href(template: string): RenderedBlock; // see below: escaped for the html arm, as is for the text arm
   lane(index: number): RenderedBlock; // a columns block's lane, rendered through the same renderer
 }
 
-interface RenderedBlock { readonly html: string; readonly text: string }
+interface RenderedBlock {
+  readonly html: string;
+  readonly text: string;
+}
 ```
 
 - **Escaping is the context's.** `ctx.html` is the way a block's text reaches the html arm, and it
@@ -233,14 +239,14 @@ interface RenderedBlock { readonly html: string; readonly text: string }
 
 The defaults are the `Mail` frame of `travel.pen`, written against the theme rather than its literals:
 
-| Part | Default |
-| --- | --- |
-| frame | `background` card, 1px `border`, `radius`, 16px padding, 10px gap, inside a 600px table |
-| logo | top left, a hosted PNG at 2x with its alt text (`props.logo`) |
-| body text | 14px `font`, `foreground` |
-| button | `primary` fill, `primaryForeground` 14px weight 500, `radius`, 32px high, 10px side padding, inline |
-| code | large and letter-spaced, as the design's `code` row says |
-| footer | a `border` rule, then each of `props.footer` as a 12px `mutedForeground` line, left |
+| Part      | Default                                                                                             |
+| --------- | --------------------------------------------------------------------------------------------------- |
+| frame     | `background` card, 1px `border`, `radius`, 16px padding, 10px gap, inside a 600px table             |
+| logo      | top left, a hosted PNG at 2x with its alt text (`props.logo`)                                       |
+| body text | 14px `font`, `foreground`                                                                           |
+| button    | `primary` fill, `primaryForeground` 14px weight 500, `radius`, 32px high, 10px side padding, inline |
+| code      | large and letter-spaced, as the design's `code` row says                                            |
+| footer    | a `border` rule, then each of `props.footer` as a 12px `mutedForeground` line, left                 |
 
 The footer's lines arrive in `layoutProps`, already in the send's locale. The account notice that
 `render-blocks.ts` keeps per locale in `SHELL_COPY` moves to the product. Wording staff should be able to
@@ -249,7 +255,7 @@ edit (travel#163) is then the product's data, and the engine renders whatever li
 ### `./email/testing`: the conformance check
 
 ```ts
-const failures = checkEmailRenderer(renderer, { layoutProps });   // [] when it conforms
+const failures = checkEmailRenderer(renderer, { layoutProps }); // [] when it conforms
 ```
 
 It renders every type the renderer knows, the defaults, the replaced ones and the extras, from fixture

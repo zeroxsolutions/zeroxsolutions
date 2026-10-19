@@ -321,7 +321,8 @@ export function numeric<Role extends ListRole = 'filter'>(options: {
         const read = Number(value);
         // Only the spelling `String` writes for the number reads, so `0x10`, `007` and `1e3` are absent, not 16, 7
         // and 1000.
-        if (String(read) !== value || !Number.isFinite(read) || (options.integer === true && !Number.isInteger(read))) return null;
+        if (String(read) !== value || !Number.isFinite(read) || (options.integer === true && !Number.isInteger(read)))
+          return null;
         return Math.min(options.max, Math.max(options.min, read));
       },
       serialize: String,

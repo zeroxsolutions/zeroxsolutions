@@ -1,4 +1,4 @@
-import type { AnySQLiteColumn, IndexBuilder} from 'drizzle-orm/sqlite-core';
+import type { AnySQLiteColumn, IndexBuilder } from 'drizzle-orm/sqlite-core';
 import { index, text } from 'drizzle-orm/sqlite-core';
 import { v7 as uuidv7 } from 'uuid';
 

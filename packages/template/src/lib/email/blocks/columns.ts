@@ -11,7 +11,10 @@ const attributes = z
   .object({ ratio: z.array(z.number().int().positive().max(COLUMN_WEIGHT_MAX)).min(2).max(MAX_LANES), spaceAfter })
   .strict();
 const content = z.object({}).strict();
-const lenientAttributes = z.object({ ratio: z.array(z.number().positive()).catch([]), spaceAfter: spaceAfter.catch(undefined) });
+const lenientAttributes = z.object({
+  ratio: z.array(z.number().positive()).catch([]),
+  spaceAfter: spaceAfter.catch(undefined),
+});
 
 /** Lanes side by side, the only block that holds other blocks, one level deep. */
 export const columns = defineBlock({

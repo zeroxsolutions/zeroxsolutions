@@ -154,8 +154,7 @@ export abstract class BaseRepository<
   TTable extends PgTable<TableConfig>,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
   TTableName extends keyof RelationalSchema<TSchema> = keyof RelationalSchema<TSchema>,
-> implements IBaseRepository<TTable, TSchema, TTableName>
-{
+> implements IBaseRepository<TTable, TSchema, TTableName> {
   /**
    * @param queryKey - the table's EXPORT name in the schema; omitted, a read that loads a relation throws
    * @param reads - the context's `READS`: each table's order as a relation, and its `virtual` names
@@ -441,8 +440,7 @@ export interface IBaseViewRepository<
 export abstract class BaseViewRepository<
   ViewTable extends PgMaterializedView,
   TSchema extends Record<string, unknown> = Record<string, unknown>,
-> implements IBaseViewRepository<ViewTable, TSchema>
-{
+> implements IBaseViewRepository<ViewTable, TSchema> {
   /** @param key - the columns of the view's unique index, appended to every order as a table's primary key is */
   constructor(
     protected db: PostgresJsDatabase<TSchema>,

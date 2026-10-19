@@ -132,14 +132,24 @@ describe('read', () => {
   });
 
   it('reads a static route whose pattern names a param, as its type says', () => {
-    const pinned = defineSearch(createStaticRoute('/trips/:tripId', () => '/trips/trip_1'), { q: text({ max: 20 }) });
+    const pinned = defineSearch(
+      createStaticRoute('/trips/:tripId', () => '/trips/trip_1'),
+      { q: text({ max: 20 }) },
+    );
 
-    expect(pinned.read('?q=hoi')).toEqual({ state: { q: 'hoi' }, canonicalHref: '/trips/trip_1?q=hoi', repeated: false });
+    expect(pinned.read('?q=hoi')).toEqual({
+      state: { q: 'hoi' },
+      canonicalHref: '/trips/trip_1?q=hoi',
+      repeated: false,
+    });
   });
 
   it('reads a dynamic route whose builder takes its params with a default, as its type says', () => {
     const current = defineSearch(
-      createDynamicRoute<{ tripId: string }>('/trips/:tripId', ({ tripId } = { tripId: 'current' }) => `/trips/${tripId}`),
+      createDynamicRoute<{ tripId: string }>(
+        '/trips/:tripId',
+        ({ tripId } = { tripId: 'current' }) => `/trips/${tripId}`,
+      ),
       { q: text({ max: 20 }) },
     );
 
@@ -170,21 +180,38 @@ describe('read', () => {
 });
 
 describe('a number key', () => {
-  const priced = defineSearch(createStaticRoute('/priced', () => '/priced'), {
-    price: numeric({ min: -1e30, max: 1e30 }),
-  });
+  const priced = defineSearch(
+    createStaticRoute('/priced', () => '/priced'),
+    {
+      price: numeric({ min: -1e30, max: 1e30 }),
+    },
+  );
   const priceOf = (value: string): number | null => priced.read(`?price=${encodeURIComponent(value)}`).state.price;
 
   it.each(['5', '-5', '2.5', '1e-7', '1e+21'])('reads %s, a spelling String writes', (value) => {
     expect(priceOf(value)).toBe(Number(value));
   });
 
-  it.each(['0x10', '0b1', '1e3', '1e+5', '1E5', '007', '1.50', '-0', '+5', '.5', '5.', ' 5', '5 ', '', 'Infinity', 'NaN'])(
-    'reads %s, a spelling String never writes, as absent',
-    (value) => {
-      expect(priceOf(value)).toBeNull();
-    },
-  );
+  it.each([
+    '0x10',
+    '0b1',
+    '1e3',
+    '1e+5',
+    '1E5',
+    '007',
+    '1.50',
+    '-0',
+    '+5',
+    '.5',
+    '5.',
+    ' 5',
+    '5 ',
+    '',
+    'Infinity',
+    'NaN',
+  ])('reads %s, a spelling String never writes, as absent', (value) => {
+    expect(priceOf(value)).toBeNull();
+  });
 
   it('reads back a value it writes in exponent form', () => {
     const { state } = priced.read('?price=1e%2B21');

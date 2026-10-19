@@ -51,7 +51,12 @@ describe('the collection document', () => {
 describe('a declared relationship types the document', () => {
   const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
   const members = jsonApiResource('members', z.object({ role: z.string() }), {
-    relationships: { org: toOne(() => orgs, (row) => row.org) },
+    relationships: {
+      org: toOne(
+        () => orgs,
+        (row) => row.org,
+      ),
+    },
   });
 
   it('pins the linkage to the related type', () => {
@@ -93,10 +98,20 @@ describe('two resources naming each other', () => {
   // side of the pair carries an explicit type, because tsc infers neither from the other (TS7022).
   const classAttributes = z.object({ name: z.string() });
   const classes: JsonApiResource<typeof classAttributes> = jsonApiResource('classes', classAttributes, {
-    relationships: { subject: toOne(() => subjects, (row) => row.subject) },
+    relationships: {
+      subject: toOne(
+        () => subjects,
+        (row) => row.subject,
+      ),
+    },
   });
   const subjects = jsonApiResource('subjects', z.object({ title: z.string() }), {
-    relationships: { classes: toMany(() => classes, (row) => row.classes) },
+    relationships: {
+      classes: toMany(
+        () => classes,
+        (row) => row.classes,
+      ),
+    },
   });
 
   it('walks the cycle once and admits either type under included', () => {
@@ -115,7 +130,12 @@ describe('the document schemas read the standard as written', () => {
   const one = { type: 'students', id: 's1', attributes: { displayName: 'A', gradeLevel: 1 } };
   const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
   const withRelationship = jsonApiResource('members', z.object({ name: z.string() }), {
-    relationships: { org: toOne(() => orgs, (row) => row.org) },
+    relationships: {
+      org: toOne(
+        () => orgs,
+        (row) => row.org,
+      ),
+    },
   });
   const memberRow = { type: 'members', id: 'm1', attributes: { name: 'A' } };
 
@@ -145,8 +165,6 @@ describe('the document schemas read the standard as written', () => {
   });
 
   it('refuses a relationship object that carries none of links, data and meta', () => {
-    expect(withRelationship.resourceObject.safeParse({ ...memberRow, relationships: { org: {} } }).success).toBe(
-      false,
-    );
+    expect(withRelationship.resourceObject.safeParse({ ...memberRow, relationships: { org: {} } }).success).toBe(false);
   });
 });

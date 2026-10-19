@@ -158,7 +158,7 @@ describe('parseCollectionQuery', () => {
       // The standard permits a custom family; this package declares none. `@ts-expect-error` is the assertion - it
       // fails the gate if the option comes back, and the message must name `myFlag[x]` or any refusal would pass.
       // @ts-expect-error - a permit-list cannot name a custom family
-            expect(() => parseCollectionQuery({ 'myFlag[x]': '1' }, { customFamilies: ['myFlag'] })).toThrow(/myFlag\[x\]/u);
+      expect(() => parseCollectionQuery({ 'myFlag[x]': '1' }, { customFamilies: ['myFlag'] })).toThrow(/myFlag\[x\]/u);
     });
   });
 
@@ -359,10 +359,8 @@ describe('parseCollectionQuery', () => {
 
     it('never splits the long form', () => {
       expect(
-        parseCollectionQuery(
-          { 'filter[f0][condition][path]': 'name', 'filter[f0][condition][value]': 'a,b' },
-          listed,
-        ).filter,
+        parseCollectionQuery({ 'filter[f0][condition][path]': 'name', 'filter[f0][condition][value]': 'a,b' }, listed)
+          .filter,
       ).toEqual([{ field: 'name', operator: 'equals', value: 'a,b' }]);
     });
 

@@ -63,8 +63,9 @@ describe('permitsFor', () => {
   });
 
   it('carries requires on the entry and answers sort requirements beside the names', () => {
-    expect(p.filter('costs.entry.amount', ['lte'], { requires: ['costs.entry.currency'] })['costs.entry.amount'].requires)
-      .toEqual(['costs.entry.currency']);
+    expect(
+      p.filter('costs.entry.amount', ['lte'], { requires: ['costs.entry.currency'] })['costs.entry.amount'].requires,
+    ).toEqual(['costs.entry.currency']);
     expect(p.sort(['name', { path: 'costs.entry.amount', requires: ['costs.entry.currency'] }])).toEqual({
       sortable: ['name', 'costs.entry.amount'],
       sortRequires: { 'costs.entry.amount': ['costs.entry.currency'] },
@@ -81,7 +82,9 @@ describe('permitsFor', () => {
   });
 
   it('refuses a filter on a value no text can spell, at declaration', () => {
-    const p = permitsFor(z.object({ at: z.date(), big: z.bigint(), mark: z.symbol(), label: z.union([z.string(), z.null()]) }));
+    const p = permitsFor(
+      z.object({ at: z.date(), big: z.bigint(), mark: z.symbol(), label: z.union([z.string(), z.null()]) }),
+    );
     expect(() => p.filter('at', ['equals'])).toThrow('"at"');
     expect(() => p.filter('big', ['equals'])).toThrow('"big"');
     expect(() => p.filter('mark', ['equals'])).toThrow('"mark"');
@@ -98,7 +101,9 @@ describe('permitsFor', () => {
   it('reads a path past three segments where the declaration raises the depth', () => {
     const appeal = z.object({ review: z.object({ attributes: z.object({ rank: z.number() }) }) });
     const deep = permitsFor(z.object({ appeal }), { depth: 4 });
-    expect(deep.filter('appeal.review.attributes.rank', ['lte'])['appeal.review.attributes.rank'].type.parse('2')).toBe(2);
+    expect(deep.filter('appeal.review.attributes.rank', ['lte'])['appeal.review.attributes.rank'].type.parse('2')).toBe(
+      2,
+    );
     expect(deep.sort(['appeal.review.attributes.rank']).sortable).toEqual(['appeal.review.attributes.rank']);
   });
 });

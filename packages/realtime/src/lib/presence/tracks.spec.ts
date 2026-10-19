@@ -1,6 +1,13 @@
 import type { LocalTrack, Participant, RemoteTrack } from '../protocol/index.js';
 import type { PresenceConnection } from './types.js';
-import { existingTracksDispatches, publishDispatches, publishedTracksOf, recordPublishedTracks, renegotiateDispatches, subscribeDispatches } from './tracks.js';
+import {
+  existingTracksDispatches,
+  publishDispatches,
+  publishedTracksOf,
+  recordPublishedTracks,
+  renegotiateDispatches,
+  subscribeDispatches,
+} from './tracks.js';
 
 const participant = (userId: string): Participant => ({
   userId,

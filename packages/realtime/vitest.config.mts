@@ -12,7 +12,7 @@ const WORKERD_SPECS = 'src/**/*.workerd.spec.ts';
 const SFU_LATENCY_MS = 25;
 
 export default defineConfig(() => ({
-  root: __dirname,
+  root: import.meta.dirname,
   cacheDir: '../../node_modules/.vite/packages/realtime',
   test: {
     watch: false,

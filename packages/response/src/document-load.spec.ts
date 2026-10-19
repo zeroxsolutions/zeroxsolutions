@@ -37,30 +37,47 @@ const places = jsonApiResource('places', z.object({ name: z.string(), province: 
 
 const trips = jsonApiResource('trips', z.object({ title: z.string() }), {
   relationships: {
-    place: toOne(() => places, (row) => row.placeId, {
-      load: (ids, context: TripContext) => context.places.byIds(ids),
-    }),
+    place: toOne(
+      () => places,
+      (row) => row.placeId,
+      {
+        load: (ids, context: TripContext) => context.places.byIds(ids),
+      },
+    ),
   },
 });
 
 const guides = jsonApiResource('guides', z.object({ name: z.string() }), {
   relationships: {
-    places: toMany(() => places, (row) => row.placeIds, {
-      load: (ids, context: TripContext) => context.places.byIds(ids),
-    }),
+    places: toMany(
+      () => places,
+      (row) => row.placeIds,
+      {
+        load: (ids, context: TripContext) => context.places.byIds(ids),
+      },
+    ),
   },
 });
 
 const days = jsonApiResource('days', z.object({ date: z.string() }), {
   relationships: {
-    place: toOne(() => places, (row) => row.placeId, {
-      load: (ids, context: TripContext) => context.places.byIds(ids),
-    }),
+    place: toOne(
+      () => places,
+      (row) => row.placeId,
+      {
+        load: (ids, context: TripContext) => context.places.byIds(ids),
+      },
+    ),
   },
 });
 
 const itineraries = jsonApiResource('itineraries', z.object({ title: z.string() }), {
-  relationships: { days: toMany(() => days, (row) => row.days) },
+  relationships: {
+    days: toMany(
+      () => days,
+      (row) => row.days,
+    ),
+  },
 });
 
 const trip = (id: string, placeId: string): Row => ({ id, title: 'Central coast', placeId });
@@ -86,9 +103,13 @@ describe('a relationship whose rows another service holds', () => {
   it('asks its loader for nothing when the request includes another relationship', async () => {
     const reader = placeReader(...PLACES);
 
-    await itineraries.serialize({ id: 'it_1', title: 'North', days: [] }, { include: ['days'] }, {
-      places: reader,
-    });
+    await itineraries.serialize(
+      { id: 'it_1', title: 'North', days: [] },
+      { include: ['days'] },
+      {
+        places: reader,
+      },
+    );
 
     expect(reader.calls).toEqual([]);
   });
@@ -126,9 +147,13 @@ describe('a relationship whose rows another service holds', () => {
 
   it('keeps the identifier of a child the loader did not answer', async () => {
     // The row this caller may not see is the other service's answer; the key the trip carries is still a fact.
-    const doc = await trips.serialize(trip('tr_1', 'pl_9'), { include: ['place'] }, {
-      places: placeReader(...PLACES),
-    });
+    const doc = await trips.serialize(
+      trip('tr_1', 'pl_9'),
+      { include: ['place'] },
+      {
+        places: placeReader(...PLACES),
+      },
+    );
 
     expect(linkageOf(doc, 'place')).toEqual({ type: 'places', id: 'pl_9' });
   });
@@ -146,9 +171,13 @@ describe('a relationship whose rows another service holds', () => {
   });
 
   it('publishes no relationship where the row carries no key', async () => {
-    const doc = await trips.serialize({ id: 'tr_1', title: 'Central coast', placeId: null }, { include: ['place'] }, {
-      places: placeReader(...PLACES),
-    });
+    const doc = await trips.serialize(
+      { id: 'tr_1', title: 'Central coast', placeId: null },
+      { include: ['place'] },
+      {
+        places: placeReader(...PLACES),
+      },
+    );
 
     expect(linkageOf(doc, 'place')).toBeNull();
   });
@@ -222,9 +251,13 @@ describe('a relationship whose rows another service holds', () => {
     // Its own resource, because the serializers a resource keeps are what this case is about.
     const stays = jsonApiResource('stays', z.object({ title: z.string() }), {
       relationships: {
-        place: toOne(() => places, (row) => row.placeId, {
-          load: (ids, context: TripContext) => context.places.byIds(ids),
-        }),
+        place: toOne(
+          () => places,
+          (row) => row.placeId,
+          {
+            load: (ids, context: TripContext) => context.places.byIds(ids),
+          },
+        ),
       },
     });
     const shape = { include: ['place'] };
@@ -266,7 +299,11 @@ describe('a relationship whose rows another service holds', () => {
     const loadBadPlace: RelationshipLoader<TripContext> = async () => [{ id: 5 } as never];
     const tripsWithBadLoad = jsonApiResource('trips', z.object({ title: z.string() }), {
       relationships: {
-        place: toOne(() => places, (row) => row.placeId, { load: loadBadPlace }),
+        place: toOne(
+          () => places,
+          (row) => row.placeId,
+          { load: loadBadPlace },
+        ),
       },
     });
 

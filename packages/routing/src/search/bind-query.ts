@@ -110,9 +110,7 @@ type SizeOf<Keys extends SearchKeys> = {
 type EachAtMost<Sizes extends number, Max extends number> = Sizes extends number ? AtMost<Sizes, Max> : never;
 
 /** The cap a size is held to: `P`'s own `maxLimit`, or the parser's default where `P` names none. */
-type LimitOf<P> = 'maxLimit' extends keyof P
-  ? Exclude<P['maxLimit' & keyof P], undefined>
-  : typeof DEFAULT_MAX_LIMIT;
+type LimitOf<P> = 'maxLimit' extends keyof P ? Exclude<P['maxLimit' & keyof P], undefined> : typeof DEFAULT_MAX_LIMIT;
 
 /**
  * `unknown` where every offered size fits the literal cap `LimitOf<P>` names, and a named error where one does not. A

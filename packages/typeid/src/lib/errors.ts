@@ -16,9 +16,7 @@ export class TypeIdPrefixMismatch extends Error {
     readonly actual: string,
     readonly value: string,
   ) {
-    super(
-      `TypeID prefix mismatch: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`,
-    );
+    super(`TypeID prefix mismatch: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
     this.name = 'TypeIdPrefixMismatch';
   }
 }

@@ -84,7 +84,26 @@ const routed: In = built;
 
 describe('the schema input', () => {
   it('costs nothing at runtime', () => {
-    void [schema, ok, noEquals, typo, badValue, badSort, badType, routed, derivedSchema, derivedOk, derivedBadValue, brandedSchema, brandedOk, sortOnly, noLongForm, permitsWithInOnly, inOnly, gtOnlyRefused];
+    void [
+      schema,
+      ok,
+      noEquals,
+      typo,
+      badValue,
+      badSort,
+      badType,
+      routed,
+      derivedSchema,
+      derivedOk,
+      derivedBadValue,
+      brandedSchema,
+      brandedOk,
+      sortOnly,
+      noLongForm,
+      permitsWithInOnly,
+      inOnly,
+      gtOnlyRefused,
+    ];
     expect(true).toBe(true);
   });
 
