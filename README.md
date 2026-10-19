@@ -55,7 +55,7 @@ every task through Nx rather than a tool binary, and address a project by its sc
 
 ```bash
 pnpm install
-pnpm nx run-many -t lint typecheck build test          # the gate the pre-commit hook runs
+pnpm nx run-many -t lint typecheck build test          # the targets the pull-request gate runs
 pnpm nx run-many -t lint typecheck build test -p @zeroxsolutions/jsonapi
 pnpm nx graph
 ```
