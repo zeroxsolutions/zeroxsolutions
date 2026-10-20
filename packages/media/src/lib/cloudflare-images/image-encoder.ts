@@ -49,10 +49,13 @@ export class CloudflareImageEncoder implements IImageEncoder {
     if (longest > options.maxSide) throw new ImageDimensionsExceeded({ limit: options.maxSide, length: longest });
 
     const { fit, width, height } = options.resize;
-    const result = await throughBinding(() =>
-      this.binding.input(streamOf(bytes)).transform({ fit, width, height }).output({ format: options.format }),
-    );
-    const encoded = new Uint8Array(await result.response().arrayBuffer());
+    const encoded = await throughBinding(async () => {
+      const result = await this.binding
+        .input(streamOf(bytes))
+        .transform({ fit, width, height })
+        .output({ format: options.format });
+      return new Uint8Array(await result.response().arrayBuffer());
+    });
 
     // Measured off the output rather than computed from the input, so the size is the one the binding wrote,
     // however it rounded.

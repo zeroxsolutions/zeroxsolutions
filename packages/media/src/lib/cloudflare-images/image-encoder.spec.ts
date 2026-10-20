@@ -74,6 +74,25 @@ describe('CloudflareImageEncoder over a binding that fails in ways the offline o
     expect(refusal).toMatchObject({ cause: error });
   });
 
+  it('raises ImageEncodingFailed when reading the written body fails, with that error as its cause', async () => {
+    const dropped = new Error('stream dropped');
+    const chain = {
+      transform: (): typeof chain => chain,
+      output: async (): Promise<{ response: () => Response }> => ({
+        response: (): Response => ({ arrayBuffer: () => Promise.reject(dropped) }) as unknown as Response,
+      }),
+    } as { transform(): unknown; output(): Promise<{ response: () => Response }> };
+    const binding: Partial<ImagesBinding> = {
+      info: async () => ({ format: 'image/jpeg', fileSize: 1, width: 4, height: 3 }),
+      input: () => chain as unknown as ImageTransformer,
+    };
+
+    const refusal = await rejectionOf(encoderOver(binding).encode(Uint8Array.of(1), PHOTO));
+
+    expect(refusal).toBeInstanceOf(ImageEncodingFailed);
+    expect(refusal).toMatchObject({ cause: dropped });
+  });
+
   it('raises ImageEncodingFailed when the output answers no size', async () => {
     const refusal = await rejectionOf(
       encoderOver(bindingWriting({ format: 'image/svg+xml' })).encode(Uint8Array.of(1), PHOTO),

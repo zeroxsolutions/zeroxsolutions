@@ -19,6 +19,11 @@ export interface VideoPlayback {
 /** The caller's policy for one upload. Every field is the caller's to state. */
 export interface CreateVideoUploadOptions {
   readonly maxDurationSeconds: number;
+  /**
+   * The most bytes the caller takes. A host holds an upload to it only as far as its upload kind allows, so
+   * the caller checks `VideoInspection.bytes` once the video is ready; Stream's direct upload holds it to 200 MB
+   * and no lower.
+   */
   readonly maxBytes: number;
   /** When the upload URL stops taking a file. */
   readonly expiresAt: Date;
