@@ -1,7 +1,7 @@
 import type { ClientCollectionQuery } from './client-query.js';
 import type { PermittedCollectionQuery, RenderableCollectionQuery } from './collection-query.js';
 import type { FilterTree, FilterTreeGroup } from './filter.js';
-import type { ResourceQueryPermits } from './query-permits.js';
+import type { CollectionQueryPermits } from './query-permits.js';
 
 /** A condition as far as rendering cares: a field, an operator, and whatever value it carries. */
 interface RenderableCondition {
@@ -125,9 +125,9 @@ export function renderQueryParams(query: RenderableCollectionQuery<unknown>): Re
  * field, operator or value compiles.
  */
 export function renderCollectionQuery<P>(query: ClientCollectionQuery<P>): Record<string, string>;
-export function renderCollectionQuery<P extends ResourceQueryPermits, L = unknown>(
+export function renderCollectionQuery<P extends CollectionQueryPermits, L = unknown>(
   // A `P` left to inference falls back to the wide constraint, under which this shape takes any name as text.
-  query: ResourceQueryPermits extends P ? never : PermittedCollectionQuery<L, P>,
+  query: CollectionQueryPermits extends P ? never : PermittedCollectionQuery<L, P>,
 ): Record<string, string>;
 export function renderCollectionQuery(query: object): Record<string, string> {
   // Both overloads are conditional types over an unresolved `P`, which the checker cannot show to be renderable.

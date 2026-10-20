@@ -1,5 +1,5 @@
 import type { FilterTree } from './filter.js';
-import type { ResourceQueryPermits } from './query-permits.js';
+import type { CollectionQueryPermits, ResourceQueryPermits } from './query-permits.js';
 
 /** A single sort instruction. */
 export interface SortField {
@@ -68,7 +68,7 @@ export interface PermittedResourceQuery<P extends ResourceQueryPermits> {
 }
 
 /** A collection query holding only what `P` names in the two document families, its page, order and filter as guarded. */
-export type PermittedCollectionQuery<FilterItem, P extends ResourceQueryPermits> = Omit<
+export type PermittedCollectionQuery<FilterItem, P extends CollectionQueryPermits> = Omit<
   GuardedCollectionQuery<FilterItem>,
   'fields' | 'include'
 > &
