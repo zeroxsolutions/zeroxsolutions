@@ -74,8 +74,10 @@ interface Walk {
 }
 
 /**
- * One level of the read: its fieldset's columns, the linkage of each relationship it names, each facet under its own
- * table's fieldset, each included relation under its own type's fieldset, and what its computed attributes need.
+ * One level of the read: its fieldset's columns, the linkage of each relationship it names, each facet as a level of
+ * its own type, each included relation under its own type's fieldset, and what its computed attributes need.
+ *
+ * @param facetsLeft - the types the facets leading to this level left, which a facet of it may not return to
  */
 function levelOf(
   walk: Walk,
@@ -83,6 +85,7 @@ function levelOf(
   relations: Readonly<Record<string, RelationTarget>>,
   include: IncludeTree,
   path: string,
+  facetsLeft: ReadonlySet<string> = new Set(),
 ): ReadOf {
   const level: ReadOf = {};
   const fieldset = walk.fields[type];
@@ -94,12 +97,23 @@ function levelOf(
       const target = Object.hasOwn(relations, name) ? relations[name] : undefined;
       if (!target) continue;
       level.relations ??= {};
-      const facetColumns = walk.fields[target.type];
-      level.relations[name] = facets.has(name)
-        ? facetColumns === undefined
-          ? {}
-          : { columns: [...facetColumns] }
-        : { columns: [...target.primaryKey] };
+      if (!facets.has(name)) {
+        level.relations[name] = { columns: [...target.primaryKey] };
+        continue;
+      }
+      // A facet's relations come back to the type it left, so a facet chain declared in a circle would never end.
+      if (facetsLeft.has(target.type) || target.type === type) {
+        throw new Error(`"${path}${name}" is a facet leading back to "${target.type}", which a facet above it left.`);
+      }
+      // A facet publishes no id, so its level holds only what its own type's fieldset names, its facets included.
+      level.relations[name] = levelOf(
+        walk,
+        target.type,
+        target.relations,
+        {},
+        `${path}${name}.`,
+        new Set([...facetsLeft, type]),
+      );
     }
   }
 
@@ -129,7 +143,7 @@ function levelOf(
  * | `fields[<type>]` naming columns | those columns in `read` |
  * | a relationship in a fieldset, not included | that relation in `read` with its primary key alone, the linkage it publishes |
  * | an `include` path | every relation on it in `read`, each under its own type's fieldset and its primary key |
- * | a facet in a fieldset | that relation in `read` with exactly the columns its own type's fieldset names |
+ * | a facet in a fieldset | that relation in `read` with exactly the columns its own type's fieldset names, and each facet of that type the fieldset names, the same way |
  * | `filter`, `sort`, `offset`, `limit` | `filter`, `orderBy`, `offset` and `limit`, unchanged |
  *
  * Each computed attribute the permits map to a read loads that read on every query, whatever fieldset was sent.

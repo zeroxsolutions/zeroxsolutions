@@ -95,9 +95,12 @@ A read-one query answers `{ read }` alone. The permits name the `type` the read 
 | -------------------------------------------- | ------------------------------------------------------------------------------ |
 | a column in the type's fieldset              | that column                                                                    |
 | a relationship in the fieldset, not included | the related row's primary key, which is the linkage its relationship publishes |
-| a facet (`facets`) in the fieldset           | that relation under its own type's fieldset, exactly                           |
+| a facet (`facets`) in the fieldset           | that relation under its own type's fieldset, exactly, its facets read the same |
 | an `include` path                            | every relation on it, each under its type's fieldset and its primary key       |
 | a computed name given a `ComputedRead`       | the columns and relations it names, whatever the fieldset asked                |
+
+A facet's type may declare facets of its own, such as a step's texts under a revision's steps; each loads where its
+parent facet's fieldset names it. A chain of facets leading back to a type it left throws, since it would never end.
 
 The filter, the order and the page window pass through unchanged. The package depends on `@zeroxsolutions/query`
 alone: the read names are strings, and `@zeroxsolutions/db` refuses one its table does not hold with `UnknownReadName`.
