@@ -18,6 +18,7 @@ describe.skipIf(!VIDEO_HOST_ACCOUNT_ID || !VIDEO_HOST_API_TOKEN)('Cloudflare Str
 
     const { videoUid } = await host.createUpload({
       maxDurationSeconds: 60,
+      access: 'signed',
       maxBytes: 200 * 1024 * 1024,
       expiresAt: new Date(Date.now() + 30 * 60 * 1000),
       meta: { accountId: 'live-spec', uploadId: 'live-spec' },

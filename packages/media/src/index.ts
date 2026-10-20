@@ -10,5 +10,12 @@ export type {
 } from './lib/image-encoder/port.js';
 export type { IImageStore, StoredImage } from './lib/image-store/port.js';
 export { VideoHostFailed, VideoHostUnavailable } from './lib/video-host/errors.js';
-export type { CreateVideoUploadOptions, IVideoHost, VideoInspection, VideoPlayback } from './lib/video-host/port.js';
+export type {
+  CreateVideoUploadOptions,
+  IVideoHost,
+  VideoAccess,
+  VideoInspection,
+  VideoPlayback,
+  VideoPlaybackOptions,
+} from './lib/video-host/port.js';
 export { UnconfiguredVideoHost } from './lib/video-host/unconfigured-video-host.js';

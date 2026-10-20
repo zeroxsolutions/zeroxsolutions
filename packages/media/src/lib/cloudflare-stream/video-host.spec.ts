@@ -79,6 +79,7 @@ describe('the Cloudflare Stream video host', () => {
 
     await new CloudflareStreamVideoHost(withoutBase, clock, fetcher).createUpload({
       maxDurationSeconds: 60,
+      access: 'signed',
       maxBytes: 200 * 1024 * 1024,
       expiresAt: NOW,
       meta: { uploadId: 'upload-1' },
@@ -99,6 +100,7 @@ describe('the Cloudflare Stream video host', () => {
 
     const upload = await host.createUpload({
       maxDurationSeconds: 60,
+      access: 'signed',
       maxBytes: 200 * 1024 * 1024,
       expiresAt,
       meta: { accountId: 'account-1', uploadId: 'upload-1' },
@@ -134,6 +136,7 @@ describe('the Cloudflare Stream video host', () => {
     try {
       const upload = await new CloudflareStreamVideoHost(CONFIG, clock).createUpload({
         maxDurationSeconds: 60,
+        access: 'signed',
         maxBytes: 200 * 1024 * 1024,
         expiresAt: new Date(NOW.getTime() + 30 * 60 * 1000),
         meta: { accountId: 'account-1', uploadId: 'upload-1' },
@@ -152,6 +155,7 @@ describe('the Cloudflare Stream video host', () => {
     await expect(
       host.createUpload({
         maxDurationSeconds: 60,
+        access: 'signed',
         maxBytes: 201 * 1024 * 1024,
         expiresAt: NOW,
         meta: { accountId: 'a', uploadId: 'upload-1' },
@@ -232,12 +236,47 @@ describe('the Cloudflare Stream video host', () => {
     );
   });
 
+  it('asks for an upload anyone may play when the caller says public', async () => {
+    const { fetcher, requests } = recordingFetch(
+      envelope({ uid: 'uid-1', uploadURL: 'https://upload.videodelivery.net/x' }),
+    );
+
+    await new CloudflareStreamVideoHost(CONFIG, clock, fetcher).createUpload({
+      maxDurationSeconds: 60,
+      access: 'public',
+      maxBytes: 200 * 1024 * 1024,
+      expiresAt: NOW,
+      meta: { uploadId: 'upload-1' },
+    });
+
+    expect(requests[0]?.body).toMatchObject({ requireSignedURLs: false });
+  });
+
+  it('answers a public video by its plain addresses, with no token, no expiry and no request', async () => {
+    const { fetcher, requests } = recordingFetch();
+    const host = new CloudflareStreamVideoHost(CONFIG, clock, fetcher);
+
+    expect(await host.playback('uid-1', { access: 'public' })).toEqual({
+      access: 'public',
+      manifestUrl: 'https://customer-abc.cloudflarestream.com/uid-1/manifest/video.m3u8',
+      posterUrl: 'https://customer-abc.cloudflarestream.com/uid-1/thumbnails/thumbnail.jpg',
+    });
+    expect(requests).toEqual([]);
+  });
+
+  it('answers unavailable for public playback with no playback host', async () => {
+    const { customerSubdomain: _customerSubdomain, ...withoutHost } = CONFIG;
+    const host = new CloudflareStreamVideoHost(withoutHost, clock, recordingFetch().fetcher);
+
+    await expect(host.playback('uid-1', { access: 'public' })).rejects.toBeInstanceOf(VideoHostUnavailable);
+  });
+
   it('signs a playback token locally with RS256, the key id, the uid and the expiry, and builds both addresses', async () => {
     const { encoded, publicKey } = signingKey();
     const { fetcher, requests } = recordingFetch();
     const host = new CloudflareStreamVideoHost({ ...CONFIG, signingKey: encoded }, clock, fetcher);
 
-    const playback = await host.playback('uid-1', { expiresInSeconds: 3600 });
+    const playback = await host.playback('uid-1', { access: 'signed', expiresInSeconds: 3600 });
 
     expect(requests).toEqual([]);
     const match = /^https:\/\/customer-abc\.cloudflarestream\.com\/([^/]+)\/manifest\/video\.m3u8$/.exec(
@@ -246,7 +285,7 @@ describe('the Cloudflare Stream video host', () => {
     expect(match).not.toBeNull();
     const token = match?.[1] ?? '';
     expect(playback.posterUrl).toBe(`https://customer-abc.cloudflarestream.com/${token}/thumbnails/thumbnail.jpg`);
-    expect(playback.expiresAt).toEqual(new Date(NOW.getTime() + 3600 * 1000));
+    expect(playback).toMatchObject({ access: 'signed', expiresAt: new Date(NOW.getTime() + 3600 * 1000) });
 
     const [header, payload, signature] = token.split('.');
     expect(JSON.parse(Buffer.from(header ?? '', 'base64url').toString())).toEqual({ alg: 'RS256', kid: 'key-1' });
@@ -272,7 +311,7 @@ describe('the Cloudflare Stream video host', () => {
       recordingFetch().fetcher,
     );
 
-    expect((await host.playback('uid-1', { expiresInSeconds: 60 })).manifestUrl).toMatch(
+    expect((await host.playback('uid-1', { access: 'signed', expiresInSeconds: 60 })).manifestUrl).toMatch(
       /^http:\/\/127\.0\.0\.1:9999\/[^/]+\/manifest\/video\.m3u8$/,
     );
   });
@@ -281,7 +320,9 @@ describe('the Cloudflare Stream video host', () => {
     const garbage = btoa('{"kid": "key-1", SECRET-KEY-MATERIAL');
     const host = new CloudflareStreamVideoHost({ ...CONFIG, signingKey: garbage }, clock, recordingFetch().fetcher);
 
-    const error = await host.playback('uid-1', { expiresInSeconds: 60 }).catch((caught: unknown) => caught);
+    const error = await host
+      .playback('uid-1', { access: 'signed', expiresInSeconds: 60 })
+      .catch((caught: unknown) => caught);
 
     expect(error).toBeInstanceOf(VideoHostFailed);
     const chain = [error, (error as Error).cause].map((link) => (link instanceof Error ? link.message : ''));
@@ -292,13 +333,17 @@ describe('the Cloudflare Stream video host', () => {
     const notRsa = Buffer.from(JSON.stringify({ kty: 'oct', kid: 'k', k: 'AAAA' })).toString('base64');
     for (const signingKey of ['!!not base64!!', notRsa]) {
       const host = new CloudflareStreamVideoHost({ ...CONFIG, signingKey }, clock, recordingFetch().fetcher);
-      await expect(host.playback('uid-1', { expiresInSeconds: 60 })).rejects.toBeInstanceOf(VideoHostFailed);
+      await expect(host.playback('uid-1', { access: 'signed', expiresInSeconds: 60 })).rejects.toBeInstanceOf(
+        VideoHostFailed,
+      );
     }
   });
 
   it('answers unavailable when playback has no signing key', async () => {
     const host = new CloudflareStreamVideoHost(CONFIG, clock, recordingFetch().fetcher);
-    await expect(host.playback('uid-1', { expiresInSeconds: 60 })).rejects.toBeInstanceOf(VideoHostUnavailable);
+    await expect(host.playback('uid-1', { access: 'signed', expiresInSeconds: 60 })).rejects.toBeInstanceOf(
+      VideoHostUnavailable,
+    );
   });
 
   it('imports the signing key once per host, however many playbacks it signs', async () => {
@@ -306,8 +351,8 @@ describe('the Cloudflare Stream video host', () => {
     const host = new CloudflareStreamVideoHost({ ...CONFIG, signingKey: encoded }, clock, recordingFetch().fetcher);
     const imported = vi.spyOn(crypto.subtle, 'importKey');
 
-    await host.playback('uid-1', { expiresInSeconds: 60 });
-    await host.playback('uid-2', { expiresInSeconds: 60 });
+    await host.playback('uid-1', { access: 'signed', expiresInSeconds: 60 });
+    await host.playback('uid-2', { access: 'signed', expiresInSeconds: 60 });
 
     expect(imported).toHaveBeenCalledTimes(1);
     imported.mockRestore();

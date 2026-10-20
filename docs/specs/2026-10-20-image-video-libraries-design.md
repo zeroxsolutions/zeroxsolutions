@@ -192,16 +192,24 @@ export interface VideoInspection {
   readonly bytes: number | null;
 }
 
-export interface VideoPlayback {
-  readonly manifestUrl: string;
-  readonly posterUrl: string;
-  readonly expiresAt: Date;
-}
+/** Who may play a video: anyone holding its address, or only a reader handed a signed one. */
+export type VideoAccess = 'signed' | 'public';
+
+/** A signed address works until `expiresAt`; a public one has no expiry to report. */
+export type VideoPlayback =
+  | { readonly access: 'signed'; readonly manifestUrl: string; readonly posterUrl: string; readonly expiresAt: Date }
+  | { readonly access: 'public'; readonly manifestUrl: string; readonly posterUrl: string };
+
+export type VideoPlaybackOptions =
+  | { readonly access: 'signed'; readonly expiresInSeconds: number }
+  | { readonly access: 'public' };
 
 export interface CreateVideoUploadOptions {
   readonly maxDurationSeconds: number;
   readonly maxBytes: number;
   readonly expiresAt: Date;
+  /** Whether playing the video will need a signed address. */
+  readonly access: VideoAccess;
   /** The caller's own labels, stored with the video and read back by nothing here. */
   readonly meta: Readonly<Record<string, string>>;
 }
@@ -209,7 +217,8 @@ export interface CreateVideoUploadOptions {
 export interface IVideoHost {
   createUpload(options: CreateVideoUploadOptions): Promise<{ uploadUrl: string; videoUid: string }>;
   inspect(videoUid: string): Promise<VideoInspection>;
-  playback(videoUid: string, options: { expiresInSeconds: number }): Promise<VideoPlayback>;
+  /** `options.access` is the one the video was uploaded with; the host keeps no record of it. */
+  playback(videoUid: string, options: VideoPlaybackOptions): Promise<VideoPlayback>;
   /** A video the provider no longer holds is not a failure. */
   delete(videoUids: readonly string[]): Promise<void>;
 }
@@ -217,6 +226,14 @@ export interface IVideoHost {
 
 `meta` was `{ accountId: string; uploadId: VideoUploadId }`, community's own ids; it becomes the
 caller's map, so community passes the same two keys.
+
+`access` is the caller's policy, so it is required with no default (the owner's ruling, below). A
+public video's playback is its plain address with no token, and the answer carries no expiry, because
+nothing about it expires. A signed video's playback is asked for with the seconds it lives and answers
+the instant it stops working. The two shapes are a union on `access`, so an expiry on a public address
+cannot be written. The host stores the access with the video but does not read it back, so the caller
+passes the access it uploaded with; an address for the other access is one the provider refuses when
+played.
 
 `UnconfiguredVideoHost`, whose every call raises `VideoHostUnavailable`, names no provider, so it
 leaves through the root. It is what a deploy holding no provider account runs. Choosing between it and
@@ -250,11 +267,15 @@ export class CloudflareStreamVideoHost implements IVideoHost {
 }
 ```
 
-This is travel's adapter, moved. It asks for a basic direct upload with `requireSignedURLs: true`. A
+This is travel's adapter, moved. It asks for a basic direct upload with `requireSignedURLs` set from
+`access`. A
 `maxBytes` over Stream's 200 MB basic-upload cap is a `RangeError` before any request, because the
 caller asked for what that upload kind cannot hold. Below that cap nothing holds an upload to `maxBytes`, so the
 port says the caller checks `VideoInspection.bytes` once the video is ready. It signs playback tokens locally with RS256 and
-imports the key once per host. A 404 reads `failed` on `inspect` and succeeds on `delete`. `apiBase` keeps a default because it is the
+imports the key once per host. Public playback is `<origin>/<uid>/manifest/video.m3u8` and
+`<origin>/<uid>/thumbnails/thumbnail.jpg` with no signing key needed and no request made. Without
+`customerSubdomain` either kind raises `VideoHostUnavailable`, and signed playback also needs
+`signingKey`. A 404 reads `failed` on `inspect` and succeeds on `delete`. `apiBase` keeps a default because it is the
 provider's address, not a fact the consumer holds. The default `fetcher` calls the global `fetch` as a
 plain function, because workerd refuses one called with a receiver.
 
@@ -275,7 +296,7 @@ plain function, because workerd refuses one called with a receiver.
 - `FakeImageStore` keeps objects in a map with a content-hash ETag, records every key deleted, and
   `failNextPut()` / `failNextDelete()` make one call reject.
 - `FakeVideoHost`, travel's: uploads mint `video-<n>` uids that inspect `waiting` until `setState`,
-  playback answers addresses naming the uid, and `failNext(method)` fails one call of that method with
+  playback answers addresses naming the uid in the shape the access asked for, and `failNext(method)` fails one call of that method with
   `VideoHostFailed`, one per call queued. It records uploads, inspections and deletions.
 
 The fakes are open classes. A consumer needing more extends one, so banner's transaction probe and trip's
@@ -367,8 +388,11 @@ binding.
 3. **Community's binding fakes** (`FakeImagesBinding`, `InMemoryR2Bucket`), which let its route specs
    run the real adapters. Recommended: its route specs take the library's port fakes, as banner's and
    trip's already do; the adapters' behaviour is the library's to assert.
-4. **The Stream adapter's `requireSignedURLs`.** Kept fixed at true, because `playback` signs, and an unsigned
-   video makes the port's expiry a lie. A consumer wanting public videos adds the option then.
+4. **The Stream adapter's `requireSignedURLs`.** The owner ruled it is not fixed: whether playing a video
+   needs a signed address is the consumer's policy, so the port states it as `access: 'signed' | 'public'`
+   on every upload and every playback, required, and the adapter maps it to `requireSignedURLs`
+   (issue #66). The port's expiry stays honest because only a signed playback carries one. Community
+   passes `'signed'`, its behaviour today.
 
 ## Not in this change
 

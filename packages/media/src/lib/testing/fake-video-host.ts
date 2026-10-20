@@ -1,5 +1,11 @@
 import { VideoHostFailed } from '../video-host/errors.js';
-import type { CreateVideoUploadOptions, IVideoHost, VideoInspection, VideoPlayback } from '../video-host/port.js';
+import type {
+  CreateVideoUploadOptions,
+  IVideoHost,
+  VideoInspection,
+  VideoPlayback,
+  VideoPlaybackOptions,
+} from '../video-host/port.js';
 
 type Method = 'createUpload' | 'inspect' | 'playback' | 'delete';
 
@@ -8,7 +14,7 @@ const SIGNED_AT = Date.parse('2026-09-13T08:00:00.000Z');
 
 /**
  * The video host as a fake. Uploads mint `video-<n>` uids that inspect as `waiting` until a case sets their
- * state; playback signs nothing and answers addresses naming the uid. `failNext` fails one call of a method
+ * state; playback signs nothing and answers addresses naming the uid, in the shape the access asks for. `failNext` fails one call of a method
  * the way a provider outage does, one per call queued.
  */
 export class FakeVideoHost implements IVideoHost {
@@ -43,11 +49,15 @@ export class FakeVideoHost implements IVideoHost {
     return state ? { ...state } : { state: 'waiting', durationSeconds: null, bytes: null };
   }
 
-  async playback(videoUid: string, options: { expiresInSeconds: number }): Promise<VideoPlayback> {
+  async playback(videoUid: string, options: VideoPlaybackOptions): Promise<VideoPlayback> {
     this.fail('playback');
+    const manifestUrl = `https://play.video-host.test/${videoUid}/manifest/video.m3u8`;
+    const posterUrl = `https://play.video-host.test/${videoUid}/thumbnails/thumbnail.jpg`;
+    if (options.access === 'public') return { access: 'public', manifestUrl, posterUrl };
     return {
-      manifestUrl: `https://play.video-host.test/${videoUid}/manifest/video.m3u8`,
-      posterUrl: `https://play.video-host.test/${videoUid}/thumbnails/thumbnail.jpg`,
+      access: 'signed',
+      manifestUrl,
+      posterUrl,
       expiresAt: new Date(SIGNED_AT + options.expiresInSeconds * 1000),
     };
   }
