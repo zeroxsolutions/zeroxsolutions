@@ -22,9 +22,9 @@
       "default": "./dist/index.js"
     },
     "./cloudflare": {
-      "types": "./dist/cloudflare.d.ts",
-      "import": "./dist/cloudflare.js",
-      "default": "./dist/cloudflare.js"
+      "types": "./dist/lib/cloudflare/index.d.ts",
+      "import": "./dist/lib/cloudflare/index.js",
+      "default": "./dist/lib/cloudflare/index.js"
     }
   },
   "dependencies": {
