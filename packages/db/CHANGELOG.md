@@ -1,3 +1,13 @@
+## 10.3.0 (2026-10-20)
+
+### 🚀 Features
+
+- **db:** take a relation out of a read for a finder to load itself ([f57181e](https://github.com/zeroxsolutions/zeroxsolutions/commit/f57181e))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 10.2.0 (2026-10-20)
 
 ### 🚀 Features
