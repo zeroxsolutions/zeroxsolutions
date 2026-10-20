@@ -44,6 +44,9 @@
     },
     {
       "path": "./packages/template"
+    },
+    {
+      "path": "./packages/media"
     }
   ],
   "compilerOptions": {
