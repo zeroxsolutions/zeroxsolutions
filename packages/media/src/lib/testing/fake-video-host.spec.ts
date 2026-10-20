@@ -1,7 +1,13 @@
 import { VideoHostFailed } from '../video-host/errors.js';
 import { FakeVideoHost } from './fake-video-host.js';
 
-const UPLOAD = { maxDurationSeconds: 60, maxBytes: 1024, expiresAt: new Date(0), meta: { uploadId: 'upload-1' } };
+const UPLOAD = {
+  maxDurationSeconds: 60,
+  access: 'signed' as const,
+  maxBytes: 1024,
+  expiresAt: new Date(0),
+  meta: { uploadId: 'upload-1' },
+};
 
 describe('FakeVideoHost', () => {
   it('fails as many calls of a method as were queued, then answers again', async () => {
@@ -45,10 +51,21 @@ describe('FakeVideoHost', () => {
   });
 
   it('signs an address naming the uid, expiring after the seconds asked for', async () => {
-    const playback = await new FakeVideoHost().playback('video-1', { expiresInSeconds: 60 });
+    const playback = await new FakeVideoHost().playback('video-1', { access: 'signed', expiresInSeconds: 60 });
 
+    expect(playback.access).toBe('signed');
     expect(playback.manifestUrl).toContain('video-1');
     expect(playback.posterUrl).toContain('video-1');
-    expect(playback.expiresAt).toBeInstanceOf(Date);
+    expect(playback.access === 'signed' && playback.expiresAt).toEqual(new Date('2026-09-13T08:01:00.000Z'));
+  });
+
+  it('answers a public video by its addresses alone, with no expiry', async () => {
+    const playback = await new FakeVideoHost().playback('video-1', { access: 'public' });
+
+    expect(playback).toEqual({
+      access: 'public',
+      manifestUrl: 'https://play.video-host.test/video-1/manifest/video.m3u8',
+      posterUrl: 'https://play.video-host.test/video-1/thumbnails/thumbnail.jpg',
+    });
   });
 });

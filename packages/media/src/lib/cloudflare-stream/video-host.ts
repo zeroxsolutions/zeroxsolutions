@@ -6,7 +6,13 @@
 import type { IClock } from '@zeroxsolutions/cosmic';
 import { z } from 'zod';
 import { VideoHostFailed, VideoHostUnavailable } from '../video-host/errors.js';
-import type { CreateVideoUploadOptions, IVideoHost, VideoInspection, VideoPlayback } from '../video-host/port.js';
+import type {
+  CreateVideoUploadOptions,
+  IVideoHost,
+  VideoInspection,
+  VideoPlayback,
+  VideoPlaybackOptions,
+} from '../video-host/port.js';
 
 /** Stream's API base, which a suite replaces with a fake's address. */
 const CLOUDFLARE_API_BASE = 'https://api.cloudflare.com/client/v4';
@@ -78,7 +84,7 @@ export class CloudflareStreamVideoHost implements IVideoHost {
     const result = await this.call('POST', '/stream/direct_upload', {
       maxDurationSeconds: options.maxDurationSeconds,
       expiry: options.expiresAt.toISOString(),
-      requireSignedURLs: true,
+      requireSignedURLs: options.access === 'signed',
       allowedOrigins: [...this.config.allowedOrigins],
       meta: options.meta,
     });
@@ -107,9 +113,18 @@ export class CloudflareStreamVideoHost implements IVideoHost {
     }
   }
 
-  async playback(videoUid: string, options: { expiresInSeconds: number }): Promise<VideoPlayback> {
+  async playback(videoUid: string, options: VideoPlaybackOptions): Promise<VideoPlayback> {
     const { signingKey, customerSubdomain } = this.config;
-    if (signingKey === undefined || customerSubdomain === undefined) throw new VideoHostUnavailable();
+    if (customerSubdomain === undefined) throw new VideoHostUnavailable();
+    const origin = /^https?:\/\//.test(customerSubdomain) ? customerSubdomain : `https://${customerSubdomain}`;
+    if (options.access === 'public') {
+      return {
+        access: 'public',
+        manifestUrl: `${origin}/${videoUid}/manifest/video.m3u8`,
+        posterUrl: `${origin}/${videoUid}/thumbnails/thumbnail.jpg`,
+      };
+    }
+    if (signingKey === undefined) throw new VideoHostUnavailable();
     const { key, kid } = await this.signingKeyOf(signingKey);
     const exp = Math.floor(this.clock.now().getTime() / 1000) + options.expiresInSeconds;
     // No `downloadable` claim: downloads stay off. No `nbf`: a token is good from the moment it is signed.
@@ -118,8 +133,8 @@ export class CloudflareStreamVideoHost implements IVideoHost {
       await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned)),
     );
     const token = `${unsigned}.${base64url(signature)}`;
-    const origin = /^https?:\/\//.test(customerSubdomain) ? customerSubdomain : `https://${customerSubdomain}`;
     return {
+      access: 'signed',
       manifestUrl: `${origin}/${token}/manifest/video.m3u8`,
       posterUrl: `${origin}/${token}/thumbnails/thumbnail.jpg`,
       expiresAt: new Date(exp * 1000),

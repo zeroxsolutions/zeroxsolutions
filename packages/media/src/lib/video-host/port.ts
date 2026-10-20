@@ -9,12 +9,27 @@ export interface VideoInspection {
   readonly bytes: number | null;
 }
 
-/** A signed address a reader plays one video through, until `expiresAt`. */
-export interface VideoPlayback {
-  readonly manifestUrl: string;
-  readonly posterUrl: string;
-  readonly expiresAt: Date;
-}
+/** Who may play a video: anyone holding its address, or only a reader handed a signed one. */
+export type VideoAccess = 'signed' | 'public';
+
+/** The addresses a reader plays one video through. A signed pair works until `expiresAt`; a public pair does not expire. */
+export type VideoPlayback =
+  | {
+      readonly access: 'signed';
+      readonly manifestUrl: string;
+      readonly posterUrl: string;
+      readonly expiresAt: Date;
+    }
+  | {
+      readonly access: 'public';
+      readonly manifestUrl: string;
+      readonly posterUrl: string;
+    };
+
+/** What a playback asks for: the access the video was uploaded with, and for a signed one how long its addresses live. */
+export type VideoPlaybackOptions =
+  | { readonly access: 'signed'; readonly expiresInSeconds: number }
+  | { readonly access: 'public' };
 
 /** The caller's policy for one upload. Every field is the caller's to state. */
 export interface CreateVideoUploadOptions {
@@ -27,6 +42,8 @@ export interface CreateVideoUploadOptions {
   readonly maxBytes: number;
   /** When the upload URL stops taking a file. */
   readonly expiresAt: Date;
+  /** Whether playing the video will need a signed address. */
+  readonly access: VideoAccess;
   /** The caller's own labels, stored with the video and read back by nothing here. */
   readonly meta: Readonly<Record<string, string>>;
 }
@@ -36,7 +53,11 @@ export interface IVideoHost {
   /** A one-time URL the browser uploads one file to. */
   createUpload(options: CreateVideoUploadOptions): Promise<{ uploadUrl: string; videoUid: string }>;
   inspect(videoUid: string): Promise<VideoInspection>;
-  playback(videoUid: string, options: { expiresInSeconds: number }): Promise<VideoPlayback>;
+  /**
+   * The addresses a reader plays the video through. `options.access` is the one the video was uploaded with:
+   * the host does not read it back, and an address for the other access is one the provider refuses.
+   */
+  playback(videoUid: string, options: VideoPlaybackOptions): Promise<VideoPlayback>;
   /** Deleting a video the provider no longer holds succeeds. */
   delete(videoUids: readonly string[]): Promise<void>;
 }

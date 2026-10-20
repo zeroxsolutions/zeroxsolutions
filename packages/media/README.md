@@ -81,10 +81,29 @@ const host: IVideoHost =
     : new UnconfiguredVideoHost();
 ```
 
-Uploads are direct uploads with signed playback. Stream takes at most 200 MB in one, so a `maxBytes`
-above that is a `RangeError` before any request. Without `signingKey` or `customerSubdomain`, `playback`
-raises `VideoHostUnavailable`; a worker that only deletes needs neither. `meta` is stored with the video
-as given. A video Stream no longer holds inspects as `failed`, and deleting one succeeds.
+```ts
+const { uploadUrl, videoUid } = await host.createUpload({
+  access: 'signed', // or 'public': anyone holding the address may play it
+  maxDurationSeconds: 60,
+  maxBytes: 200 * 1024 * 1024,
+  expiresAt,
+  meta: { uploadId },
+});
+
+const signed = await host.playback(videoUid, { access: 'signed', expiresInSeconds: 3600 }); // has expiresAt
+const open = await host.playback(otherUid, { access: 'public' }); // plain addresses, no expiry
+```
+
+`access` is the product's choice and has no default. Stream records it with the upload
+(`requireSignedURLs`) and does not hand it back, so a product passes the same access to `playback`; an
+address for the other one is refused when played. Signed playback signs a token locally and answers
+when it stops working. Public playback is the video's plain address.
+
+Uploads are direct uploads. Stream takes at most 200 MB in one, so a `maxBytes` above that is a
+`RangeError` before any request, and below it the product checks the `bytes` a ready video reports.
+Without `customerSubdomain`, `playback` raises `VideoHostUnavailable`; signed playback also needs
+`signingKey`, and a worker that only deletes needs neither. `meta` is stored with the video as given. A
+video Stream no longer holds inspects as `failed`, and deleting one succeeds.
 
 ## Refusals
 
@@ -93,7 +112,7 @@ as given. A video Stream no longer holds inspects as `failed`, and deleting one 
 | `ImageFormatNotAccepted`  | the bytes are a format outside `accept`, or have no pixel size (SVG) |
 | `ImageDimensionsExceeded` | a side is over `maxSide`; carries `limit` and `length`               |
 | `ImageEncodingFailed`     | the encoder failed for any other reason, an outage included          |
-| `VideoHostUnavailable`    | no provider account, or no signing key for playback                  |
+| `VideoHostUnavailable`    | no provider account, or no playback host or signing key for playback |
 | `VideoHostFailed`         | a 5xx, a failed envelope, an unreadable answer, or no answer at all  |
 
 Each extends `Error` directly and keeps a constant `message`. The provider's own error is in `cause`,
@@ -114,7 +133,8 @@ encoder.failNext(new ImageFormatNotAccepted()); // the next call throws it
 on its own: whether a format or a side is refused is asserted here against the real binding, so a case
 that needs a refusal queues one. `FakeImageStore` answers the same cases `R2ImageStore` does, and
 `failNextPut` and `failNextDelete` fail one call each. `FakeVideoHost` mints `video-<n>` uids that
-inspect `waiting` until `setState`, and `failNext(method)` fails one call of that method.
+inspect `waiting` until `setState`, answers playback in the shape the access asks for, and
+`failNext(method)` fails one call of that method.
 
 ## Building and testing
 
