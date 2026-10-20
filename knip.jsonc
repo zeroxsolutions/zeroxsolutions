@@ -15,6 +15,13 @@
       // disposable Postgres does not install them. `--strict` counts only required peers as declared.
       "ignoreDependencies": ["tslib", "@testcontainers/postgresql", "drizzle-kit", "postgres"],
     },
+    "packages/media": {
+      "project": ["src/**/*.ts!"],
+      // Optional peers that only the `./cloudflare-stream` entry imports, `@zeroxsolutions/cosmic` as a type,
+      // so a consumer that hosts no video does not install them. `--strict` counts only required peers as
+      // declared.
+      "ignoreDependencies": ["tslib", "zod", "@zeroxsolutions/cosmic"],
+    },
     "packages/realtime": {
       "project": ["src/**/*.ts!"],
       // `cloudflare:workers` is a module workerd provides, not a package any manifest can declare.

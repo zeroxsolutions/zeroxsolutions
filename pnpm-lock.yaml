@@ -153,6 +153,25 @@ importers:
         specifier: 'catalog:'
         version: 5.20260829.1
 
+  packages/media:
+    dependencies:
+      tslib:
+        specifier: ^2.3.0
+        version: 2.8.1
+    devDependencies:
+      '@cloudflare/vitest-plugin':
+        specifier: ^1.1.2
+        version: 1.1.2(@cloudflare/workers-types@5.20260829.1)(@vitest/runner@4.1.10)(@vitest/snapshot@4.1.10)(vitest@4.1.10)
+      '@cloudflare/workers-types':
+        specifier: ^5.20260829.1
+        version: 5.20260829.1
+      '@zeroxsolutions/cosmic':
+        specifier: workspace:*
+        version: link:../cosmic
+      zod:
+        specifier: ^4.3.6
+        version: 4.6.7
+
   packages/query:
     dependencies:
       tslib:
