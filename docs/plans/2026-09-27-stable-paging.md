@@ -56,10 +56,12 @@ All commands in this part run from
 ### Task 1: `totalOrder`
 
 **Files:**
+
 - Create: `packages/db/src/utils/total-order.ts`
 - Test: `packages/db/src/utils/total-order.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `SortField` from `@zeroxsolutions/query` (`{ field: string; direction: 'asc' | 'desc' }`).
 - Produces: `totalOrder(table: PgTable<PgTableConfig> | SQLiteTable<SQLiteTableConfig>, sort: SortField[] | undefined): SortField[]`,
   imported by Tasks 2 and 3 as `import { totalOrder } from '../../utils/total-order.js';`.
@@ -216,7 +218,8 @@ function primaryKeyFields(table: OrderableTable): string[] {
   const columns: Record<string, Column> = getTableColumns(table);
   const fieldOf = new Map(Object.entries(columns).map(([field, column]) => [column, field]));
   const declared = Object.values(columns).filter((column) => column.primary);
-  const composite = (is(table, PgTable) ? getPgTableConfig(table) : getSQLiteTableConfig(table)).primaryKeys[0]?.columns;
+  const composite = (is(table, PgTable) ? getPgTableConfig(table) : getSQLiteTableConfig(table)).primaryKeys[0]
+    ?.columns;
   const keyColumns: Column[] = declared.length > 0 ? declared : (composite ?? []);
   return keyColumns.flatMap((column) => fieldOf.get(column) ?? []);
 }
@@ -247,10 +250,12 @@ EOF
 ### Task 2: the Postgres `findAll` takes the total order
 
 **Files:**
+
 - Modify: `packages/db/src/base/postgres/repository.ts` (imports at line 22; `findAll` at lines 188-233)
 - Test: `packages/db/src/base/postgres/repository.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `totalOrder` from Task 1.
 - Produces: nothing new; `findAll`/`findAllAndCount` keep their signatures.
 
@@ -281,16 +286,16 @@ Add `eq` to the `drizzle-orm` import at line 2: `import { eq, relations } from '
 In `beforeAll`, after the two `insert into books` lines and before `create materialized view`:
 
 ```ts
-  await client.unsafe('create table tied_rows (id text primary key, rank integer)');
-  await client.unsafe("insert into tied_rows values ('c', 1), ('b', 1), ('a', 1)");
-  // Two books that tie on title, inserted in reverse key order, for the relational branch.
-  await client.unsafe("insert into books values ('b4', null, 'Tied'), ('b3', null, 'Tied')");
+await client.unsafe('create table tied_rows (id text primary key, rank integer)');
+await client.unsafe("insert into tied_rows values ('c', 1), ('b', 1), ('a', 1)");
+// Two books that tie on title, inserted in reverse key order, for the relational branch.
+await client.unsafe("insert into books values ('b4', null, 'Tied'), ('b3', null, 'Tied')");
 ```
 
 and after `bookTitles = ...`:
 
 ```ts
-  tied = new TiedRowRepository(drizzle(client), tiedRows);
+tied = new TiedRowRepository(drizzle(client), tiedRows);
 ```
 
 Then a new `describe` after `the page window the repository actually serves`:
@@ -352,9 +357,9 @@ import { totalOrder } from '../../utils/total-order.js';
 In `findAll`, compute the order once, directly after `const read = resolveRelationalRead(...)`:
 
 ```ts
-    // The key after the caller's sort: rows that tie on it have no order of their own, and two pages
-    // cut from two orders of the same rows repeat one and skip another.
-    const orderClauses = buildOrderBy(this.table, totalOrder(this.table, options?.sort));
+// The key after the caller's sort: rows that tie on it have no order of their own, and two pages
+// cut from two orders of the same rows repeat one and skip another.
+const orderClauses = buildOrderBy(this.table, totalOrder(this.table, options?.sort));
 ```
 
 Replace `orderBy: buildOrderBy(this.table, options?.sort),` in the `findMany` call with
@@ -381,10 +386,12 @@ EOF
 ### Task 3: the D1 `findAll` takes the total order
 
 **Files:**
+
 - Modify: `packages/db/src/base/d1/repository.ts` (imports at line 19; `findAll` at lines 188-233)
 - Test: `packages/db/src/base/d1/repository.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `totalOrder` from Task 1.
 - Produces: nothing new.
 
@@ -428,7 +435,7 @@ Append to the `underlying.exec` script, after the two `INSERT INTO books` lines:
 After `authors = ...`:
 
 ```ts
-  tied = new TiedRowRepository(drizzle(d1), tiedRows);
+tied = new TiedRowRepository(drizzle(d1), tiedRows);
 ```
 
 Then a new `describe` at the end of the file:
@@ -488,9 +495,9 @@ import { totalOrder } from '../../utils/total-order.js';
 In `findAll`, directly after `const read = resolveRelationalRead(...)`:
 
 ```ts
-    // The key after the caller's sort: rows that tie on it have no order of their own, and two pages
-    // cut from two orders of the same rows repeat one and skip another.
-    const orderClauses = buildOrderBy(this.table, totalOrder(this.table, options?.sort));
+// The key after the caller's sort: rows that tie on it have no order of their own, and two pages
+// cut from two orders of the same rows repeat one and skip another.
+const orderClauses = buildOrderBy(this.table, totalOrder(this.table, options?.sort));
 ```
 
 Replace `orderBy: buildOrderBy(this.table, options?.sort),` in the `findMany` call with
@@ -516,10 +523,12 @@ EOF
 ### Task 4: a disposable Postgres prints a WARNING as one line and drops the rest
 
 **Files:**
+
 - Modify: `packages/db/src/testing/disposable-postgres.ts:34`
 - Test: `packages/db/src/testing/disposable-postgres.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `postgres.Notice` from `postgres` (`{ [field: string]: string }`; postgres.js fills
   `severity`, `code` and `message`).
 - Produces: nothing new; `startDisposablePostgres(schema, image)` is unchanged.
@@ -566,7 +575,7 @@ defaults `onnotice` to `console.log`); the WARNING case reports `warn` never cal
 In `disposable-postgres.ts`, replace `const client = postgres(connectionString);` with:
 
 ```ts
-  const client = postgres(connectionString, { onnotice: reportNotice });
+const client = postgres(connectionString, { onnotice: reportNotice });
 ```
 
 and add below `startDisposablePostgres`:
@@ -607,6 +616,7 @@ EOF
 ### Task 5: the README says what `findAll` and the seam now do
 
 **Files:**
+
 - Modify: `packages/db/README.md` (FindAll Options at line 127, Order Builder at lines 358-368, Testing
   Seam table at lines 486-490)
 
@@ -712,11 +722,13 @@ is on the registry. Run `pnpm install --frozen-lockfile` once first.
 ### Task 7: travel pins travel#278 and takes the release
 
 **Files:**
+
 - Test: `packages/catalogue/src/lib/repositories/place-repository.spec.ts`
 - Modify: `pnpm-workspace.yaml:29`, `pnpm-lock.yaml`
 - Modify: `packages/catalogue/src/lib/repositories/place-repository.ts:77-78`
 
 **Interfaces:**
+
 - Consumes: `@zeroxsolutions/db` at the released `<version>`; `guardedQuery`, `CONFIRMED_AT`,
   `DRAFT_ID`, `PUBLISHED_ID`, `placeIdSchema`, `PlaceId`, `placesTable` already in the spec.
 
@@ -755,19 +767,19 @@ Rename the case at line 285 from
 `'orders a page it was given no sort for by name'`, and add directly after it:
 
 ```ts
-  it('holds two places sharing a name in one order, so a walk repeats neither and skips neither', async () => {
-    // Inserted in reverse id order, so the table's own order and the id order differ: a read ordered
-    // by name alone answers them in insertion order, and is free to answer either.
-    await postgres.db.insert(placesTable).values([twin(SECOND_TWIN_ID), twin(FIRST_TWIN_ID)]);
+it('holds two places sharing a name in one order, so a walk repeats neither and skips neither', async () => {
+  // Inserted in reverse id order, so the table's own order and the id order differ: a read ordered
+  // by name alone answers them in insertion order, and is free to answer either.
+  await postgres.db.insert(placesTable).values([twin(SECOND_TWIN_ID), twin(FIRST_TWIN_ID)]);
 
-    const walked: PlaceId[] = [];
-    for (let offset = 0; offset < 4; offset++) {
-      const [rows] = await repository.findAllAndCountByQuery(guardedQuery({ offset, limit: 1 }));
-      walked.push(...rows.map((row) => row.id));
-    }
+  const walked: PlaceId[] = [];
+  for (let offset = 0; offset < 4; offset++) {
+    const [rows] = await repository.findAllAndCountByQuery(guardedQuery({ offset, limit: 1 }));
+    walked.push(...rows.map((row) => row.id));
+  }
 
-    expect(walked).toEqual([DRAFT_ID, PUBLISHED_ID, FIRST_TWIN_ID, SECOND_TWIN_ID]);
-  });
+  expect(walked).toEqual([DRAFT_ID, PUBLISHED_ID, FIRST_TWIN_ID, SECOND_TWIN_ID]);
+});
 ```
 
 - [ ] **Step 2: Run the test to verify it fails on 9.0.0**
@@ -823,6 +835,7 @@ EOF
 ### Task 8: travel#281, the non-null assertion in the aggregate spec
 
 **Files:**
+
 - Modify: `packages/catalogue/src/lib/repositories/place-aggregate-repository.spec.ts:447-456`
 
 - [ ] **Step 1: See the warning**

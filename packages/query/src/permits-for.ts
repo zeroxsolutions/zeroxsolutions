@@ -79,7 +79,19 @@ function anyOf(options: readonly ZodType[]): ZodType {
 }
 
 /** The leaf types no query-string text can be read into. */
-const UNSPELLABLE = new Set(['date', 'bigint', 'symbol', 'undefined', 'null', 'void', 'never', 'nan', 'map', 'set', 'file']);
+const UNSPELLABLE = new Set([
+  'date',
+  'bigint',
+  'symbol',
+  'undefined',
+  'null',
+  'void',
+  'never',
+  'nan',
+  'map',
+  'set',
+  'file',
+]);
 
 /** Whether text can spell a value the schema holds: a union needs one option that can. */
 function readsText(schema: ZodType): boolean {

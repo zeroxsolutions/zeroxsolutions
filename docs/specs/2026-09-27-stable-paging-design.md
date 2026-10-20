@@ -16,12 +16,12 @@ shows, so every test stays green.
 
 Every travel repository that pages over a non-unique column carries the defect:
 
-| Repository | Default order |
-| --- | --- |
-| `packages/catalogue/.../place-repository.ts:78` | `name asc` |
-| `packages/catalogue/.../region-repository.ts:17` | `name asc` |
-| `packages/notification/.../template-repository.ts:29` | `name asc` |
-| `packages/safety/.../embassy-repository.ts:18` | `name asc` |
+| Repository                                            | Default order |
+| ----------------------------------------------------- | ------------- |
+| `packages/catalogue/.../place-repository.ts:78`       | `name asc`    |
+| `packages/catalogue/.../region-repository.ts:17`      | `name asc`    |
+| `packages/notification/.../template-repository.ts:29` | `name asc`    |
+| `packages/safety/.../embassy-repository.ts:18`        | `name asc`    |
 
 and so does every `?sort=` a caller sends on a column such as `province`. The one read that is correct,
 the catalogue's term search, appends `asc(placesTable.id)` itself (`place-repository.ts:217`), because

@@ -1,4 +1,11 @@
-import type { IQueueDecoder, IQueueHandler, QueueDecoding, QueueFailure, QueueMessage, QueueRejection } from './port.js';
+import type {
+  IQueueDecoder,
+  IQueueHandler,
+  QueueDecoding,
+  QueueFailure,
+  QueueMessage,
+  QueueRejection,
+} from './port.js';
 import { QueueConsumer } from './queue-consumer.js';
 
 /** A message that settles the way the platform does: the first `ack` or `retry` wins, and later calls are ignored. */

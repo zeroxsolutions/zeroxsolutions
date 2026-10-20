@@ -32,9 +32,11 @@
 ### Task 1: Pin today's output
 
 **Files:**
+
 - Create: `packages/template/src/lib/email/renderer.regionless.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `createEmailRenderer`, `FIXTURE_THEME`, `FIXTURE_LAYOUT_PROPS` as they stand at `0.1.2`.
 - Produces: an inline snapshot of `0.1.2`'s `html` and `text` that Tasks 2 and 3 must keep.
 
@@ -100,6 +102,7 @@ git commit -F "$MSG" -- packages/template/src/lib/email/renderer.regionless.spec
 ### Task 2: Render a header and a footer region
 
 **Files:**
+
 - Create: `packages/template/src/lib/email/region.ts`
 - Modify: `packages/template/src/lib/email/block.ts` (`RenderProblem`, `RenderContext`)
 - Modify: `packages/template/src/lib/email/context.ts` (`RenderState`, `createRenderContext`)
@@ -111,6 +114,7 @@ git commit -F "$MSG" -- packages/template/src/lib/email/renderer.regionless.spec
 - Modify: `packages/template/README.md` (the Level 2 section and the `RenderContext` table)
 
 **Interfaces:**
+
 - Produces:
   - `export const REGIONS = ['header', 'footer'] as const; export type Region = (typeof REGIONS)[number];`
   - `export interface RegionInput { readonly blocks: readonly EmailBlock[]; readonly variables: Variables; readonly variableTypes: Readonly<Record<string, VariableType>>; }`
@@ -125,78 +129,92 @@ git commit -F "$MSG" -- packages/template/src/lib/email/renderer.regionless.spec
 Append inside `describe('createEmailRenderer', ...)` in `renderer.spec.ts`:
 
 ```ts
-  it('renders each region through the same blocks, with its own values', () => {
-    const { html, text } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
-      input([paragraph('b1', 'Hi {{name}},')], {
-        regions: {
-          header: { blocks: [paragraph('h1', 'Header for {{name}}')], variables: { name: 'Header' }, variableTypes: { name: 'string' } },
-          footer: { blocks: [paragraph('f1', 'Sent to {{recipient}}')], variables: { recipient: 'mai@x.test' }, variableTypes: { recipient: 'string' } },
+it('renders each region through the same blocks, with its own values', () => {
+  const { html, text } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+    input([paragraph('b1', 'Hi {{name}},')], {
+      regions: {
+        header: {
+          blocks: [paragraph('h1', 'Header for {{name}}')],
+          variables: { name: 'Header' },
+          variableTypes: { name: 'string' },
         },
-      }),
-    );
-    expect(html).toContain('Header for Header');
-    expect(html).toContain('Hi Mai,');
-    expect(html).toContain('Sent to mai@x.test');
-    expect(html.indexOf('Header for Header')).toBeLessThan(html.indexOf('Hi Mai,'));
-    expect(html.indexOf('Hi Mai,')).toBeLessThan(html.indexOf('Sent to mai@x.test'));
-    expect(html.indexOf('Sent to mai@x.test')).toBeLessThan(html.indexOf('Example Company Limited'));
-    expect(text).toBe(
-      'Header for Header\n\nHi Mai,\n\nSent to mai@x.test\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
-    );
-  });
-
-  it('keeps the body and a region from reading each other\'s values', () => {
-    const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
-      input([paragraph('b1', 'Hi {{recipient}}')], {
-        regions: { footer: { blocks: [paragraph('f1', 'Hi {{name}}')], variables: { recipient: 'r' }, variableTypes: { recipient: 'string' } } },
-      }),
-    );
-    expect(problems).toEqual([
-      { blockId: 'b1', kind: 'variable-missing', name: 'recipient' },
-      { blockId: 'f1', kind: 'variable-missing', name: 'name', region: 'footer' },
-    ]);
-  });
-
-  it('reports one block id missing a value in the header and in the body as two problems, header first', () => {
-    const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
-      input([paragraph('x', '{{gone}}')], {
-        regions: { header: { blocks: [paragraph('x', '{{gone}}')], variables: {}, variableTypes: {} } },
-      }),
-    );
-    expect(problems).toEqual([
-      { blockId: 'x', kind: 'variable-missing', name: 'gone', region: 'header' },
-      { blockId: 'x', kind: 'variable-missing', name: 'gone' },
-    ]);
-  });
-
-  it('renders a region of a shape it cannot read as empty, rather than throwing', () => {
-    const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
-      input([paragraph('b1', 'Hi')], {
-        regions: { footer: { blocks: 'nope' as unknown as EmailBlock[], variables: {}, variableTypes: {} } },
-      }),
-    );
-    expect(rendered.problems).toEqual([]);
-    expect(rendered.html).toContain('Hi');
-  });
-
-  it('hands a custom layout both regions, an absent one empty', () => {
-    const seen: string[] = [];
-    const renderer = createEmailRenderer<{ tag: string }>({
-      theme: FIXTURE_THEME,
-      layout: ({ body, regions }) => {
-        seen.push(regions.header.html, regions.footer.html);
-        return body;
+        footer: {
+          blocks: [paragraph('f1', 'Sent to {{recipient}}')],
+          variables: { recipient: 'mai@x.test' },
+          variableTypes: { recipient: 'string' },
+        },
       },
-    });
-    const { html } = renderer.render({
-      ...input([paragraph('b1', 'Hi')]),
-      layoutProps: { tag: 'x' },
-      regions: { footer: { blocks: [paragraph('f1', 'Foot')], variables: {}, variableTypes: {} } },
-    });
-    expect(html).toContain('Hi');
-    expect(seen[0]).toBe('');
-    expect(seen[1]).toContain('Foot');
+    }),
+  );
+  expect(html).toContain('Header for Header');
+  expect(html).toContain('Hi Mai,');
+  expect(html).toContain('Sent to mai@x.test');
+  expect(html.indexOf('Header for Header')).toBeLessThan(html.indexOf('Hi Mai,'));
+  expect(html.indexOf('Hi Mai,')).toBeLessThan(html.indexOf('Sent to mai@x.test'));
+  expect(html.indexOf('Sent to mai@x.test')).toBeLessThan(html.indexOf('Example Company Limited'));
+  expect(text).toBe(
+    'Header for Header\n\nHi Mai,\n\nSent to mai@x.test\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
+  );
+});
+
+it("keeps the body and a region from reading each other's values", () => {
+  const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+    input([paragraph('b1', 'Hi {{recipient}}')], {
+      regions: {
+        footer: {
+          blocks: [paragraph('f1', 'Hi {{name}}')],
+          variables: { recipient: 'r' },
+          variableTypes: { recipient: 'string' },
+        },
+      },
+    }),
+  );
+  expect(problems).toEqual([
+    { blockId: 'b1', kind: 'variable-missing', name: 'recipient' },
+    { blockId: 'f1', kind: 'variable-missing', name: 'name', region: 'footer' },
+  ]);
+});
+
+it('reports one block id missing a value in the header and in the body as two problems, header first', () => {
+  const { problems } = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+    input([paragraph('x', '{{gone}}')], {
+      regions: { header: { blocks: [paragraph('x', '{{gone}}')], variables: {}, variableTypes: {} } },
+    }),
+  );
+  expect(problems).toEqual([
+    { blockId: 'x', kind: 'variable-missing', name: 'gone', region: 'header' },
+    { blockId: 'x', kind: 'variable-missing', name: 'gone' },
+  ]);
+});
+
+it('renders a region of a shape it cannot read as empty, rather than throwing', () => {
+  const rendered = createEmailRenderer({ theme: FIXTURE_THEME }).render(
+    input([paragraph('b1', 'Hi')], {
+      regions: { footer: { blocks: 'nope' as unknown as EmailBlock[], variables: {}, variableTypes: {} } },
+    }),
+  );
+  expect(rendered.problems).toEqual([]);
+  expect(rendered.html).toContain('Hi');
+});
+
+it('hands a custom layout both regions, an absent one empty', () => {
+  const seen: string[] = [];
+  const renderer = createEmailRenderer<{ tag: string }>({
+    theme: FIXTURE_THEME,
+    layout: ({ body, regions }) => {
+      seen.push(regions.header.html, regions.footer.html);
+      return body;
+    },
   });
+  const { html } = renderer.render({
+    ...input([paragraph('b1', 'Hi')]),
+    layoutProps: { tag: 'x' },
+    regions: { footer: { blocks: [paragraph('f1', 'Foot')], variables: {}, variableTypes: {} } },
+  });
+  expect(html).toContain('Hi');
+  expect(seen[0]).toBe('');
+  expect(seen[1]).toContain('Foot');
+});
 ```
 
 - [ ] **Step 2: Write the failing layout specs**
@@ -224,21 +242,21 @@ function layout(overrides: Partial<LayoutInput<DefaultLayoutProps>> = {}): Rende
 ```
 
 ```ts
-  it('draws the header after the logo and the footer blocks above the footer lines', () => {
-    const { html, text } = layout({
-      regions: {
-        header: { html: '<tr><td>HEAD</td></tr>', text: 'HEAD\n\n' },
-        footer: { html: '<tr><td>FOOT</td></tr>', text: 'FOOT\n\n' },
-      },
-    });
-    expect(html.indexOf('logo@2x.png')).toBeLessThan(html.indexOf('HEAD'));
-    expect(html.indexOf('HEAD')).toBeLessThan(html.indexOf('BODY'));
-    expect(html.indexOf('BODY')).toBeLessThan(html.indexOf('FOOT'));
-    expect(html.indexOf('FOOT')).toBeLessThan(html.indexOf('Example Company Limited'));
-    expect(text).toBe(
-      'HEAD\n\nBODY\n\nFOOT\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
-    );
+it('draws the header after the logo and the footer blocks above the footer lines', () => {
+  const { html, text } = layout({
+    regions: {
+      header: { html: '<tr><td>HEAD</td></tr>', text: 'HEAD\n\n' },
+      footer: { html: '<tr><td>FOOT</td></tr>', text: 'FOOT\n\n' },
+    },
   });
+  expect(html.indexOf('logo@2x.png')).toBeLessThan(html.indexOf('HEAD'));
+  expect(html.indexOf('HEAD')).toBeLessThan(html.indexOf('BODY'));
+  expect(html.indexOf('BODY')).toBeLessThan(html.indexOf('FOOT'));
+  expect(html.indexOf('FOOT')).toBeLessThan(html.indexOf('Example Company Limited'));
+  expect(text).toBe(
+    'HEAD\n\nBODY\n\nFOOT\nExample Company Limited, 1 Example Street.\nSent because you created an account.',
+  );
+});
 ```
 
 - [ ] **Step 3: Run them to verify they fail**
@@ -302,14 +320,14 @@ In `context.ts`, add `import type { Region } from './region.js';`, add to `Rende
 replace `report` with:
 
 ```ts
-  const report = (kind: RenderProblem['kind'], name?: string): void => {
-    state.problems.push({
-      blockId,
-      kind,
-      ...(name === undefined ? {} : { name }),
-      ...(state.region === 'body' ? {} : { region: state.region }),
-    });
-  };
+const report = (kind: RenderProblem['kind'], name?: string): void => {
+  state.problems.push({
+    blockId,
+    kind,
+    ...(name === undefined ? {} : { name }),
+    ...(state.region === 'body' ? {} : { region: state.region }),
+  });
+};
 ```
 
 and add `region: state.region,` after `locale: state.locale,` in the returned context.
@@ -332,7 +350,7 @@ In `renderer.ts`, import `type Region, type RegionInput` from `./region.js`, add
 change the `distinct` key to include the region:
 
 ```ts
-    const key = `${problem.region ?? ''}\u0000${problem.blockId}\u0000${problem.kind}\u0000${problem.name ?? ''}`;
+const key = `${problem.region ?? ''}\u0000${problem.blockId}\u0000${problem.kind}\u0000${problem.name ?? ''}`;
 ```
 
 and replace the body of `render(input)` with:
@@ -427,17 +445,17 @@ In `defaultLayout`, destructure `regions`, and:
 - replace the `text` line with:
 
 ```ts
-  const header = regions.header.text.trim();
-  const footerBlocks = regions.footer.text.trim();
-  const text = [
-    ...(header === '' ? [] : [header, '']),
-    body.text.trim(),
-    '',
-    ...(footerBlocks === '' ? [] : [footerBlocks]),
-    ...props.footer,
-  ]
-    .join('\n')
-    .trim();
+const header = regions.header.text.trim();
+const footerBlocks = regions.footer.text.trim();
+const text = [
+  ...(header === '' ? [] : [header, '']),
+  body.text.trim(),
+  '',
+  ...(footerBlocks === '' ? [] : [footerBlocks]),
+  ...props.footer,
+]
+  .join('\n')
+  .trim();
 ```
 
 - [ ] **Step 8: Export the regions**
@@ -511,12 +529,14 @@ Expected: `git status --short` prints nothing under `packages/template`.
 ### Task 3: Draw footer text small and muted
 
 **Files:**
+
 - Modify: `packages/template/src/lib/email/blocks/shared.ts` (`textStyle`, new `textClassAttribute`)
 - Modify: `packages/template/src/lib/email/blocks/paragraph.ts`, `list.ts`, `callout.ts`
 - Modify: `packages/template/README.md` (the Level 2 paragraph Task 2 added)
 - Test: `packages/template/src/lib/email/blocks/index.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `RenderContext.region` (Task 2).
 - Produces: `textStyle(theme: EmailTheme, region: Region | 'body', color?: string): string`; `textClassAttribute(region: Region | 'body'): string`.
 
@@ -531,18 +551,16 @@ In `blocks/index.spec.ts`, change the imports to
 describe('text in the footer region', () => {
   const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
   const footerHtml = (block: EmailBlock): string =>
-    renderer
-      .render({
-        blocks: [],
-        subject: 's',
-        preheader: null,
-        locale: 'en',
-        variables: {},
-        variableTypes: {},
-        layoutProps: { ...FIXTURE_LAYOUT_PROPS, footer: [] },
-        regions: { footer: { blocks: [block], variables: {}, variableTypes: {} } },
-      })
-      .html;
+    renderer.render({
+      blocks: [],
+      subject: 's',
+      preheader: null,
+      locale: 'en',
+      variables: {},
+      variableTypes: {},
+      layoutProps: { ...FIXTURE_LAYOUT_PROPS, footer: [] },
+      regions: { footer: { blocks: [block], variables: {}, variableTypes: {} } },
+    }).html;
 
   it.each([
     { id: 'p', type: 'paragraph', attributes: {}, content: { text: 'Foot' } },
@@ -661,10 +679,12 @@ git commit -F "$MSG" -- packages/template/README.md "$P/shared.ts" "$P/paragraph
 ### Task 4: Check an override in every region
 
 **Files:**
+
 - Modify: `packages/template/src/lib/email/testing/index.ts`
 - Test: `packages/template/src/lib/email/testing/index.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `REGIONS`, `Region` (Task 2).
 - Produces: `ConformanceFailure.region?: Region`, set when the rule broke in that region rather than the body.
 
@@ -673,20 +693,20 @@ git commit -F "$MSG" -- packages/template/README.md "$P/shared.ts" "$P/paragraph
 Append to `testing/index.spec.ts`:
 
 ```ts
-  it('names the region an override breaks a rule in', () => {
-    const renderer = createEmailRenderer({
-      theme: FIXTURE_THEME,
-      blocks: {
-        paragraph: ({ content }, ctx) =>
-          ctx.region === 'footer'
-            ? { html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }
-            : { html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: ctx.text(content.text) },
-      },
-    });
-    const failures = checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS });
-    expect(failures).toContainEqual({ type: 'paragraph', problem: 'value-unescaped', region: 'footer' });
-    expect(failures).not.toContainEqual({ type: 'paragraph', problem: 'value-unescaped' });
+it('names the region an override breaks a rule in', () => {
+  const renderer = createEmailRenderer({
+    theme: FIXTURE_THEME,
+    blocks: {
+      paragraph: ({ content }, ctx) =>
+        ctx.region === 'footer'
+          ? { html: `<tr><td>${ctx.text(content.text)}</td></tr>`, text: ctx.text(content.text) }
+          : { html: `<tr><td>${ctx.html(content.text)}</td></tr>`, text: ctx.text(content.text) },
+    },
   });
+  const failures = checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS });
+  expect(failures).toContainEqual({ type: 'paragraph', problem: 'value-unescaped', region: 'footer' });
+  expect(failures).not.toContainEqual({ type: 'paragraph', problem: 'value-unescaped' });
+});
 ```
 
 - [ ] **Step 2: Run it to verify it fails**
@@ -699,46 +719,54 @@ Expected: FAIL: no failure carries `region`, because the probe renders only in t
 In `testing/index.ts`, import `{ REGIONS, type Region }` from `../region.js`, add `readonly region?: Region;` to `ConformanceFailure`, and replace the loop body after `const block: EmailBlock = {...};` with a loop over places:
 
 ```ts
-    for (const place of ['body', ...REGIONS] as const) {
-      const where = place === 'body' ? {} : { region: place };
-      const probeVariableTypes = { ...sample.variableTypes, probe_subject: 'string' as const };
-      let rendered: RenderedEmail;
-      try {
-        rendered = renderer.render({
-          blocks: place === 'body' ? [block] : [],
-          // The subject and preheader are the layout's to escape, so only the body place probes them; a
-          // region place probing them too would blame a region for the layout's fault.
-          subject: place === 'body' ? 'Probe {{probe_subject}}' : 'Probe',
-          preheader: place === 'body' ? 'Probe {{probe_subject}}' : 'Probe',
-          locale: 'en',
-          variables,
-          variableTypes: probeVariableTypes,
-          layoutProps: options.layoutProps,
-          ...(place === 'body' ? {} : { regions: { [place]: { blocks: [block], variables, variableTypes: probeVariableTypes } } }),
-        });
-      } catch (error) {
-        failures.push({ type, problem: 'render-threw', detail: error instanceof Error ? error.message : String(error), ...where });
-        continue;
-      }
-      if (rendered.html.includes(PROBE)) failures.push({ type, problem: 'value-unescaped', ...where });
-      if (renderer.holdsText(type) && !rendered.text.includes(PROBE) && !rendered.text.includes(PROBE_URL)) {
-        failures.push({ type, problem: 'text-empty', ...where });
-      }
-      for (const [, href] of rendered.html.matchAll(/href="([^"]*)"/g)) {
-        if (href !== '' && href !== escapeHtml(PROBE_URL)) failures.push({ type, problem: 'href-foreign', detail: href, ...where });
-      }
-    }
+for (const place of ['body', ...REGIONS] as const) {
+  const where = place === 'body' ? {} : { region: place };
+  const probeVariableTypes = { ...sample.variableTypes, probe_subject: 'string' as const };
+  let rendered: RenderedEmail;
+  try {
+    rendered = renderer.render({
+      blocks: place === 'body' ? [block] : [],
+      // The subject and preheader are the layout's to escape, so only the body place probes them; a
+      // region place probing them too would blame a region for the layout's fault.
+      subject: place === 'body' ? 'Probe {{probe_subject}}' : 'Probe',
+      preheader: place === 'body' ? 'Probe {{probe_subject}}' : 'Probe',
+      locale: 'en',
+      variables,
+      variableTypes: probeVariableTypes,
+      layoutProps: options.layoutProps,
+      ...(place === 'body'
+        ? {}
+        : { regions: { [place]: { blocks: [block], variables, variableTypes: probeVariableTypes } } }),
+    });
+  } catch (error) {
+    failures.push({
+      type,
+      problem: 'render-threw',
+      detail: error instanceof Error ? error.message : String(error),
+      ...where,
+    });
+    continue;
+  }
+  if (rendered.html.includes(PROBE)) failures.push({ type, problem: 'value-unescaped', ...where });
+  if (renderer.holdsText(type) && !rendered.text.includes(PROBE) && !rendered.text.includes(PROBE_URL)) {
+    failures.push({ type, problem: 'text-empty', ...where });
+  }
+  for (const [, href] of rendered.html.matchAll(/href="([^"]*)"/g)) {
+    if (href !== '' && href !== escapeHtml(PROBE_URL))
+      failures.push({ type, problem: 'href-foreign', detail: href, ...where });
+  }
+}
 ```
 
 A render that throws now throws once per place, so in `testing/index.spec.ts` change the expected list of
 `'fails a block whose render throws, and checks the rest'` to:
 
 ```ts
-    expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([
-      { type: 'code', problem: 'render-threw', detail: 'boom' },
-      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'header' },
-      { type: 'code', problem: 'render-threw', detail: 'boom', region: 'footer' },
-    ]);
+expect(checkEmailRenderer(renderer, { layoutProps: FIXTURE_LAYOUT_PROPS })).toEqual([
+  { type: 'code', problem: 'render-threw', detail: 'boom' },
+  { type: 'code', problem: 'render-threw', detail: 'boom', region: 'header' },
+  { type: 'code', problem: 'render-threw', detail: 'boom', region: 'footer' },
+]);
 ```
 
 In the docblock of `checkEmailRenderer`, replace "It renders every type the renderer knows from that

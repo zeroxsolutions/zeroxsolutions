@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/mail",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -22,9 +22,9 @@
       "default": "./dist/index.js"
     },
     "./cloudflare": {
-      "types": "./dist/cloudflare.d.ts",
-      "import": "./dist/cloudflare.js",
-      "default": "./dist/cloudflare.js"
+      "types": "./dist/lib/cloudflare/index.d.ts",
+      "import": "./dist/lib/cloudflare/index.js",
+      "default": "./dist/lib/cloudflare/index.js"
     }
   },
   "dependencies": {
@@ -39,6 +39,11 @@
     }
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260829.1"
+    "@cloudflare/workers-types": "catalog:"
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
   }
 }

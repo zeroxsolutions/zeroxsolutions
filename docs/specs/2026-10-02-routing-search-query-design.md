@@ -11,12 +11,12 @@ for.
 the route's permit list. Travel writes that function by hand on four screens, and each repeats the same
 steps around `renderCollectionQuery`:
 
-| Screen | Function | What it maps |
-| --- | --- | --- |
-| back-office `/places` | `toPlaceListQuery` | `q` to `name contains`, `region` to `province contains`, `status` to `status equals`; a column to a sort field; page and size to a window; a fixed fieldset |
-| back-office `/sent-emails` | its list query | three `equals` filters, a sort, a window |
-| web-app `/search` | `placesSearchQuery` | two facets to `in`, a chip to `openNow equals true` when on; an order table; a window; a fieldset; plus `searchTerm` and `facetCounts`, which are not part of the collection query |
-| back-office `/moderation` | `toModerationRead` | the tab picks one of two collections, each with its own permit list; a facet to `equals` or `in` |
+| Screen                     | Function            | What it maps                                                                                                                                                                       |
+| -------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| back-office `/places`      | `toPlaceListQuery`  | `q` to `name contains`, `region` to `province contains`, `status` to `status equals`; a column to a sort field; page and size to a window; a fixed fieldset                        |
+| back-office `/sent-emails` | its list query      | three `equals` filters, a sort, a window                                                                                                                                           |
+| web-app `/search`          | `placesSearchQuery` | two facets to `in`, a chip to `openNow equals true` when on; an order table; a window; a fieldset; plus `searchTerm` and `facetCounts`, which are not part of the collection query |
+| back-office `/moderation`  | `toModerationRead`  | the tab picks one of two collections, each with its own permit list; a facet to `equals` or `in`                                                                                   |
 
 The repeated steps are: leave out a filter whose value is empty, turn `-column` into a field and a
 direction, turn page and size into an offset and a limit, and attach the fieldset. Each step is written
@@ -66,14 +66,14 @@ would serve the same consumers, which `releasing-a-library` calls a split cut al
 
 ## The map
 
-| Member | Holds | Checked against `P` |
-| --- | --- | --- |
-| `filter` | per route key, a `[field, operator]` pair | the pair is one `ClientFilterCondition<P>` grants, and its value takes what the key holds |
-| `where` | `(state) => ClientFilterCondition<P>[]`, appended after `filter` | each condition, by the same type |
-| `sort` | per column of the route's `sortOf` key, a field | every column is mapped, onto a field in `SortableOf<P>` |
-| `fields` | the fieldset sent on every read | `ClientFieldsets<P>` |
-| `include` | the relationships sent on every read | `ClientInclude<P>[]` |
-| `maxLimit` | the permit list's `maxLimit`, where its type is a wide `number` | not applicable |
+| Member     | Holds                                                            | Checked against `P`                                                                       |
+| ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `filter`   | per route key, a `[field, operator]` pair                        | the pair is one `ClientFilterCondition<P>` grants, and its value takes what the key holds |
+| `where`    | `(state) => ClientFilterCondition<P>[]`, appended after `filter` | each condition, by the same type                                                          |
+| `sort`     | per column of the route's `sortOf` key, a field                  | every column is mapped, onto a field in `SortableOf<P>`                                   |
+| `fields`   | the fieldset sent on every read                                  | `ClientFieldsets<P>`                                                                      |
+| `include`  | the relationships sent on every read                             | `ClientInclude<P>[]`                                                                      |
+| `maxLimit` | the permit list's `maxLimit`, where its type is a wide `number`  | not applicable                                                                            |
 
 Every member is optional. A key of kind `record`, the page and size keys, and the `sortOf` key cannot be
 named in `filter`; the type offers no slot for them.
@@ -81,14 +81,14 @@ named in `filter`; the type offers no slot for them.
 What a key holds is the value it reads as without `null`, and for a `flag` without `false`. A pair
 compiles only where that value is assignable to the value the condition takes:
 
-| Kind | Holds | Pairs that compile, for example |
-| --- | --- | --- |
-| `text` | `string` | `contains`, `equals` on a text field |
-| `oneOf(values)` | the offered values | `equals` on a field whose type holds every offered value |
-| `listOf(values)` | an array of them | `in` on a field whose type holds every offered value |
-| `flag(word)` | `true` | `equals` on a boolean field |
-| `numeric(...)` | `number` | a comparison on a number field |
-| `day()` | the day as a `YYYY-MM-DD` string | an operator on a field whose wire type is that string; a field typed as a `Date` does not compile, and `where` converts |
+| Kind             | Holds                            | Pairs that compile, for example                                                                                         |
+| ---------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `text`           | `string`                         | `contains`, `equals` on a text field                                                                                    |
+| `oneOf(values)`  | the offered values               | `equals` on a field whose type holds every offered value                                                                |
+| `listOf(values)` | an array of them                 | `in` on a field whose type holds every offered value                                                                    |
+| `flag(word)`     | `true`                           | `equals` on a boolean field                                                                                             |
+| `numeric(...)`   | `number`                         | a comparison on a number field                                                                                          |
+| `day()`          | the day as a `YYYY-MM-DD` string | an operator on a field whose wire type is that string; a field typed as a `Date` does not compile, and `where` converts |
 
 A value an operator takes as a range (`between`) or none at all (`isNull`) has no key kind holding it,
 so such pairs never compile from `filter`; `where` writes them.
@@ -119,9 +119,9 @@ per collection and picks between them by tab.
 
 Every size the route offers must fit the permit list's `maxLimit`.
 
-| `P`'s `maxLimit` | Check |
-| --- | --- |
-| a literal (`50`) | a compile error on the route argument where an offered size exceeds it, naming the limit |
+| `P`'s `maxLimit`           | Check                                                                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a literal (`50`)           | a compile error on the route argument where an offered size exceeds it, naming the limit                                                                         |
 | a wide `number`, or absent | none in the type. Where the map passes `maxLimit`, `bindQuery` throws a `RangeError` naming the sizes past it, once, when the module declaring the binding loads |
 
 Travel's catalogue declares its place permits `as const` with `maxLimit: MAX_PAGE_SIZE`, which
@@ -170,12 +170,12 @@ These change `src/search/` as merged by PR #19, which is unreleased, so no publi
 Every function is pure; every spec is a unit spec beside its module under `src/search/`, written before
 the code.
 
-| Spec | Covers |
-| --- | --- |
-| `bind-query.spec.ts` | each kind sent and left out; a default still sent; a flag sent as `true` only; `where` after `filter`; no `filter` member when empty; a sort word with and without `-`, several in order, none when `null`; offset and limit with chosen and fixed sizes; a route without paging; `fields` and `include`; the `RangeError` for a wide `maxLimit`, and none when the sizes fit |
-| `bind-query.spec.ts`, against the real package | `collectionQuery` from `@zeroxsolutions/query` renders a `toQuery` result to the parameters the gateway reads (`page[offset]`, `sort`, `filter[status]`, `filter[activity]=beach,diving`, the labelled form for `contains`). No double: the package is a dev dependency and the spec runs it |
-| `bind-query.types.spec.ts` | `@ts-expect-error` on a field `P` does not filter, an operator the field is not granted, a list onto an operator taking one value, text onto an enum field, an offered value outside the field's enum, a `record` key, a key the route does not declare, a sort column onto a field `P` does not sort by, a `where` condition on an unpermitted field, and a size past a literal `maxLimit`; one map that names every member compiles. One runtime case, as part 1's type spec has |
-| `src/search/index.spec.ts` | `./search` imports with `@zeroxsolutions/query` mocked to throw, which pins that the subpath never loads the package |
+| Spec                                           | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bind-query.spec.ts`                           | each kind sent and left out; a default still sent; a flag sent as `true` only; `where` after `filter`; no `filter` member when empty; a sort word with and without `-`, several in order, none when `null`; offset and limit with chosen and fixed sizes; a route without paging; `fields` and `include`; the `RangeError` for a wide `maxLimit`, and none when the sizes fit                                                                                                      |
+| `bind-query.spec.ts`, against the real package | `collectionQuery` from `@zeroxsolutions/query` renders a `toQuery` result to the parameters the gateway reads (`page[offset]`, `sort`, `filter[status]`, `filter[activity]=beach,diving`, the labelled form for `contains`). No double: the package is a dev dependency and the spec runs it                                                                                                                                                                                       |
+| `bind-query.types.spec.ts`                     | `@ts-expect-error` on a field `P` does not filter, an operator the field is not granted, a list onto an operator taking one value, text onto an enum field, an offered value outside the field's enum, a `record` key, a key the route does not declare, a sort column onto a field `P` does not sort by, a `where` condition on an unpermitted field, and a size past a literal `maxLimit`; one map that names every member compiles. One runtime case, as part 1's type spec has |
+| `src/search/index.spec.ts`                     | `./search` imports with `@zeroxsolutions/query` mocked to throw, which pins that the subpath never loads the package                                                                                                                                                                                                                                                                                                                                                               |
 
 The specs' permit list sits in `bind-query.testing.ts`, declared `as const` with zod types, modelled on
 travel's place permits: a text field with `contains`, an enum with `equals` and `in`, a facet with `in`,

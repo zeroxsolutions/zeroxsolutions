@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/response",
-  "version": "0.14.4",
+  "version": "0.14.5",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -30,7 +30,10 @@
     "zod": "^4.3.6"
   },
   "nx": {
-    "name": "@zeroxsolutions/response"
+    "name": "@zeroxsolutions/response",
+    "targets": {
+      "lint-deps": {}
+    }
   },
   "main": "./dist/index.js",
   "module": "./dist/index.js",

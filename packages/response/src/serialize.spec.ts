@@ -5,8 +5,7 @@ import { jsonApiResource, type JsonApiResource } from './resource.js';
 import { createSerializer, serializeResource } from './serialize.js';
 
 /** What the document actually carried, which is the only thing a client sees. */
-const attributesOf = (doc: Record<string, unknown>): unknown =>
-  (doc.data as { attributes: unknown }).attributes;
+const attributesOf = (doc: Record<string, unknown>): unknown => (doc.data as { attributes: unknown }).attributes;
 const relationshipsOf = (doc: Record<string, unknown>): Record<string, unknown> | undefined =>
   (doc.data as { relationships?: Record<string, unknown> }).relationships;
 
@@ -54,9 +53,13 @@ describe('sparse fieldsets restrict the document', () => {
   it('never widens: a requested field the serializer does not publish stays out', async () => {
     // The query guard refuses an undeclared field upstream, so this is the second lock, not the first.
     const doc = await serializeResource(
-      createSerializer('students', { projection }, {
-        fields: { students: ['displayName', 'orgId'] },
-      }),
+      createSerializer(
+        'students',
+        { projection },
+        {
+          fields: { students: ['displayName', 'orgId'] },
+        },
+      ),
       row,
     );
     expect(attributesOf(doc)).toEqual({ displayName: 'Tú' });
@@ -66,9 +69,13 @@ describe('sparse fieldsets restrict the document', () => {
     // The standard: "A resource object's attributes and its relationships are collectively called
     // its fields." So a fieldset naming only an attribute excludes every relationship.
     const doc = await serializeResource(
-      createSerializer('students', { projection, relators: { org: orgRelator } }, {
-        fields: { students: ['displayName'] },
-      }),
+      createSerializer(
+        'students',
+        { projection, relators: { org: orgRelator } },
+        {
+          fields: { students: ['displayName'] },
+        },
+      ),
       row,
     );
     expect(relationshipsOf(doc)?.org).toBeUndefined();
@@ -76,9 +83,13 @@ describe('sparse fieldsets restrict the document', () => {
 
   it('keeps a relationship the fieldset names', async () => {
     const doc = await serializeResource(
-      createSerializer('students', { projection, relators: { org: orgRelator } }, {
-        fields: { students: ['org'] },
-      }),
+      createSerializer(
+        'students',
+        { projection, relators: { org: orgRelator } },
+        {
+          fields: { students: ['org'] },
+        },
+      ),
       row,
     );
     expect(relationshipsOf(doc)?.org).toBeDefined();
@@ -88,9 +99,13 @@ describe('sparse fieldsets restrict the document', () => {
 describe('a declared include produces a compound document', () => {
   it('carries the related resource under `included`', async () => {
     const doc = await serializeResource(
-      createSerializer('students', { projection, relators: { org: orgRelator } }, {
-        include: ['org'],
-      }),
+      createSerializer(
+        'students',
+        { projection, relators: { org: orgRelator } },
+        {
+          include: ['org'],
+        },
+      ),
       row,
     );
     expect(doc.included).toEqual([{ type: 'orgs', id: 'o1', attributes: { name: 'Acme' } }]);
@@ -104,9 +119,13 @@ describe('a declared include produces a compound document', () => {
       relatedName: 'org',
     });
     const doc = await serializeResource(
-      createSerializer('students', { projection, relators: { org: emptyRelator } }, {
-        include: ['org'],
-      }),
+      createSerializer(
+        'students',
+        { projection, relators: { org: emptyRelator } },
+        {
+          include: ['org'],
+        },
+      ),
       row,
     );
     expect(doc.included).toEqual([]);
@@ -139,7 +158,12 @@ describe('a declared include produces a compound document', () => {
     // Self-referential, so tsc cannot infer `people`'s own type from an initializer that names it (TS7022).
     const peopleAttributes = z.object({ name: z.string() });
     const people: JsonApiResource<typeof peopleAttributes> = jsonApiResource('people', peopleAttributes, {
-      relationships: { friend: toOne(() => people, (row) => row.friend) },
+      relationships: {
+        friend: toOne(
+          () => people,
+          (row) => row.friend,
+        ),
+      },
     });
     const doc = await people.serializeMany(
       [

@@ -13,9 +13,7 @@ export class DrizzleOutbox {
 
   async stage(events: DomainEvent[]): Promise<void> {
     if (events.length === 0) return;
-    await this.executor
-      .insert(outboxTable)
-      .values(events.map((event) => ({ type: event.type, payload: event })));
+    await this.executor.insert(outboxTable).values(events.map((event) => ({ type: event.type, payload: event })));
   }
 
   pullUnpublished(limit: number): Promise<OutboxRow[]> {

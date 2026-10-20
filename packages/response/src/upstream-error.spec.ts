@@ -8,7 +8,12 @@ import { createUpstreamErrorTranslator, type UpstreamErrorAnswer } from './upstr
 const heldMetaSchema = z.object({ holders: z.array(z.string()) });
 
 const answers = {
-  'place.blocked': { status: 409, title: 'Conflict', code: 'api.place.blocked', detail: 'This place cannot be booked.' },
+  'place.blocked': {
+    status: 409,
+    title: 'Conflict',
+    code: 'api.place.blocked',
+    detail: 'This place cannot be booked.',
+  },
   'place.held': {
     status: 409,
     title: 'Conflict',
@@ -28,7 +33,9 @@ const translate = createUpstreamErrorTranslator(answers, fallback);
 describe('createUpstreamErrorTranslator', () => {
   it('answers a mapped code with this transport answer, dropping what the upstream error carried', () => {
     const error = translate({
-      errors: [{ code: 'place.blocked', detail: 'Place is blocked', source: { pointer: '/data' }, meta: { placeId: 'p1' } }],
+      errors: [
+        { code: 'place.blocked', detail: 'Place is blocked', source: { pointer: '/data' }, meta: { placeId: 'p1' } },
+      ],
     });
 
     expect(toErrorObject(error)).toStrictEqual({

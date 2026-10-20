@@ -72,7 +72,12 @@ describe('createErrorHandler', () => {
 
   it('answers a refused query 400, naming the parameter, before resolve sees it', () => {
     const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer', resolve });
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer',
+      resolve,
+    });
     const { c, calls } = fakeContext();
 
     void handler(new QueryNotPermitted('filter[secret]', 'Filtering by "secret" is not supported.'), c);
@@ -181,7 +186,11 @@ describe('createErrorHandler', () => {
   });
 
   it('names the challenge on a 401', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer realm="api"',
+    });
     const { c, calls } = fakeContext();
     void handler(new Unauthenticated(), c);
     expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
@@ -200,21 +209,33 @@ describe('createErrorHandler', () => {
   });
 
   it('names the challenge on a 401 JsonApiError', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer realm="api"',
+    });
     const { c, calls } = fakeContext();
     void handler(new JsonApiError({ code: 'test.unauthenticated', status: 401, title: 'Unauthorized' }), c);
     expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
   });
 
   it('names the challenge on a bare 401 HTTPException', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer realm="api"',
+    });
     const { c, calls } = fakeContext();
     void handler(new HTTPException(401, { message: 'nope' }), c);
     expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
   });
 
   it("keeps a 401 HTTPException's own WWW-Authenticate rather than naming a second challenge", () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer realm="api"',
+    });
     const { c, calls } = fakeContext();
     const res = new Response(null, { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="legacy"' } });
     void handler(new HTTPException(401, { res }), c);
@@ -296,8 +317,20 @@ describe('createErrorHandler', () => {
     const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c, calls } = fakeContext();
     const errors = [
-      { status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity', detail: 'Required', source: { pointer: '/name' } },
-      { status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity', detail: 'Too big', source: { pointer: '/gradeLevel' } },
+      {
+        status: '422',
+        code: 'test.unprocessable_entity',
+        title: 'Unprocessable Entity',
+        detail: 'Required',
+        source: { pointer: '/name' },
+      },
+      {
+        status: '422',
+        code: 'test.unprocessable_entity',
+        title: 'Unprocessable Entity',
+        detail: 'Too big',
+        source: { pointer: '/gradeLevel' },
+      },
     ];
 
     void handler(new RequestInvalid(422, errors), c);
@@ -309,7 +342,12 @@ describe('createErrorHandler', () => {
 
   it('asks resolve before a rejected request and a JsonApiError', () => {
     const claimed = { status: 502, errors: [{ status: '502', code: 'test.claimed', title: 'Bad Gateway' }] };
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer', resolve: () => claimed });
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer',
+      resolve: () => claimed,
+    });
     const { c, calls } = fakeContext();
 
     void handler(new RequestInvalid(400, [{ status: '400', code: 'test.bad_request', title: 'Bad Request' }]), c);
@@ -319,7 +357,12 @@ describe('createErrorHandler', () => {
   });
 
   it('stamps a request id onto errors that carry none', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer', requestId: (c) => c.req.header('cf-ray') });
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer',
+      requestId: (c) => c.req.header('cf-ray'),
+    });
     const { c, calls } = fakeContext({ 'cf-ray': 'ray-123' });
 
     void handler(new JsonApiError({ code: 'x', status: 400, title: 'Bad Request' }), c);
@@ -381,7 +424,10 @@ describe('createErrorHandler', () => {
     const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c } = fakeContext();
 
-    void handler(new RequestInvalid(422, [{ status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity' }]), c);
+    void handler(
+      new RequestInvalid(422, [{ status: '422', code: 'test.unprocessable_entity', title: 'Unprocessable Entity' }]),
+      c,
+    );
 
     expect(captured).toHaveLength(1);
     expect(captured[0].level).toBe('warning');

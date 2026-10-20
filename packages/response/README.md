@@ -67,8 +67,8 @@ them, and the serializer calls that loader when a request includes it. Nothing c
 export const trips = jsonApiResource('trips', tripAttributesSchema, {
   relationships: {
     place: toOne(
-      () => places,               // the resource the loaded rows are published as
-      (row) => row.placeId,       // beside a loader this reads the ID off the row, not the row
+      () => places, // the resource the loaded rows are published as
+      (row) => row.placeId, // beside a loader this reads the ID off the row, not the row
       { load: (ids, context: TripDocumentContext) => context.catalogue.places.byIds(ids) },
     ),
   },
@@ -83,11 +83,11 @@ deduplicated and in no order, so a page of fifty trips costs one call upstream r
 called only where the request's `include` names the relationship: a document that includes nothing makes
 no call at all, and still publishes the identifier, which is the key its own row carried.
 
-| The loader | What the document carries |
-| --- | --- |
-| answers a row for an id | that identifier, and the row under `included` |
-| answers no row for an id it was given | that identifier, and nothing under `included` |
-| throws | nothing; the failure comes out of `serialize` for the route to answer |
+| The loader                            | What the document carries                                             |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| answers a row for an id               | that identifier, and the row under `included`                         |
+| answers no row for an id it was given | that identifier, and nothing under `included`                         |
+| throws                                | nothing; the failure comes out of `serialize` for the route to answer |
 
 An id with no row back is how a row this caller may not see stays out of the document. Dropping the
 identifier with it would tell the client the trip has no place, which the row it was read off does not
@@ -117,7 +117,7 @@ export const academicsErrors = defineErrorMap([
     status: 409,
     title: 'Conflict',
     code: 'academics.class.full',
-    meta: (error) => ({ capacity: error.capacity }),   // `capacity` is typed off ClassFull
+    meta: (error) => ({ capacity: error.capacity }), // `capacity` is typed off ClassFull
   }),
 ]);
 ```
@@ -148,7 +148,7 @@ import { createErrorHandler } from '@zeroxsolutions/server';
 
 app.onError(
   createErrorHandler({
-    namespace: 'academics',   // every code THESE handlers mint carries it, so one surface has one vocabulary
+    namespace: 'academics', // every code THESE handlers mint carries it, so one surface has one vocabulary
     category: ['academics', 'http'],
     resolve: createDomainErrorResolver(academicsErrors),
     authenticationChallenge: 'Bearer',
@@ -213,13 +213,16 @@ export const PLACE_UPSTREAM_ERRORS = {
     // the return type is spelled: a callback in an object checked by `satisfies` alone is not a typed function
     // expression to @typescript-eslint/explicit-function-return-type
     meta: (upstream): Meta | undefined => {
-      const parsed = placeFullMetaSchema.safeParse(upstream);   // what the service promises, and nothing else
+      const parsed = placeFullMetaSchema.safeParse(upstream); // what the service promises, and nothing else
       return parsed.success ? parsed.data : undefined;
     },
   },
 } satisfies UpstreamErrorMap;
 
-export const translatePlaceUpstreamError = createUpstreamErrorTranslator(PLACE_UPSTREAM_ERRORS, PLACE_UPSTREAM_FALLBACK);
+export const translatePlaceUpstreamError = createUpstreamErrorTranslator(
+  PLACE_UPSTREAM_ERRORS,
+  PLACE_UPSTREAM_FALLBACK,
+);
 ```
 
 A route throws what the translator returns, so the one `onError` renders it like every other failure:
@@ -270,6 +273,37 @@ this package exists to hold.
 It locates each issue by the slot it was read from: a body member as `source.pointer`, a query member as
 `source.parameter`, a header as `source.header`. A path segment gets `meta` instead - the spec defines
 those three members and none of them means a path segment, so borrowing one would say something false.
+
+## Holding every answer to the codes a transport publishes
+
+A transport that publishes its error codes as a list binds that list once, and every answer it throws,
+translates or maps then spells one of them or fails to compile. Each fronted service's list keys its
+translator the same way, so an upstream key the service never renders is a compile error rather than a
+document that silently answers the fallback.
+
+```ts
+// entrypoints/http/error-map.ts
+import { BASE_ERROR_CODES, createJsonApiErrors } from '@zeroxsolutions/response';
+import { CATALOGUE_ERROR_CODES } from '@<scope>/catalogue/schema';
+import { API_ERROR_CODES } from '../../lib/schema/errors.js';
+
+const { error, translator, entry } = createJsonApiErrors(API_ERROR_CODES);
+
+export const translateCatalogueError = translator(
+  CATALOGUE_ERROR_CODES,
+  { 'catalogue.place.not_found': { status: 404, title: 'Not Found', code: 'api.place.not_found' } },
+  { status: 502, title: 'Bad Gateway', code: 'api.upstream_failed' },
+);
+
+throw error({ ...BASE_ERROR_CODES.FORBIDDEN, code: 'api.forbidden' });
+```
+
+The lists are values rather than type arguments: with nothing passed there is no list to fall back on,
+where a type argument left out would widen to `string`. Neither is read at runtime. `error` also refuses
+a key its answer does not declare, so a misspelled `detial` does not compile, and a thrown answer's `meta`
+is data, never the reader an upstream answer carries. `entry` is `errorEntry` with its code held to the
+same list. A constant passed to `error` keeps its literal code with `as const` or
+`satisfies ErrorAnswer<...>`; without either, `code` widens to `string` and the call does not compile.
 
 ## A request document
 
@@ -322,6 +356,8 @@ One root, no subpath, and `src/index.ts` lists every name it publishes:
 - the error document's types, `JsonApiError`, `BASE_ERROR_CODES`, `toErrorObject` / `toErrorDocument`;
 - `defineErrorMap` / `errorEntry` / `createDomainErrorResolver` and `createUpstreamErrorTranslator`, with
   the answer, entry and map types they take;
+- `createJsonApiErrors`, the `JsonApiErrors` it returns, and `ErrorAnswer`, `CodedUpstreamErrorAnswer`
+  and `CodedDomainErrorAnswer`, the answers it takes;
 - `JSON_API_MEDIA_TYPE`.
 
 The document and resource-object schemas, the other link and identifier primitives and the serializer

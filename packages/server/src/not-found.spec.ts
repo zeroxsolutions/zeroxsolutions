@@ -34,7 +34,11 @@ describe('jsonApiNotFound', () => {
   it('answers a PATCH to a path served for another method 403', async () => {
     const res = await appServing({ '/things/:id': 'get' }).request('/things/1', { method: 'PATCH' });
     expect(res.status).toBe(403);
-    expect(await firstError(res)).toMatchObject({ status: '403', code: 'test.request_forbidden', source: { pointer: '/data' } });
+    expect(await firstError(res)).toMatchObject({
+      status: '403',
+      code: 'test.request_forbidden',
+      source: { pointer: '/data' },
+    });
   });
 
   it.each([

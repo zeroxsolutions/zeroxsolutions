@@ -17,7 +17,11 @@ describe('SchemaQueueDecoder', () => {
   });
 
   it('reports a refused body as malformed, naming each slot by its dot-joined path and code', () => {
-    const decoding = new SchemaQueueDecoder(sendSchema).decode({ to: 'mai@example.com', variables: ['a', 7], attempt: '2' });
+    const decoding = new SchemaQueueDecoder(sendSchema).decode({
+      to: 'mai@example.com',
+      variables: ['a', 7],
+      attempt: '2',
+    });
 
     expect(decoding).toEqual({ outcome: 'malformed', issues: [{ path: 'variables.1', code: 'invalid_type' }] });
   });

@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/server",
-  "version": "0.6.1",
+  "version": "0.6.4",
   "private": false,
   "type": "module",
   "sideEffects": false,
@@ -38,7 +38,10 @@
     "zod": "^4.3.6"
   },
   "nx": {
-    "name": "@zeroxsolutions/server"
+    "name": "@zeroxsolutions/server",
+    "targets": {
+      "lint-deps": {}
+    }
   },
   "main": "./dist/index.js",
   "module": "./dist/index.js",

@@ -54,10 +54,12 @@ drizzle-orm, vitest (globals), nx 23, pnpm.
 ### Task 1: An error object carries at least one member (R5)
 
 **Files:**
+
 - Modify: `packages/response/src/errors/error-document.ts:18-31`
 - Test: `packages/response/src/errors/error-document.spec.ts`, `packages/response/src/errors/to-error-document.spec.ts`
 
 **Interfaces:**
+
 - Produces: `errorObjectSchema` refuses `{}`, and `toErrorDocument([{}])` throws a `ZodError`.
 
 - [ ] **Step 1: Write the failing tests**
@@ -130,18 +132,20 @@ least one member, and `BREAKING CHANGE: toErrorDocument throws on an empty error
 ### Task 2: The document schemas read exactly the standard's members (R7)
 
 **Files:**
+
 - Modify: `packages/response/src/primitives.ts`, `packages/response/src/document.ts:51-112`,
   `packages/response/src/relationship.ts:95-103`, `packages/response/src/errors/error-document.ts:39-44`
 - Test: `packages/response/src/document.spec.ts`, `packages/response/src/primitives.spec.ts`
 
 **Interfaces:**
+
 - Produces: `topLevelLinksSchema`, `relationshipLinksSchema` (both in `primitives.ts`, not exported from the index).
   `paginationLinksSchema` gains `describedby`, and `jsonApiObjectSchema` gains `ext` and `profile`. The TS interfaces
   `ResourceObject<A>` and the document interfaces keep `attributes` required, because every document this package
   serializes carries it. Only the schema a client parses with relaxes it.
 
 - [ ] **Step 1: Write the failing tests** in `document.spec.ts`, reusing the resource the file already declares
-  (called `students` below; use the file's own name):
+      (called `students` below; use the file's own name):
 
 ```ts
 describe('the document schemas read the standard as written', () => {
@@ -168,11 +172,16 @@ describe('the document schemas read the standard as written', () => {
   it('reads pagination links on a relationship', () => {
     const relationship = { links: { related: '/s/s1/org', next: '/s/s1/org?page[offset]=20' } };
     // Use a resource in this file that declares a relationship, and its relationship name.
-    expect(withRelationship.resourceObject.safeParse({ ...rowOf(withRelationship), relationships: { org: relationship } }).success).toBe(true);
+    expect(
+      withRelationship.resourceObject.safeParse({ ...rowOf(withRelationship), relationships: { org: relationship } })
+        .success,
+    ).toBe(true);
   });
 
   it('refuses a relationship object that carries none of links, data and meta', () => {
-    expect(withRelationship.resourceObject.safeParse({ ...rowOf(withRelationship), relationships: { org: {} } }).success).toBe(false);
+    expect(
+      withRelationship.resourceObject.safeParse({ ...rowOf(withRelationship), relationships: { org: {} } }).success,
+    ).toBe(false);
   });
 });
 ```
@@ -183,7 +192,12 @@ resource object of it. Declare them at the top of the describe block if the file
 ```ts
 const orgs = jsonApiResource('orgs', z.object({ name: z.string() }));
 const withRelationship = jsonApiResource('members', z.object({ name: z.string() }), {
-  relationships: { org: toOne(() => orgs, (row) => row.org) },
+  relationships: {
+    org: toOne(
+      () => orgs,
+      (row) => row.org,
+    ),
+  },
 });
 const rowOf = (_: unknown) => ({ type: 'members', id: 'm1', attributes: { name: 'A' } });
 ```
@@ -241,6 +255,7 @@ export const jsonApiObjectSchema = z.object({
 first lines.
 
 In `document.ts`:
+
 - In `resourceObjectSchema`, write `attributes: attributes.optional(),`.
 - In `resourceDocumentSchema`, write `links: topLevelLinksSchema.optional(),` and add `errors: z.never().optional(),`.
 - In `collectionDocumentSchema`, add `errors: z.never().optional(),`.
@@ -282,6 +297,7 @@ Paths: the four source files and the two spec files. Message:
 ### Task 3: A primary resource never repeats in `included` (R1)
 
 **Files:**
+
 - Modify: `packages/response/src/serialize.ts:108-152`
 - Test: `packages/response/src/serialize.spec.ts`
 
@@ -290,7 +306,12 @@ Paths: the four source files and the two spec files. Message:
 ```ts
 it('drops from included a resource that is already primary data', async () => {
   const people = jsonApiResource('people', z.object({ name: z.string() }), {
-    relationships: { friend: toOne(() => people, (row) => row.friend) },
+    relationships: {
+      friend: toOne(
+        () => people,
+        (row) => row.friend,
+      ),
+    },
   });
   const doc = await people.serializeMany(
     [
@@ -313,7 +334,7 @@ Run: `pnpm --dir packages/response exec vitest run src/serialize.spec.ts`
 Expected: FAIL, `included` holds `p1` and `p2`.
 
 - [ ] **Step 3: Implement.** Add to `serialize.ts`, and apply it after `includedAsLoaded` in both `serializeResource`
-  and `serializeCollection` (`withoutPrimary(includedAsLoaded(...))`):
+      and `serializeCollection` (`withoutPrimary(includedAsLoaded(...))`):
 
 ```ts
 /** The `type` and `id` pair a resource object is identified by. */
@@ -334,17 +355,19 @@ function withoutPrimary(document: Partial<DataDocument<Row>>): Partial<DataDocum
 - [ ] **Step 4: Run the package.** `pnpm --dir packages/response exec vitest run`. Expected: PASS.
 
 - [ ] **Step 5: Commit.** Paths: `serialize.ts` and `serialize.spec.ts`. Message:
-  `fix(response): keep a primary resource out of included`.
+      `fix(response): keep a primary resource out of included`.
 
 ### Task 4: Every id is a string (R2)
 
 **Files:**
+
 - Modify: `packages/response/src/serialize.ts:5-6`, `packages/response/src/resource.ts:127-139`,
   `packages/response/src/document-load.ts:21-31,68-70`
 - Test: `packages/response/src/resource.spec.ts`, `packages/response/src/document-load.spec.ts`,
   `packages/response/src/resource-literals.types.spec.ts`
 
 **Interfaces:**
+
 - Produces: `export interface Row { id: string; [member: string]: unknown }` in `serialize.ts`. `stamped`,
   `includedAsLoaded`, `withoutPrimary` and the return types of `serializeResource` and `serializeCollection` take
   `Record<string, unknown>` instead of `Row`, because a document is not a row.
@@ -362,7 +385,12 @@ describe('a row id that is not a string', () => {
 
   it('throws on an embedded related row whose id is not a string', async () => {
     const withOrg = jsonApiResource('members', z.object({}), {
-      relationships: { org: toOne(() => orgs, () => ({ id: 1, name: 'A' })) },
+      relationships: {
+        org: toOne(
+          () => orgs,
+          () => ({ id: 1, name: 'A' }),
+        ),
+      },
     });
     await expect(withOrg.serialize({ id: 'm1' })).rejects.toThrow(TypeError);
   });
@@ -395,8 +423,8 @@ void orgs.serialize({ id: 1, name: 'A' });
 ```
 
 - [ ] **Step 2: Run and watch them fail.**
-  Run `pnpm --dir packages/response exec vitest run` and `pnpm nx run @zeroxsolutions/response:typecheck`.
-  Expected: FAIL. No throw at runtime, and an unused `@ts-expect-error` in the type check.
+      Run `pnpm --dir packages/response exec vitest run` and `pnpm nx run @zeroxsolutions/response:typecheck`.
+      Expected: FAIL. No throw at runtime, and an unused `@ts-expect-error` in the type check.
 
 - [ ] **Step 3: Implement**
 
@@ -427,6 +455,7 @@ Retype `stamped`, `includedAsLoaded`, `withoutPrimary`, `serializeResource` and 
 as `Record<string, unknown>`. Only row parameters keep `Row`.
 
 In `resource.ts`:
+
 - Call `assertRowId(type, row)` at the top of `serialize`, and on every row at the top of `serializeMany`.
 - In the Relator callback, assert every row the relationship answers before returning it:
 
@@ -441,26 +470,29 @@ async (row): Promise<Row | Row[] | null> => {
 ```
 
 In `document-load.ts`:
+
 - `readIds(value, type)` keeps `null` and `undefined` as "asks for nothing", and throws `TypeError` via
   `assertRowId(type, { id: one })` on every other non-string.
 - `loadRelated` calls `assertRowId(type, row)` on each loaded row instead of skipping it.
 - Pass `def.related().type` at each `readIds` call site.
 
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS. A fixture elsewhere in the specs whose id is a number
-  is a defect in that fixture: change it to a string.
+      is a defect in that fixture: change it to a string.
 
 - [ ] **Step 5: Commit.** Paths: the three source files and three spec files. Message:
-  `fix(response)!: refuse a resource id that is not a string`, trailer
-  `BREAKING CHANGE: Row['id'] is typed string, and serializing a row, embedded row or foreign key whose id is not a string throws TypeError.`
+      `fix(response)!: refuse a resource id that is not a string`, trailer
+      `BREAKING CHANGE: Row['id'] is typed string, and serializing a row, embedded row or foreign key whose id is not a string throws TypeError.`
 
 ### Task 5: A declaration obeys the field namespace and the member-name rules (R3, R4, R6)
 
 **Files:**
+
 - Create: `packages/response/src/member-name.ts`
 - Modify: `packages/response/src/resource.ts:93-104`
 - Test: `packages/response/src/resource.spec.ts`, `packages/response/src/resource-literals.types.spec.ts`
 
 **Interfaces:**
+
 - Produces: `isMemberName(name: string): boolean` in `member-name.ts`, not exported from the index. `jsonApiResource`
   throws `Error` at declaration.
 
@@ -475,7 +507,9 @@ describe('a declaration the standard does not allow', () => {
   });
 
   it('throws on a relationship named id', () => {
-    expect(() => jsonApiResource('things', z.object({}), { relationships: { id: toOne(orgsRef, () => null) } })).toThrow('id');
+    expect(() =>
+      jsonApiResource('things', z.object({}), { relationships: { id: toOne(orgsRef, () => null) } }),
+    ).toThrow('id');
   });
 
   it('throws on an attribute and a relationship sharing a name', () => {
@@ -505,7 +539,9 @@ describe('a declaration the standard does not allow', () => {
   });
 
   it('accepts a space, a hyphen and an underscore inside a name', () => {
-    expect(() => jsonApiResource('things', z.object({ 'a b': z.string(), 'a-b': z.string(), a_b: z.string() }))).not.toThrow();
+    expect(() =>
+      jsonApiResource('things', z.object({ 'a b': z.string(), 'a-b': z.string(), a_b: z.string() })),
+    ).not.toThrow();
   });
 });
 ```
@@ -516,7 +552,14 @@ In `resource-literals.types.spec.ts`:
 // @ts-expect-error an attribute cannot be named id
 void jsonApiResource('things', z.object({ id: z.string() }));
 // @ts-expect-error an attribute and a relationship cannot share a name
-void jsonApiResource('things', z.object({ org: z.string() }), { relationships: { org: toOne(() => orgs, () => null) } });
+void jsonApiResource('things', z.object({ org: z.string() }), {
+  relationships: {
+    org: toOne(
+      () => orgs,
+      () => null,
+    ),
+  },
+});
 ```
 
 - [ ] **Step 2: Run and watch them fail** (vitest for the package, then the typecheck target).
@@ -572,7 +615,10 @@ function membersOf(schema: ZodType): ZodType[] {
 function memberNames(schema: ZodType): string[] {
   return membersOf(schema).flatMap((member) =>
     member instanceof z.ZodObject
-      ? Object.entries(member.shape as Record<string, ZodType>).flatMap(([name, inner]) => [name, ...memberNames(inner)])
+      ? Object.entries(member.shape as Record<string, ZodType>).flatMap(([name, inner]) => [
+          name,
+          ...memberNames(inner),
+        ])
       : [],
   );
 }
@@ -581,7 +627,11 @@ function memberNames(schema: ZodType): string[] {
  * @throws Error on a type or member name the standard does not allow, a name outside the one field namespace, or an
  *   attribute that republishes a relationship's own reference as a foreign key
  */
-function assertDeclaration(type: string, attributes: ZodObject, relationships: Readonly<Record<string, RelationshipDef<never, never>>>): void {
+function assertDeclaration(
+  type: string,
+  attributes: ZodObject,
+  relationships: Readonly<Record<string, RelationshipDef<never, never>>>,
+): void {
   if (!isMemberName(type)) throw new Error(`"${type}" is not a legal JSON:API type.`);
   const attributeNames = Object.keys(attributes.shape);
   for (const name of [...memberNames(attributes), ...Object.keys(relationships)]) {
@@ -591,10 +641,12 @@ function assertDeclaration(type: string, attributes: ZodObject, relationships: R
     if (name === 'type' || name === 'id') throw new Error(`"${type}" cannot declare a field named "${name}".`);
   }
   for (const [name, def] of Object.entries(relationships)) {
-    if (attributeNames.includes(name)) throw new Error(`"${type}" declares "${name}" as an attribute and a relationship.`);
+    if (attributeNames.includes(name))
+      throw new Error(`"${type}" declares "${name}" as an attribute and a relationship.`);
     const keys = def.cardinality === 'one' ? [`${name}Id`, `${name}_id`] : [`${name}Ids`, `${name}_ids`];
     const foreignKey = keys.find((key) => attributeNames.includes(key));
-    if (foreignKey) throw new Error(`"${type}" publishes "${foreignKey}"; the "${name}" relationship already carries it.`);
+    if (foreignKey)
+      throw new Error(`"${type}" publishes "${foreignKey}"; the "${name}" relationship already carries it.`);
   }
 }
 ```
@@ -608,20 +660,22 @@ shape), move the guard to the options parameter instead, `options: ResourceOptio
 and keep `attributes: A`.
 
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS, and every existing declaration in the specs still
-  compiles.
+      compiles.
 
 - [ ] **Step 5: Commit.** Paths: `member-name.ts`, `resource.ts` and the two spec files. Message:
-  `feat(response)!: refuse a declaration the standard's field rules forbid`, trailer
-  `BREAKING CHANGE: jsonApiResource throws, and fails to compile, on a field named type or id, a name shared by an attribute and a relationship, an illegal member name, or a foreign-key attribute beside its relationship.`
+      `feat(response)!: refuse a declaration the standard's field rules forbid`, trailer
+      `BREAKING CHANGE: jsonApiResource throws, and fails to compile, on a field named type or id, a name shared by an attribute and a relationship, an illegal member name, or a foreign-key attribute beside its relationship.`
 
 ### Task 6: A created resource answers with its location (R9)
 
 **Files:**
+
 - Create: `packages/response/src/created-response.ts`
 - Modify: `packages/response/src/index.ts`
 - Test: `packages/response/src/created-response.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   `createdResponse<D extends { data: { links?: { self?: Link } } }>(document: D, location: string): readonly [D, 201, { Location: string }]`.
   A route writes `return c.json(...createdResponse(document, location));`. hono's `c.json(object, status, headers)`
@@ -656,8 +710,8 @@ describe('createdResponse', () => {
 ```
 
 - [ ] **Step 2: Run and watch it fail.**
-  `pnpm --dir packages/response exec vitest run src/created-response.spec.ts`. Expected: FAIL, the module does not
-  exist.
+      `pnpm --dir packages/response exec vitest run src/created-response.spec.ts`. Expected: FAIL, the module does not
+      exist.
 
 - [ ] **Step 3: Implement** `created-response.ts`:
 
@@ -691,13 +745,14 @@ Add `export { createdResponse } from './created-response.js';` to `index.ts`, af
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Paths: the new module, its spec, and `index.ts`. Message:
-  `feat(response): answer a created resource with its location`.
+      `feat(response): answer a created resource with its location`.
 
 ## Package `query`
 
 ### Task 7: The page family and a bare filter refuse what they cannot read (Q1)
 
 **Files:**
+
 - Modify: `packages/query/src/bracket-params.ts:88-113`, `packages/query/src/query-parser.ts:16-30`
 - Test: `packages/query/src/bracket-params.spec.ts`, `packages/query/src/query-parser.spec.ts`
 
@@ -748,7 +803,7 @@ Any existing case asserting a fallback to the default for a bad value (for examp
 contradicts the spec. Delete it in this commit.
 
 - [ ] **Step 2: Run and watch them fail.**
-  `pnpm --dir packages/query exec vitest run src/bracket-params.spec.ts src/query-parser.spec.ts`
+      `pnpm --dir packages/query exec vitest run src/bracket-params.spec.ts src/query-parser.spec.ts`
 
 - [ ] **Step 3: Implement**
 
@@ -816,12 +871,13 @@ Remove the now-unused `z` import from `query-parser.ts` if nothing else uses it.
 - [ ] **Step 4: Run the package**, vitest plus `pnpm nx run @zeroxsolutions/query:typecheck`. Expected: PASS.
 
 - [ ] **Step 5: Commit.** Paths: the two sources and two specs. Message:
-  `fix(query)!: refuse a page member or value the strategy cannot read`, trailer
-  `BREAKING CHANGE: page members other than offset and limit, a bare filter, and a page value that is not a whole number in range answer QueryNotPermitted instead of the default.`
+      `fix(query)!: refuse a page member or value the strategy cannot read`, trailer
+      `BREAKING CHANGE: page members other than offset and limit, a bare filter, and a page value that is not a whole number in range answer QueryNotPermitted instead of the default.`
 
 ### Task 8: A malformed fieldset key is refused (Q2)
 
 **Files:**
+
 - Test: `packages/query/src/bracket-params.spec.ts`, `packages/query/src/query-parser.spec.ts`
 
 Task 7 already implemented the pattern. This task pins it.
@@ -837,13 +893,14 @@ it.each(['fields', 'fields[]', 'fields[a][b]', 'fields[a.b]'])('names the malfor
 In `query-parser.spec.ts`: `expect(refusal({ 'fields[links][x]': 'a' }).parameter).toBe('fields[links][x]');`
 
 - [ ] **Step 2: Run.** Expected: PASS against Task 7's code. Revert Task 7's `FIELDS_KEY` locally to confirm that
-  `fields[a][b]` then passes, which proves the test bites. Restore it.
+      `fields[a][b]` then passes, which proves the test bites. Restore it.
 
 - [ ] **Step 3: Commit.** Paths: the two specs. Message: `test(query): pin the refusal of a malformed fieldset key`.
 
 ### Task 9: `include` and `sort` on an endpoint that supports neither are refused (Q3)
 
 **Files:**
+
 - Modify: `packages/query/src/guard-query.ts:99-129`, `packages/query/src/query-parser.ts:97-125`
 - Test: `packages/query/src/guard-query.spec.ts`, `packages/query/src/query-parser.spec.ts`
 
@@ -896,17 +953,19 @@ if (raw['sort'] !== undefined && (permits.sortable ?? []).length === 0) {
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Paths: two sources, two specs. Message:
-  `fix(query)!: refuse include and sort where the endpoint supports neither`, trailer
-  `BREAKING CHANGE: an include or sort key, even empty, answers QueryNotPermitted on an endpoint that permits none.`
+      `fix(query)!: refuse include and sort where the endpoint supports neither`, trailer
+      `BREAKING CHANGE: an include or sort key, even empty, answers QueryNotPermitted on an endpoint that permits none.`
 
 ### Task 10: A refusal names the key the client sent (S3, query half)
 
 **Files:**
+
 - Modify: `packages/query/src/filter.ts:10-15`, `packages/query/src/filter-params.ts:31-40,100-106`,
   `packages/query/src/guard-query.ts:51-69,72-86,162-181`
 - Test: `packages/query/src/query-parser.spec.ts`
 
 **Interfaces:**
+
 - Produces: `RawFilterCondition` gains `parameter?: string` (the key the condition was read from) and
   `shorthand?: boolean`. The guard strips both, so no guarded condition carries them.
 
@@ -920,12 +979,22 @@ describe('the parameter a filter refusal names', () => {
 
   it('names the long-form label', () => {
     expect(
-      refusal({ 'filter[f3][condition][path]': 'name', 'filter[f3][condition][operator]': 'gt', 'filter[f3][condition][value]': 'x' }).parameter,
+      refusal({
+        'filter[f3][condition][path]': 'name',
+        'filter[f3][condition][operator]': 'gt',
+        'filter[f3][condition][value]': 'x',
+      }).parameter,
     ).toBe('filter[f3]');
   });
 
   it('names the key of a value its type refuses', () => {
-    expect(refusal({ 'filter[f0][condition][path]': 'price', 'filter[f0][condition][operator]': 'gt', 'filter[f0][condition][value]': 'abc' }).parameter).toBe('filter[f0]');
+    expect(
+      refusal({
+        'filter[f0][condition][path]': 'price',
+        'filter[f0][condition][operator]': 'gt',
+        'filter[f0][condition][value]': 'abc',
+      }).parameter,
+    ).toBe('filter[f0]');
   });
 
   it('carries no parameter member into the guarded condition', () => {
@@ -952,25 +1021,27 @@ export interface RawFilterCondition {
 }
 ```
 
-In `filter-params.ts`, set `parameter: \`filter[${label}]\`` in `readCondition`'s result, and
+In `filter-params.ts`, set `parameter: \`filter[${label}]\``in`readCondition`'s result, and
 `parameter: \`filter[${label}]\`, shorthand: true` on the shorthand node.
 
 In `guard-query.ts`:
+
 - `typeValue(type, value, field, parameter)` passes `parameter` to `refuse`.
 - `assertRequires` refuses with `node.parameter ?? 'filter'`.
 - `guardCondition` begins `const { parameter = 'filter', shorthand: _shorthand, ...condition } = raw;`, rename its
   argument to `raw`, and uses `parameter` in its three refusals.
 
 - [ ] **Step 4: Run the package, both targets.** Existing cases that expect `parameter: 'filter'` for a leaf refusal
-  now contradict the spec. Update them to the key.
+      now contradict the spec. Update them to the key.
 
 - [ ] **Step 5: Commit.** Paths: three sources, the spec, and any spec updated. Message:
-  `fix(query)!: name the filter key a refusal comes from`, trailer
-  `BREAKING CHANGE: QueryNotPermitted.parameter names filter[<name>] or filter[<label>] instead of filter.`
+      `fix(query)!: name the filter key a refusal comes from`, trailer
+      `BREAKING CHANGE: QueryNotPermitted.parameter names filter[<name>] or filter[<label>] instead of filter.`
 
 ### Task 11: A comma list in the shorthand is `in` (Q4, parser and guard)
 
 **Files:**
+
 - Modify: `packages/query/src/filter-params.ts:100-106`, `packages/query/src/guard-query.ts` (in `guardCondition`)
 - Test: `packages/query/src/filter-params.spec.ts`, `packages/query/src/query-parser.spec.ts`
 
@@ -1010,7 +1081,8 @@ describe('the shorthand comma list', () => {
 
   it('never splits the long form', () => {
     expect(
-      parseCollectionQuery({ 'filter[f0][condition][path]': 'name', 'filter[f0][condition][value]': 'a,b' }, listed).filter,
+      parseCollectionQuery({ 'filter[f0][condition][path]': 'name', 'filter[f0][condition][value]': 'a,b' }, listed)
+        .filter,
     ).toEqual([{ field: 'name', operator: 'equals', value: 'a,b' }]);
   });
 
@@ -1062,18 +1134,20 @@ Rename the destructured rest from Task 10 to `leaf` (`guardCondition` already ha
 and keep the name `condition` for everything after this line.
 
 - [ ] **Step 4: Run the package, both targets.** A case that sends a literal comma through the shorthand of an
-  equals-only name now contradicts the spec. Move its value to the long form.
+      equals-only name now contradicts the spec. Move its value to the long form.
 
 - [ ] **Step 5: Commit.** Message: `feat(query)!: read a shorthand comma list as in`, trailer
-  `BREAKING CHANGE: filter[<name>]=a,b reads as in; an equals-only name refuses it, and a literal comma goes in the long form.`
+      `BREAKING CHANGE: filter[<name>]=a,b reads as in; an equals-only name refuses it, and a literal comma goes in the long form.`
 
 ### Task 12: The schema declares the shorthand key for `in` (Q4, schema)
 
 **Files:**
+
 - Modify: `packages/query/src/client-query.ts:107-110`, `packages/query/src/query-schema.ts:40-45,143-148`
 - Test: `packages/query/src/query-schema.spec.ts`, `packages/query/src/query-schema.types.spec.ts`
 
 **Interfaces:**
+
 - Produces: `ShorthandPathOf<P>` (paths granting `equals` or `in`) and `ShorthandValueOf<P, F>` (`CommaList` of the
   wire value where `in` is granted), both exported from `client-query.ts`. `EqualsPathOf` stays exported unchanged.
 
@@ -1113,9 +1187,8 @@ export type ShorthandPathOf<P> = {
 }[keyof FilterableOf<P> & string];
 
 /** What a shorthand key carries: one wire value, or a comma list of them where `in` is granted. */
-export type ShorthandValueOf<P, F extends keyof FilterableOf<P>> = 'in' extends OperatorsOf<P, F>
-  ? WireValueOf<P, F> | `${WireValueOf<P, F>},${string}`
-  : WireValueOf<P, F>;
+export type ShorthandValueOf<P, F extends keyof FilterableOf<P>> =
+  'in' extends OperatorsOf<P, F> ? WireValueOf<P, F> | `${WireValueOf<P, F>},${string}` : WireValueOf<P, F>;
 ```
 
 In `query-schema.ts`, replace the filter mapped type in `CollectionQueryInput` with
@@ -1143,6 +1216,7 @@ for (const [path, declared] of filterable) {
 ### Task 13: The renderer writes a comma list, and never a literal comma, in the shorthand (Q4, renderer)
 
 **Files:**
+
 - Modify: `packages/query/src/render-query.ts:30-72,99-110`
 - Test: `packages/query/src/render-query.spec.ts`
 
@@ -1230,7 +1304,12 @@ const commaFree = (value: unknown): boolean =>
  */
 function shorthandValue(condition: RenderableCondition): string | undefined {
   if (condition.operator === 'equals' && commaFree(condition.value)) return String(condition.value);
-  if (condition.operator === 'in' && Array.isArray(condition.value) && condition.value.length > 1 && condition.value.every(commaFree)) {
+  if (
+    condition.operator === 'in' &&
+    Array.isArray(condition.value) &&
+    condition.value.length > 1 &&
+    condition.value.every(commaFree)
+  ) {
     return condition.value.map(String).join(',');
   }
   return undefined;
@@ -1247,17 +1326,19 @@ shorthand cases.
 ### Task 14: Pagination links repeat the request, and page arithmetic stays inside the collection (Q5, Q6, R8)
 
 **Files:**
+
 - Modify: `packages/query/src/collection-links.ts`, `packages/query/README.md:41-48`
 - Test: `packages/query/src/collection-links.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   `collectionLinks(path: string, received: Readonly<Record<string, string | undefined>>, page: Pagination, total: number): CollectionLinks`.
   `received` is the query the client sent (`c.req.query()`), and `page` is the guarded `{ offset, limit }` the finder
   used. `pageOffsets` keeps its signature.
 
 - [ ] **Step 1: Rewrite the `collectionLinks` describe block** of the spec (its old cases pass a query object, which
-  the new signature replaces), and add to `pageOffsets`:
+      the new signature replaces), and add to `pageOffsets`:
 
 ```ts
 it('clamps prev to the last page from an offset past the end', () => {
@@ -1270,7 +1351,13 @@ describe('collectionLinks', () => {
   const u = (query: string): string => `/v1/classes?${query.replaceAll('[', '%5B').replaceAll(']', '%5D')}`;
 
   it('repeats the request as sent, with only the offset changed', () => {
-    const received = { 'filter[name]': 'a', 'fields[classes]': 'name,roster', 'page[offset]': '3', 'page[limit]': '3', include: '' };
+    const received = {
+      'filter[name]': 'a',
+      'fields[classes]': 'name,roster',
+      'page[offset]': '3',
+      'page[limit]': '3',
+      include: '',
+    };
     expect(collectionLinks('/v1/classes', received, { offset: 3, limit: 3 }, 7)).toEqual({
       self: u('filter[name]=a&fields[classes]=name%2Croster&page[offset]=3&page[limit]=3&include='),
       first: u('filter[name]=a&fields[classes]=name%2Croster&page[offset]=0&page[limit]=3&include='),
@@ -1370,11 +1457,12 @@ sentence before it to say the links repeat the request as sent.
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Message: `fix(query)!: build pagination links from the request as sent`, trailer
-  `BREAKING CHANGE: collectionLinks takes the received query parameters and the page used, instead of a query object.`
+      `BREAKING CHANGE: collectionLinks takes the received query parameters and the page used, instead of a query object.`
 
 ### Task 15: A relationship filter is declared from the resource, and every filter comes from permitsFor (H1)
 
 **Files:**
+
 - Modify: `packages/query/src/permits-for.ts`, `packages/query/src/query-permits.ts`,
   `packages/query/src/query-schema.ts:106-117`
 - Test: `packages/query/src/permits-for.spec.ts`, `packages/query/src/permits-for.types.spec.ts`,
@@ -1382,6 +1470,7 @@ sentence before it to say the links repeat the request as sent.
   `filterable` to `collectionQuerySchema` or `collectionQuery`
 
 **Interfaces:**
+
 - Produces:
   - `DeclaredFilter<Op>`, which is `FilterableField<Op>` carrying a type-only brand, exported from `query-permits.ts`.
   - `permitsFor(schema, options?: { relationships?: Rel })`, returning an object with `filter`, `sort` and
@@ -1405,7 +1494,9 @@ describe('a relationship filter', () => {
   });
 
   it('throws at declaration on a name the resource does not relate', () => {
-    expect(() => (p.relationship as (name: string, ops: readonly string[]) => unknown)('owner', ['equals'])).toThrow('owner');
+    expect(() => (p.relationship as (name: string, ops: readonly string[]) => unknown)('owner', ['equals'])).toThrow(
+      'owner',
+    );
   });
 });
 ```
@@ -1440,6 +1531,7 @@ export type DeclaredFilter<Op extends string = string> = FilterableField<Op> & {
 ```
 
 In `permits-for.ts`:
+
 - `PathFilter` maps to `DeclaredFilter<Op> & { type: ... }`.
 - Add the options generic, `export function permitsFor<S extends ZodObject, const Rel extends Readonly<Record<string, unknown>> = Record<never, never>>(schema: S, options: { relationships?: Rel } = {}): AttributePermits<z.output<S>, Rel>`,
   and add to `AttributePermits<T, Rel>`:
@@ -1452,7 +1544,7 @@ relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in
 ): { [K in N]: DeclaredFilter<Op> & { type: ZodType<string, string> } };
 ```
 
-  and its body:
+and its body:
 
 ```ts
 relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in'>(name: N, operators: readonly Op[]) {
@@ -1463,8 +1555,9 @@ relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in
 },
 ```
 
-  Update the `permitsFor` doc comment: it declares relationship filters too, off the resource's own `relationships`
-  map (`permitsFor(resource.attributes, { relationships: resource.relationships })`).
+Update the `permitsFor` doc comment: it declares relationship filters too, off the resource's own `relationships`
+map (`permitsFor(resource.attributes, { relationships: resource.relationships })`).
+
 - In `query-schema.ts`, add `& { readonly filterable?: Readonly<Record<string, DeclaredFilter | undefined>> }` to both
   overloads' `P` constraint.
 
@@ -1475,19 +1568,21 @@ object for its attributes where the spec has none. A literal passed only to `gua
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Message:
-  `feat(query)!: declare relationship and schema filters via permitsFor`,
-  trailer
-  `BREAKING CHANGE: collectionQuerySchema no longer compiles over a hand-written filterable; declare it with permitsFor(...).filter or .relationship.`
+      `feat(query)!: declare relationship and schema filters via permitsFor`,
+      trailer
+      `BREAKING CHANGE: collectionQuerySchema no longer compiles over a hand-written filterable; declare it with permitsFor(...).filter or .relationship.`
 
 ## Package `jsonapi`
 
 ### Task 16: A media type is parsed with its weight and its extensions (S1)
 
 **Files:**
+
 - Modify: `packages/jsonapi/src/lib/negotiation/media-type.ts`
 - Test: `packages/jsonapi/src/lib/negotiation/media-type.spec.ts` (create)
 
 **Interfaces:**
+
 - Produces: `parseMediaType(value: string): ParsedMediaType`, where
   `ParsedMediaType = { type: string; params: Map<string, string>; weight: number }`. Parameters stop at `q`, which
   becomes `weight` (default 1). `ext` and `profile` values are unquoted. `isJsonApiWithDisallowedParams` keeps its name
@@ -1569,17 +1664,19 @@ export function isJsonApiWithDisallowedParams(parsed: ParsedMediaType): boolean 
 ```
 
 - [ ] **Step 4: Run the package**, vitest plus `pnpm nx run @zeroxsolutions/jsonapi:typecheck`. `negotiate.ts`
-  compiles unchanged.
+      compiles unchanged.
 
 - [ ] **Step 5: Commit.** Message: `fix(jsonapi): read q as a weight when parsing a media type`.
 
 ### Task 17: Negotiation answers extensions, wildcards and Content-Type as the standard does (S1, S2, S6, S8)
 
 **Files:**
+
 - Modify: `packages/jsonapi/src/lib/negotiation/negotiate.ts`
 - Test: `packages/jsonapi/src/lib/negotiation/negotiate.spec.ts`
 
 **Interfaces:**
+
 - Produces:
   `negotiateJsonApi(contentType: string | undefined, accept: string | undefined, namespace: string, supportedExtensions: ReadonlySet<string> = new Set()): JsonApiError | null`.
   `contentType === ''` means a body with no Content-Type, which is a 415.
@@ -1656,23 +1753,25 @@ body sent without one, an extension outside the supported set is a 415 or 406, a
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Message:
-  `fix(jsonapi)!: negotiate ext, q, wildcards and content-type per spec`, trailer
-  `BREAKING CHANGE: a Content-Type wildcard or a missing Content-Type is 415; an unsupported ext is 415 or 406; a wildcard no longer hides modified JSON:API Accept members; q=0 refuses a member.`
+      `fix(jsonapi)!: negotiate ext, q, wildcards and content-type per spec`, trailer
+      `BREAKING CHANGE: a Content-Type wildcard or a missing Content-Type is 415; an unsupported ext is 415 or 406; a wildcard no longer hides modified JSON:API Accept members; q=0 refuses a member.`
 
 ## Package `db`
 
 ### Task 18: A relationship filter resolves against its foreign-key column (H1, db half)
 
 **Files:**
+
 - Modify: `packages/db/src/utils/filter.ts` (after `FilterResolvers`, around line 157)
 - Test: `packages/db/src/utils/filter.spec.ts`
 
 **Interfaces:**
+
 - Produces: `columnResolver(column: Column): FilterResolver`, exported through `utils/index.ts` (already a star
   export).
 
 - [ ] **Step 1: Write the failing test**, following the file's existing table fixture (use its table and a text
-  column standing in for a foreign key):
+      column standing in for a foreign key):
 
 ```ts
 describe('columnResolver', () => {
@@ -1683,7 +1782,9 @@ describe('columnResolver', () => {
   });
 
   it('answers in on the column, and no condition for an empty list', () => {
-    expect(resolve({ field: 'owner', operator: 'in', value: ['u1', 'u2'] })).toEqual(inArray(things.ownerId, ['u1', 'u2']));
+    expect(resolve({ field: 'owner', operator: 'in', value: ['u1', 'u2'] })).toEqual(
+      inArray(things.ownerId, ['u1', 'u2']),
+    );
     expect(resolve({ field: 'owner', operator: 'in', value: [] })).toBeUndefined();
   });
 
@@ -1725,19 +1826,25 @@ export function columnResolver(column: Column): FilterResolver {
 ### Task 19: A refused query answers 400 with `source.parameter` from the library (S3, server half)
 
 **Files:**
+
 - Modify: `packages/server/package.json` (dependencies), `packages/server/src/error-handler.ts:30-31,67-90`
 - Test: `packages/server/src/error-handler.spec.ts`
 
 - [ ] **Step 1: Add the dependency.** Add `"@zeroxsolutions/query": "workspace:*"` to `dependencies` in
-  `packages/server/package.json`, then run `pnpm install` and `pnpm nx sync`. The sync writes the project reference
-  into `packages/server/tsconfig.lib.json`.
+      `packages/server/package.json`, then run `pnpm install` and `pnpm nx sync`. The sync writes the project reference
+      into `packages/server/tsconfig.lib.json`.
 
 - [ ] **Step 2: Write the failing tests**
 
 ```ts
 it('answers a refused query 400, naming the parameter, before resolve sees it', () => {
   const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
-  const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer', resolve });
+  const handler = createErrorHandler({
+    namespace: 'test',
+    category: CATEGORY,
+    authenticationChallenge: 'Bearer',
+    resolve,
+  });
   const { c, calls } = fakeContext();
 
   void handler(new QueryNotPermitted('filter[secret]', 'Filtering by "secret" is not supported.'), c);
@@ -1777,21 +1884,23 @@ if (err instanceof QueryNotPermitted) {
 Update the dispatch comments (`error-handler.ts:67-68,93-95`) to name the refused query as the first step.
 
 - [ ] **Step 5: Run the package**, vitest plus `pnpm nx run @zeroxsolutions/server:typecheck`. The typecheck fails on
-  `authenticationChallenge` until Task 20 lands, so hold the commit and go straight to Task 20. The two tasks commit
-  separately once Task 20 is green.
+      `authenticationChallenge` until Task 20 lands, so hold the commit and go straight to Task 20. The two tasks commit
+      separately once Task 20 is green.
 
 - [ ] **Step 6: Commit.** Paths: `package.json`, `tsconfig.lib.json`, `pnpm-lock.yaml`, `error-handler.ts` and the
-  spec. `pnpm-lock.yaml` sits outside the package but only records this dependency. Message:
-  `feat(server)!: answer a refused query as 400 with its parameter`, trailer
-  `BREAKING CHANGE: QueryNotPermitted is answered by the library before resolve, as <namespace>.query_not_permitted.`
+      spec. `pnpm-lock.yaml` sits outside the package but only records this dependency. Message:
+      `feat(server)!: answer a refused query as 400 with its parameter`, trailer
+      `BREAKING CHANGE: QueryNotPermitted is answered by the library before resolve, as <namespace>.query_not_permitted.`
 
 ### Task 20: A 401 names its challenge, and a thrown response keeps its headers (S5)
 
 **Files:**
+
 - Modify: `packages/server/src/error-handler.ts:33-39,53-65,74-76,88-89,129-132`
 - Test: `packages/server/src/error-handler.spec.ts`
 
 **Interfaces:**
+
 - Produces: `ErrorHandlerOptions.authenticationChallenge: string` (required). `ClaimedError` gains
   `headers?: Record<string, string>`.
 
@@ -1799,7 +1908,11 @@ Update the dispatch comments (`error-handler.ts:67-68,93-95`) to name the refuse
 
 ```ts
 it('names the challenge on a 401', () => {
-  const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer realm="api"' });
+  const handler = createErrorHandler({
+    namespace: 'test',
+    category: CATEGORY,
+    authenticationChallenge: 'Bearer realm="api"',
+  });
   const { c, calls } = fakeContext();
   void handler(new Unauthenticated(), c);
   expect(calls[0].headers['WWW-Authenticate']).toBe('Bearer realm="api"');
@@ -1834,9 +1947,10 @@ authenticationChallenge: string;
   `content-length`:
 
 ```ts
-const kept = err instanceof HTTPException && err.res
-  ? Object.fromEntries([...err.res.headers].filter(([name]) => name !== 'content-type' && name !== 'content-length'))
-  : undefined;
+const kept =
+  err instanceof HTTPException && err.res
+    ? Object.fromEntries([...err.res.headers].filter(([name]) => name !== 'content-type' && name !== 'content-length'))
+    : undefined;
 ```
 
 - The render passes `{ ...headers, 'Content-Type': JSON_API_MEDIA_TYPE }` to `c.body`.
@@ -1844,18 +1958,20 @@ const kept = err instanceof HTTPException && err.res
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS. Task 19's case now passes too.
 
 - [ ] **Step 5: Commit Task 19**, then this task. Paths for this one: `error-handler.ts` and the spec, whose Task 19
-  hunk is already committed. Message: `feat(server)!: challenge a 401 and keep a thrown response's headers`,
-  trailer `BREAKING CHANGE: createErrorHandler requires authenticationChallenge.`
+      hunk is already committed. Message: `feat(server)!: challenge a 401 and keep a thrown response's headers`,
+      trailer `BREAKING CHANGE: createErrorHandler requires authenticationChallenge.`
 
 ### Task 21: Only a JSON:API body is labelled JSON:API, a body without Content-Type is 415, and an unmatched route answers an error document (S4, S8)
 
 **Files:**
+
 - Create: `packages/server/src/not-found.ts`
 - Modify: `packages/server/src/content-negotiation.ts:19-27`, `packages/server/src/error-handler.ts` (export
   `errorObjectByStatus`), `packages/server/src/index.ts`
 - Test: `packages/server/src/content-negotiation.spec.ts`, `packages/server/src/not-found.spec.ts` (create)
 
 **Interfaces:**
+
 - Produces:
   - `jsonApiNotFound(options: SurfaceVocabulary): NotFoundHandler`. It takes the vocabulary object every handler in
     this package takes.
@@ -1884,7 +2000,9 @@ it('relabels the application/json that c.json writes', async () => {
 });
 
 it('answers 415 to a body sent with no Content-Type', async () => {
-  const res = await appWithNegotiation().request(new Request('http://negotiation.test/', { method: 'POST', body: '{}' }));
+  const res = await appWithNegotiation().request(
+    new Request('http://negotiation.test/', { method: 'POST', body: '{}' }),
+  );
   expect(res.status).toBe(415);
 });
 
@@ -1969,17 +2087,18 @@ Export `errorObjectByStatus` from `error-handler.ts` (not from the index), and a
 - [ ] **Step 4: Run the package, both targets.** Expected: PASS.
 
 - [ ] **Step 5: Commit.** Message:
-  `fix(server)!: label only json:api bodies and answer unmatched routes`, trailer
-  `BREAKING CHANGE: a body with no Content-Type is 415, and a response of another media type keeps its own header.`
+      `fix(server)!: label only json:api bodies and answer unmatched routes`, trailer
+      `BREAKING CHANGE: a body with no Content-Type is 415, and a response of another media type keeps its own header.`
 
 ### Task 22: An error source points at something that exists, and an unknown query key is its own 400 (S7, S9)
 
 **Files:**
+
 - Modify: `packages/server/src/validation-hook.ts`
 - Test: `packages/server/src/validation-hook.spec.ts`
 
 - [ ] **Step 1: Write the failing tests**, using the file's `createClassRoute` app (`page` is a plain `z.object`
-  query). Add a strict route beside it:
+      query). Add a strict route beside it:
 
 ```ts
 const strictQueryRoute = createRoute({
@@ -2048,7 +2167,11 @@ In the hook, read `result.data` (what `@hono/zod-validator` 0.9.0 passes as the 
 const errors: ErrorObject[] = result.error.issues.flatMap((issue) => {
   const base = { status: String(status), code, title, detail: issue.message };
   if (target === 'query' && issue.code === 'unrecognized_keys') {
-    return issue.keys.map((key) => ({ ...base, detail: `The query parameter "${key}" cannot be processed.`, source: { parameter: key } }));
+    return issue.keys.map((key) => ({
+      ...base,
+      detail: `The query parameter "${key}" cannot be processed.`,
+      source: { parameter: key },
+    }));
   }
   if (body) return [{ ...base, source: { pointer: pointerTo(existingPrefix(result.data, issue.path)) } }];
   const path = issue.path.map(String).join('.');
@@ -2065,11 +2188,11 @@ Update the hook's doc comment: a pointer names what exists, and a route's query 
 `z.strictObject`.
 
 - [ ] **Step 4: Run the package, both targets.** Existing cases asserting pointer `/name` for a missing `name` now
-  contradict the spec. They change to the parent pointer.
+      contradict the spec. They change to the parent pointer.
 
 - [ ] **Step 5: Commit.** Message: `fix(server)!: point error sources at what exists, name unknown keys`,
-  trailer
-  `BREAKING CHANGE: a missing member points at its parent; a whole-target issue carries pointer "" for a body and no source otherwise; an unrecognized query key is its own 400.`
+      trailer
+      `BREAKING CHANGE: a missing member points at its parent; a whole-target issue carries pointer "" for a body and no source otherwise; an unrecognized query key is its own 400.`
 
 ## Gate and release
 
@@ -2087,7 +2210,7 @@ grep -E 'Successfully ran targets lint, typecheck, build, test for [0-9]+ projec
 Expected: the success line, with the project count `pnpm nx show projects | wc -l` prints.
 
 - [ ] **Step 2: Push the branch, open the PR, read its run.** `gh pr create` into master with a description that
-  lists the five releases and ends with the generated-with line. Merge only after the user approves.
+      lists the five releases and ends with the generated-with line. Merge only after the user approves.
 
 - [ ] **Step 3: Release, after the user confirms.** From a clean worktree off the merged master:
   - `pnpm nx release version --projects=@zeroxsolutions/response,@zeroxsolutions/query,@zeroxsolutions/jsonapi,@zeroxsolutions/db,@zeroxsolutions/server --dry-run`.

@@ -22,7 +22,9 @@ export type AttributePath<T, Depth extends number = 3> = Depth extends 0
     ? U extends Leaf
       ? never
       : {
-          [K in SharedKeys<U>]-?: K | (AttributePath<U[K], Down[Depth]> extends infer S extends string ? `${K}.${S}` : never);
+          [K in SharedKeys<U>]-?:
+            | K
+            | (AttributePath<U[K], Down[Depth]> extends infer S extends string ? `${K}.${S}` : never);
         }[SharedKeys<U>]
     : never;
 

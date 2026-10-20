@@ -12,9 +12,10 @@ import {
 } from '../sender/index.js';
 import { CloudflareMailSender } from './email.js';
 
-function fakeBinding(
-  send: (message: EmailMessageBuilder) => Promise<EmailSendResult>,
-): { binding: SendEmail; sent: EmailMessageBuilder[] } {
+function fakeBinding(send: (message: EmailMessageBuilder) => Promise<EmailSendResult>): {
+  binding: SendEmail;
+  sent: EmailMessageBuilder[];
+} {
   const sent: EmailMessageBuilder[] = [];
   return {
     sent,

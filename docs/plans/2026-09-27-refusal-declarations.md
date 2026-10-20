@@ -36,11 +36,13 @@
 ### Task 1: `errorResponse` declares a `Retry-After`
 
 **Files:**
+
 - Modify: `packages/response/src/api-response.ts` (the `JsonApiResponse` interface at 13-16, `errorResponse` at 23-26)
 - Modify: `packages/response/src/index.ts:4`
 - Create: `packages/response/src/api-response.spec.ts`
 
 **Interfaces:**
+
 - Produces: `errorResponse(description: string, options?: { retryAfterSeconds: number }): JsonApiResponse<typeof errorDocumentSchema>`; `export interface RetryAfterHeader { description: string; required: true; schema: { type: 'integer'; minimum: 1 } }`; `JsonApiResponse` gains `headers?: { 'Retry-After': RetryAfterHeader }`. Both types exported from the package root.
 
 - [ ] **Step 1: Write the failing test**
@@ -193,10 +195,12 @@ Expected: the status is empty. If it shows `MM` on a committed path, the hook's 
 ### Task 2: `BASE_ERROR_CODES` carries 429
 
 **Files:**
+
 - Modify: `packages/response/src/errors/error-registry.ts:8-19`
 - Test: `packages/server/src/error-handler.spec.ts` (new case after `maps a bare HTTPException by status via the base registry`, currently 72-85)
 
 **Interfaces:**
+
 - Produces: `BASE_ERROR_CODES.TOO_MANY_REQUESTS: { status: 429, title: 'Too Many Requests' }`.
 
 - [ ] **Step 1: Write the failing test**
@@ -204,20 +208,20 @@ Expected: the status is empty. If it shows `MM` on a committed path, the hook's 
 In `packages/server/src/error-handler.spec.ts`, add after the `maps a bare HTTPException by status via the base registry` case:
 
 ```ts
-  it('maps a bare 429 HTTPException to the base registry title and code', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
-    const { c, calls } = fakeContext();
+it('maps a bare 429 HTTPException to the base registry title and code', () => {
+  const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+  const { c, calls } = fakeContext();
 
-    void handler(new HTTPException(429, { message: 'slow down' }), c);
+  void handler(new HTTPException(429, { message: 'slow down' }), c);
 
-    expect(calls[0].status).toBe(429);
-    expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
-      status: '429',
-      code: 'test.too_many_requests',
-      title: 'Too Many Requests',
-      detail: 'slow down',
-    });
+  expect(calls[0].status).toBe(429);
+  expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
+    status: '429',
+    code: 'test.too_many_requests',
+    title: 'Too Many Requests',
+    detail: 'slow down',
   });
+});
 ```
 
 - [ ] **Step 2: Run the test to verify it fails**
@@ -282,11 +286,13 @@ Expected: the status is empty; handle an `MM` entry as in Task 1.
 ### Task 3: `server` declares what negotiation answers
 
 **Files:**
+
 - Modify: `packages/server/src/content-negotiation.ts` (imports at 1-4; the new export after `jsonApiContentNegotiation`)
 - Modify: `packages/server/src/index.ts:6`
 - Test: `packages/server/src/content-negotiation.spec.ts`
 
 **Interfaces:**
+
 - Consumes: `errorResponse(description, { retryAfterSeconds })` from Task 1.
 - Produces: `export const NEGOTIATION_RESPONSES: { readonly 406: JsonApiResponse<...>; readonly 415: JsonApiResponse<...> }` from the `server` root.
 
@@ -355,7 +361,7 @@ Expected: FAIL. `NEGOTIATION_RESPONSES` is not exported, so both new cases fail 
 
 In `packages/server/src/content-negotiation.ts`, change the response import to `import { errorResponse, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';` and append:
 
-```ts
+````ts
 /**
  * The refusals {@link jsonApiContentNegotiation} answers with, for a route to spread into its declared
  * responses, so a status the gate gains is declared wherever it is mounted.
@@ -369,7 +375,7 @@ export const NEGOTIATION_RESPONSES = {
   406: errorResponse('The Accept header names no type this surface answers in'),
   415: errorResponse('The Content-Type header names a type this surface does not read'),
 } as const;
-```
+````
 
 In `packages/server/src/index.ts`, change line 6 to:
 
@@ -416,10 +422,12 @@ Expected: the status is empty; handle an `MM` entry as in Task 1.
 ### Task 4: An unclaimed 500 carries no `detail`
 
 **Files:**
+
 - Modify: `packages/server/src/error-handler.ts:44`
 - Test: `packages/server/src/error-handler.spec.ts` (`maps an unhandled error to a 500 document`, currently 116-128, plus one new case after it)
 
 **Interfaces:**
+
 - None consumed or produced.
 
 - [ ] **Step 1: Write the failing test**
@@ -427,28 +435,28 @@ Expected: the status is empty; handle an `MM` entry as in Task 1.
 In `packages/server/src/error-handler.spec.ts`, change the assertion in `maps an unhandled error to a 500 document` from `toMatchObject` to:
 
 ```ts
-    expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
-      status: '500',
-      code: 'test.internal_server_error',
-      title: 'Internal Server Error',
-    });
+expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
+  status: '500',
+  code: 'test.internal_server_error',
+  title: 'Internal Server Error',
+});
 ```
 
 and add after that case:
 
 ```ts
-  it('omits the detail of an HTTPException whose message only repeats its title', () => {
-    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
-    const { c, calls } = fakeContext();
+it('omits the detail of an HTTPException whose message only repeats its title', () => {
+  const handler = createErrorHandler({ namespace: 'test', category: CATEGORY });
+  const { c, calls } = fakeContext();
 
-    void handler(new HTTPException(404, { message: 'Not Found' }), c);
+  void handler(new HTTPException(404, { message: 'Not Found' }), c);
 
-    expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
-      status: '404',
-      code: 'test.not_found',
-      title: 'Not Found',
-    });
+  expect(JSON.parse(calls[0].data).errors[0]).toStrictEqual({
+    status: '404',
+    code: 'test.not_found',
+    title: 'Not Found',
   });
+});
 ```
 
 - [ ] **Step 2: Run the tests to verify the first fails**
@@ -461,7 +469,7 @@ Expected: FAIL on `maps an unhandled error to a 500 document`, received an extra
 In `packages/server/src/error-handler.ts`, change line 44 to:
 
 ```ts
-  const detail = err instanceof HTTPException ? err.message : undefined;
+const detail = err instanceof HTTPException ? err.message : undefined;
 ```
 
 - [ ] **Step 4: Run the tests to verify they pass**

@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/db",
-  "version": "9.3.5",
+  "version": "10.3.0",
   "description": "Generic Drizzle toolkit - the id column and audit timestamps a table takes, a base repository, the unit-of-work and transactional outbox impls, and the filter/sort/pagination query helpers, for PostgreSQL (postgres-js) and Cloudflare D1; ships no domain schema. Shared across ZeroXSolutions services.",
   "private": false,
   "type": "module",
@@ -32,6 +32,11 @@
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",
       "default": "./dist/testing/index.js"
+    },
+    "./containers": {
+      "types": "./dist/containers/index.d.ts",
+      "import": "./dist/containers/index.js",
+      "default": "./dist/containers/index.js"
     }
   },
   "dependencies": {
@@ -64,5 +69,10 @@
     "drizzle-orm": "^0.45.1",
     "postgres": "^3.4.9",
     "zod": "^4.3.6"
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
   }
 }

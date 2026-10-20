@@ -24,20 +24,20 @@ container-free.
 
 ## What it ships
 
-| Export | Kind | Purpose |
-| ------ | ---- | ------- |
-| `Entity<TId>` | base class | a domain object with a stable identity — equal by `id`, not attributes |
-| `ValueObject` | base class | an immutable, identity-less value — equal by its `equalityComponents()` |
-| `AggregateRoot<TId>` | base class | the write's consistency boundary — `raise(event)` + `pullEvents()` |
-| `DomainCommand` | base class | marker for a write intent, routed by the bus to its one handler |
-| `DomainEvent` | base class | a past-tense fact; `type` is the stable wire discriminator |
-| `MessageBus` | class | `send` a command to its one handler, `publish` an event to all its handlers |
-| `bootstrap` | function | build a bus from a DI container, wired from what each registered handler declares |
-| `ICommandHandler` / `IEventHandler` | port (type) | the handler class shape `bootstrap` reads — each declares the message it handles |
-| `IUnitOfWork<TScope>` | port (type) | run a use case in one atomic transaction (impl in `@zeroxsolutions/db`) |
-| `IOutboxWriter` | port (type) | stage domain events inside that same transaction (impl in `@zeroxsolutions/db`) |
-| `uuidV7IdGenerator` / `IIdGenerator` | value / port | app-assigned, time-ordered **uuid v7** identifiers |
-| `systemClock` / `IClock` | value / port | an injectable current instant — deterministic under test |
+| Export                               | Kind         | Purpose                                                                           |
+| ------------------------------------ | ------------ | --------------------------------------------------------------------------------- |
+| `Entity<TId>`                        | base class   | a domain object with a stable identity — equal by `id`, not attributes            |
+| `ValueObject`                        | base class   | an immutable, identity-less value — equal by its `equalityComponents()`           |
+| `AggregateRoot<TId>`                 | base class   | the write's consistency boundary — `raise(event)` + `pullEvents()`                |
+| `DomainCommand`                      | base class   | marker for a write intent, routed by the bus to its one handler                   |
+| `DomainEvent`                        | base class   | a past-tense fact; `type` is the stable wire discriminator                        |
+| `MessageBus`                         | class        | `send` a command to its one handler, `publish` an event to all its handlers       |
+| `bootstrap`                          | function     | build a bus from a DI container, wired from what each registered handler declares |
+| `ICommandHandler` / `IEventHandler`  | port (type)  | the handler class shape `bootstrap` reads — each declares the message it handles  |
+| `IUnitOfWork<TScope>`                | port (type)  | run a use case in one atomic transaction (impl in `@zeroxsolutions/db`)           |
+| `IOutboxWriter`                      | port (type)  | stage domain events inside that same transaction (impl in `@zeroxsolutions/db`)   |
+| `uuidV7IdGenerator` / `IIdGenerator` | value / port | app-assigned, time-ordered **uuid v7** identifiers                                |
+| `systemClock` / `IClock`             | value / port | an injectable current instant — deterministic under test                          |
 
 ## Quickstart
 
@@ -47,14 +47,16 @@ container-free.
 import { AggregateRoot, DomainEvent } from '@zeroxsolutions/cosmic';
 
 class ClassCreated extends DomainEvent {
-  readonly type = 'class.created';               // stable wire discriminator (survives minification)
-  constructor(readonly classId: string) { super(); }
+  readonly type = 'class.created'; // stable wire discriminator (survives minification)
+  constructor(readonly classId: string) {
+    super();
+  }
 }
 
 class Class extends AggregateRoot<string> {
   static create(id: string): Class {
     const klass = new Class(id);
-    klass.raise(new ClassCreated(id));           // recorded; drained later by pullEvents()
+    klass.raise(new ClassCreated(id)); // recorded; drained later by pullEvents()
     return klass;
   }
 }
@@ -66,12 +68,19 @@ class Class extends AggregateRoot<string> {
 import { ValueObject } from '@zeroxsolutions/cosmic';
 
 class Money extends ValueObject {
-  constructor(readonly amountMinor: number, readonly currency: string) {
+  constructor(
+    readonly amountMinor: number,
+    readonly currency: string,
+  ) {
     super();
     if (amountMinor < 0) throw new Error('negative amount');
   }
-  protected equalityComponents() { return [this.amountMinor, this.currency]; }
-  add(other: Money): Money { return new Money(this.amountMinor + other.amountMinor, this.currency); }
+  protected equalityComponents() {
+    return [this.amountMinor, this.currency];
+  }
+  add(other: Money): Money {
+    return new Money(this.amountMinor + other.amountMinor, this.currency);
+  }
 }
 
 new Money(500, 'USD').equals(new Money(500, 'USD')); // true — same value, not the same instance
@@ -83,12 +92,23 @@ new Money(500, 'USD').equals(new Money(500, 'USD')); // true — same value, not
 import { MessageBus, DomainCommand } from '@zeroxsolutions/cosmic';
 
 class CreateClass extends DomainCommand {
-  constructor(readonly name: string, readonly actorId: string) { super(); }
+  constructor(
+    readonly name: string,
+    readonly actorId: string,
+  ) {
+    super();
+  }
 }
 
 const bus = new MessageBus();
-bus.onCommand(CreateClass, async (cmd) => { /* load → behave → save */ return newId; });
-bus.onEvent(ClassCreated, [async (evt) => { /* in-process reaction */ }]);
+bus.onCommand(CreateClass, async (cmd) => {
+  /* load → behave → save */ return newId;
+});
+bus.onEvent(ClassCreated, [
+  async (evt) => {
+    /* in-process reaction */
+  },
+]);
 
 const id = await bus.send(new CreateClass('Algebra I', actorId)); // routed to the one handler
 ```
@@ -102,8 +122,8 @@ adding a handler touches one file:
 
 ```ts
 import { bootstrap } from '@zeroxsolutions/cosmic';
-import './handlers/index.js';        // side effect only: loading it IS what registers the handlers
-                                     // omit it and bootstrap raises, naming the token
+import './handlers/index.js'; // side effect only: loading it IS what registers the handlers
+// omit it and bootstrap raises, naming the token
 
 const bus = bootstrap(container, { commandHandler: TOKENS.COMMAND_HANDLER });
 ```
@@ -119,7 +139,9 @@ child.
 ```ts
 // A domain error is a plain `Error` subclass carrying only domain data — no code, no status, no base.
 class ClassFull extends Error {
-  constructor() { super('Class is at capacity'); }
+  constructor() {
+    super('Class is at capacity');
+  }
 }
 // the domain throws it; the transport's central onError maps the error TYPE to a status + error
 // document via its own registry (see @zeroxsolutions/jsonapi's defineErrorMap / createDomainErrorResolver).
@@ -132,10 +154,11 @@ the transport per invocation and injected into the handler by token. A handler r
 transaction and stages the aggregate's events to the outbox **in that same transaction**:
 
 ```ts
-await this.uow.run(async (tx) => {                 // tx = whatever the impl binds to the transaction
+await this.uow.run(async (tx) => {
+  // tx = whatever the impl binds to the transaction
   const klass = Class.create(this.ids.next());
   await tx.resolve<IClassAggregateRepository>(TOKENS.CLASS_AGGREGATE_REPOSITORY).save(klass);
-  await tx.resolve<IOutboxWriter>(TOKENS.OUTBOX).stage(klass.pullEvents());  // both rows commit atomically
+  await tx.resolve<IOutboxWriter>(TOKENS.OUTBOX).stage(klass.pullEvents()); // both rows commit atomically
 });
 ```
 

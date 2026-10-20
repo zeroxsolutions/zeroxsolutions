@@ -82,12 +82,12 @@ export const welcome: ExportedHandlerQueueHandler<Env, unknown> = async (batch, 
 
 `batch.messages` goes in unchanged: a Cloudflare `Message<unknown>` already satisfies `QueueMessage`.
 
-| The message | Settled | Reported through |
-| --- | --- | --- |
-| decoded, and `handle` resolved | `ack` | nothing - `handle` logs its own outcome |
-| `ignored` - the decoder does not claim it | `ack` | `rejected` |
-| `malformed` - it will never become readable | `ack` | `rejected` |
-| `decode` or `handle` threw | `retry` | `failed`, with the stage that threw |
+| The message                                 | Settled | Reported through                        |
+| ------------------------------------------- | ------- | --------------------------------------- |
+| decoded, and `handle` resolved              | `ack`   | nothing - `handle` logs its own outcome |
+| `ignored` - the decoder does not claim it   | `ack`   | `rejected`                              |
+| `malformed` - it will never become readable | `ack`   | `rejected`                              |
+| `decode` or `handle` threw                  | `retry` | `failed`, with the stage that threw     |
 
 A failing message is retried on its own, so the messages behind it in the batch are still handled.
 Messages run one at a time, in batch order.

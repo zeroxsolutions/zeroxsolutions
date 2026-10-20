@@ -2,7 +2,7 @@ import type { ZodType } from 'zod';
 import type { FilterTree, FilterTreeBounds, FilterTreeGroup, RawFilterCondition } from './filter.js';
 import type { SortField } from './collection-query.js';
 import { QueryNotPermitted } from './query-error.js';
-import type { CollectionQueryPermits, ResourceQueryPermits } from './query-permits.js';
+import { computedNames, type CollectionQueryPermits, type ResourceQueryPermits } from './query-permits.js';
 import type { GuardedCollectionQuery, PermittedResourceQuery, ResourceQuery } from './collection-query.js';
 
 /**
@@ -106,7 +106,7 @@ function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits
   const fields: Record<string, string[]> = {};
   for (const [type, names] of Object.entries(parsed.fields)) {
     const selectable = permitted[type];
-    const answered = computed[type] ?? [];
+    const answered = computedNames(computed[type]);
     if (!selectable && answered.length === 0) {
       throw refuse(`fields[${type}]`, `Sparse fieldsets are not supported for "${type}".`);
     }
@@ -118,7 +118,8 @@ function guardDocumentShape(parsed: ResourceQuery, permits: ResourceQueryPermits
     fields[type] = names.filter((name) => !answered.includes(name));
   }
   for (const [type, names] of Object.entries(permitted)) {
-    fields[type] ??= [...names];
+    const answered = computedNames(computed[type]);
+    fields[type] ??= names.filter((name) => !answered.includes(name));
   }
 
   if (parsed.include !== undefined && include.length === 0) {
@@ -158,7 +159,9 @@ export function guardCollectionQuery(
     }
   }
 
-  const rootFields = new Set(parsed.filter.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field));
+  const rootFields = new Set(
+    parsed.filter.filter((node) => !isGroup(node)).map((node) => (node as RawFilterCondition).field),
+  );
   for (const order of parsed.sort) {
     for (const needed of permits.sortRequires?.[order.field] ?? []) {
       if (!rootFields.has(needed)) throw refuse('sort', `Sorting by "${order.field}" needs "${needed}" in the filter.`);
@@ -173,7 +176,10 @@ export function guardCollectionQuery(
     }
     // One shorthand value on a name granting `in` alone asks for that one member.
     const condition =
-      shorthand && leaf.operator === 'equals' && !declared.operators.includes('equals') && declared.operators.includes('in')
+      shorthand &&
+      leaf.operator === 'equals' &&
+      !declared.operators.includes('equals') &&
+      declared.operators.includes('in')
         ? { ...leaf, operator: 'in', value: [leaf.value] }
         : leaf;
     if (!declared.operators.includes(condition.operator)) {

@@ -7,9 +7,10 @@ import type { Transaction } from './repository.js';
  * `makeRepositories` binds to that transaction. Commits when the work resolves, rolls back if it throws.
  * Implements the driver-agnostic {@link IUnitOfWork} port from `@zeroxsolutions/cosmic`.
  */
-export class DrizzleUnitOfWork<TSchema extends Record<string, unknown>, TRepositories>
-  implements IUnitOfWork<TRepositories>
-{
+export class DrizzleUnitOfWork<
+  TSchema extends Record<string, unknown>,
+  TRepositories,
+> implements IUnitOfWork<TRepositories> {
   constructor(
     private readonly db: PostgresJsDatabase<TSchema>,
     private readonly makeRepositories: (tx: Transaction<TSchema>) => TRepositories,

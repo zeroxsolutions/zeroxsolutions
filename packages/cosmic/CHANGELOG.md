@@ -31,12 +31,12 @@ This was a version bump only for @zeroxsolutions/cosmic to align it with other p
 
 ### 💅 Refactors
 
-- ⚠️  **cosmic:** drop the Brand type ([ebe6764](https://github.com/zeroxsolutions/zeroxsolutions/commit/ebe6764))
+- ⚠️ **cosmic:** drop the Brand type ([ebe6764](https://github.com/zeroxsolutions/zeroxsolutions/commit/ebe6764))
 - state an explicit return type on every function ([8ee4264](https://github.com/zeroxsolutions/zeroxsolutions/commit/8ee4264))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **cosmic:** drop the Brand type  ([ebe6764](https://github.com/zeroxsolutions/zeroxsolutions/commit/ebe6764))
+- **cosmic:** drop the Brand type ([ebe6764](https://github.com/zeroxsolutions/zeroxsolutions/commit/ebe6764))
   the Brand type is no longer exported. Declare an id as
   `z.uuid().brand<'XId'>()` and infer its type from that schema.
 
@@ -52,11 +52,11 @@ This was a version bump only for @zeroxsolutions/cosmic to align it with other p
 
 ### 🩹 Fixes
 
-- ⚠️  **cosmic:** name an empty handler family instead of wiring a bus to nothing ([296f5bd](https://github.com/zeroxsolutions/zeroxsolutions/commit/296f5bd))
+- ⚠️ **cosmic:** name an empty handler family instead of wiring a bus to nothing ([296f5bd](https://github.com/zeroxsolutions/zeroxsolutions/commit/296f5bd))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **cosmic:** name an empty handler family instead of wiring a bus to nothing  ([296f5bd](https://github.com/zeroxsolutions/zeroxsolutions/commit/296f5bd))
+- **cosmic:** name an empty handler family instead of wiring a bus to nothing ([296f5bd](https://github.com/zeroxsolutions/zeroxsolutions/commit/296f5bd))
   naming a token with no registration now throws instead of wiring an empty
   family. A context that named a family it does not have must drop that token.
 

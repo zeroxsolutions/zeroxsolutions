@@ -7,14 +7,14 @@ Measured at zeroxsolutions `561af90`, travel `4804dc0`, agent-plugins `ddbc1f5`.
 `@zeroxsolutions/response` publishes the JSON:API error object's members in its schema, but the helpers
 that produce one reach only part of it:
 
-| Member | `JsonApiError` | domain map | upstream map | `createValidationHook` |
-| --- | --- | --- | --- | --- |
-| `id` | stamped by the handler | stamped by the handler | stamped by the handler | none: it answers without `onError` |
-| `links` | none | none | none | none |
-| `code` | required | optional | required | yes |
-| `detail` | kept in `message`, dropped when equal to `title` | `error.message` | yes | yes |
-| `source` | yes | yes | dropped | yes |
-| `meta` | none | none | none | param and cookie issues only |
+| Member   | `JsonApiError`                                   | domain map             | upstream map           | `createValidationHook`             |
+| -------- | ------------------------------------------------ | ---------------------- | ---------------------- | ---------------------------------- |
+| `id`     | stamped by the handler                           | stamped by the handler | stamped by the handler | none: it answers without `onError` |
+| `links`  | none                                             | none                   | none                   | none                               |
+| `code`   | required                                         | optional               | required               | yes                                |
+| `detail` | kept in `message`, dropped when equal to `title` | `error.message`        | yes                    | yes                                |
+| `source` | yes                                              | yes                    | dropped                | yes                                |
+| `meta`   | none                                             | none                   | none                   | param and cookie issues only       |
 
 The error document carries `errors` alone, where a success document carries `jsonapi.version`, and
 `errorObjectSchema` re-spells `links` as two strings beside the `linkSchema` and `metaSchema` that
@@ -38,9 +38,7 @@ classify pins `response` `0.7.3` and `jsonapi` `0.8.4`, and affitrack pins `resp
 
 ```ts
 // packages/response/src/errors/error-document.ts
-export const errorSourceSchema = z
-  .object({ pointer: z.string(), parameter: z.string(), header: z.string() })
-  .partial();
+export const errorSourceSchema = z.object({ pointer: z.string(), parameter: z.string(), header: z.string() }).partial();
 export type ErrorSource = z.infer<typeof errorSourceSchema>;
 
 export const errorLinksSchema = z.object({ about: linkSchema, type: linkSchema }).partial();
@@ -238,12 +236,12 @@ A name is listed when a consumer imports it or a published signature names it. A
 Not listed (0 imports in travel, classify and the other packages here, and no published signature names
 them):
 
-| Package | Names |
-| --- | --- |
-| `response` | `createSerializer`, `serializeResource`, `serializeCollection`, `reachableResources` |
-| `response` | `resourceObjectSchema`, `resourceDocumentSchema`, `collectionDocumentSchema`, `relationshipSchema`, `relationshipsSchema` |
+| Package    | Names                                                                                                                                                                                                           |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `response` | `createSerializer`, `serializeResource`, `serializeCollection`, `reachableResources`                                                                                                                            |
+| `response` | `resourceObjectSchema`, `resourceDocumentSchema`, `collectionDocumentSchema`, `relationshipSchema`, `relationshipsSchema`                                                                                       |
 | `response` | `linkSchema`, `metaSchema`, `resourceLinksSchema`, `paginationLinksSchema`, `resourceIdentifierSchema`, `jsonApiObjectSchema`, `errorSourceSchema`, `errorLinksSchema`, `errorObjectSchema`, `JSON_API_VERSION` |
-| `jsonapi` | `parseMediaType`, `isJsonApiWithDisallowedParams`, `ParsedMediaType` |
+| `jsonapi`  | `parseMediaType`, `isJsonApiWithDisallowedParams`, `ParsedMediaType`                                                                                                                                            |
 
 Why each group leaves, or stays:
 
@@ -268,20 +266,20 @@ Why each group leaves, or stays:
 
 ## Names
 
-| Before | After |
-| --- | --- |
-| `ErrorCodeMeta` | `ErrorStatus` |
-| `ErrorRegistry` | removed (no consumer) |
-| `ErrorLike` | removed (no consumer) |
-| `buildErrorDocument` | `toErrorDocument` |
-| `ErrorMap<TMeta>` | `DomainErrorMap` |
-| `UpstreamErrorMap<TMeta>` | `UpstreamErrorMap` |
-| `ErrorMeta<E>` | `DomainErrorAnswer<E>` |
-| `errorEntry(type, meta)` returning a tuple | `errorEntry(type, answer)` returning `DomainErrorEntry` |
-| `UpstreamErrorMeta` | `UpstreamErrorAnswer` |
-| `toUpstreamError(map, document, fallback)` | `createUpstreamErrorTranslator(map, fallback)(document)` |
-| the names in "What each package root publishes" | not listed by the package root |
-| - | `ErrorLinks` |
+| Before                                          | After                                                    |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| `ErrorCodeMeta`                                 | `ErrorStatus`                                            |
+| `ErrorRegistry`                                 | removed (no consumer)                                    |
+| `ErrorLike`                                     | removed (no consumer)                                    |
+| `buildErrorDocument`                            | `toErrorDocument`                                        |
+| `ErrorMap<TMeta>`                               | `DomainErrorMap`                                         |
+| `UpstreamErrorMap<TMeta>`                       | `UpstreamErrorMap`                                       |
+| `ErrorMeta<E>`                                  | `DomainErrorAnswer<E>`                                   |
+| `errorEntry(type, meta)` returning a tuple      | `errorEntry(type, answer)` returning `DomainErrorEntry`  |
+| `UpstreamErrorMeta`                             | `UpstreamErrorAnswer`                                    |
+| `toUpstreamError(map, document, fallback)`      | `createUpstreamErrorTranslator(map, fallback)(document)` |
+| the names in "What each package root publishes" | not listed by the package root                           |
+| -                                               | `ErrorLinks`                                             |
 
 The rules behind the table:
 
@@ -384,6 +382,7 @@ A skill edit fixes why a reader went wrong, not only the line they copied. Each 
 
   Neither answer was keyed to the fact that decides it, and the table's Command row contradicts the
   house's commands, which are classes.
+
 - **Failure kind.** A choice that depends on a fact.
 - **Change.** The section opens on the condition, before the table. What goes into the container is
   settled by `composing-a-hono-app`, which the section names without restating. Given that:
@@ -470,16 +469,16 @@ A skill edit fixes why a reader went wrong, not only the line they copied. Each 
 A travel change after the release. Several sessions change travel at once, so each row is a search to run
 when the adoption starts. The counts are examples measured at `4804dc0`, not the list.
 
-| Find | Target |
-| --- | --- |
-| `rg -n 'toUpstreamError\(' packages apps -g '*.ts'` (11 files) | One `createUpstreamErrorTranslator(<MAP>, <FALLBACK>)` per pair, exported from the `entrypoints/http/error-map.ts` holding the map. It is named `translate` plus the map's name in PascalCase with `Errors` made singular (`TRIP_UPSTREAM_ERRORS` becomes `translateTripUpstreamError`). The call site becomes `throw translateTripUpstreamError(body)`. |
-| `rg -n 'JsonApiErrorWithMeta\|toTripUpstreamError\|resolveApiError\|resolveTripError' packages apps -g '*.ts'` (8 files) | Deleted. The trip service's entry gains `meta: (error) => ({ days: [...error.days] })`. The gateway's `trip.days_still_planned` answer gains a `meta` callback returning `tripDaysStillPlannedMetaSchema.safeParse(upstream)`'s data, or `undefined` when it fails. |
-| `rg -n 'buildErrorDocument\(' packages apps -g '*.ts'` (10 files) | `toErrorDocument(` |
-| `rg -n 'Object\.create\(type\.prototype\)' packages -g '*error-map.spec.ts'` (3 files) | `<map>.has(type)` |
-| `rg -n 'UpstreamErrorMeta' packages apps -g '*.ts'` (2 files) | `UpstreamErrorAnswer`, and `UpstreamErrorMap<UpstreamErrorMeta>` becomes `UpstreamErrorMap` |
-| `rg -n -U 'toEqual\(\{\s*errors' packages apps -g '*.ts'` (26 sites) | The body gains `jsonapi: { version: '1.1' }`. A validation 400 or 422 also gains `id: expect.any(String)`. |
-| ``rg -n 'No `jsonapi` member' packages apps -g '*.ts'`` (2 sites) | The comment is deleted, since it describes the document before this release. |
-| `@zeroxsolutions/response` and `@zeroxsolutions/server` in `pnpm-workspace.yaml` | The versions the release run printed |
+| Find                                                                                                                     | Target                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rg -n 'toUpstreamError\(' packages apps -g '*.ts'` (11 files)                                                           | One `createUpstreamErrorTranslator(<MAP>, <FALLBACK>)` per pair, exported from the `entrypoints/http/error-map.ts` holding the map. It is named `translate` plus the map's name in PascalCase with `Errors` made singular (`TRIP_UPSTREAM_ERRORS` becomes `translateTripUpstreamError`). The call site becomes `throw translateTripUpstreamError(body)`. |
+| `rg -n 'JsonApiErrorWithMeta\|toTripUpstreamError\|resolveApiError\|resolveTripError' packages apps -g '*.ts'` (8 files) | Deleted. The trip service's entry gains `meta: (error) => ({ days: [...error.days] })`. The gateway's `trip.days_still_planned` answer gains a `meta` callback returning `tripDaysStillPlannedMetaSchema.safeParse(upstream)`'s data, or `undefined` when it fails.                                                                                      |
+| `rg -n 'buildErrorDocument\(' packages apps -g '*.ts'` (10 files)                                                        | `toErrorDocument(`                                                                                                                                                                                                                                                                                                                                       |
+| `rg -n 'Object\.create\(type\.prototype\)' packages -g '*error-map.spec.ts'` (3 files)                                   | `<map>.has(type)`                                                                                                                                                                                                                                                                                                                                        |
+| `rg -n 'UpstreamErrorMeta' packages apps -g '*.ts'` (2 files)                                                            | `UpstreamErrorAnswer`, and `UpstreamErrorMap<UpstreamErrorMeta>` becomes `UpstreamErrorMap`                                                                                                                                                                                                                                                              |
+| `rg -n -U 'toEqual\(\{\s*errors' packages apps -g '*.ts'` (26 sites)                                                     | The body gains `jsonapi: { version: '1.1' }`. A validation 400 or 422 also gains `id: expect.any(String)`.                                                                                                                                                                                                                                               |
+| ``rg -n 'No `jsonapi` member' packages apps -g '*.ts'`` (2 sites)                                                        | The comment is deleted, since it describes the document before this release.                                                                                                                                                                                                                                                                             |
+| `@zeroxsolutions/response` and `@zeroxsolutions/server` in `pnpm-workspace.yaml`                                         | The versions the release run printed                                                                                                                                                                                                                                                                                                                     |
 
 travel#138 then carries notification's error data as `meta` callbacks on these answers.
 
@@ -492,11 +491,11 @@ scope also never registers `TOKENS.TRANSACTION` in traveller and catalogue, so a
 there cannot declare the executor it runs on. This part needs nothing from the release, so it can land
 first. Measured at `4804dc0`:
 
-| Find | Target |
-| --- | --- |
-| `for f in packages/*/src/lib/repositories/*-repository.ts; do rg -q '@injectable' "$f" \|\| echo "$f"; done` (8 files: catalogue 4, notification 2, traveller 2) | A read repository takes `@injectable({ token: TOKENS.<ENTITY>_REPOSITORY })` and `@inject(TOKENS.DATABASE)` on its constructor parameter. An aggregate repository takes `@injectable({ token: TOKENS.<ENTITY>_AGGREGATE_REPOSITORY })` and `@inject(TOKENS.TRANSACTION)`. |
-| `rg -n 'useValue: new [A-Za-z]*Repository\(' packages -g '*.ts' -g '!*.spec.ts' -g '!*.testing.ts'` (14 sites, in the HTTP `dependencies.ts` of all three and in notification's `intake`, `delivery` and `abandonment` apps) | The line is deleted. The entrypoint imports `lib/repositories/index.js` for its evaluation alone, as `packages/trip/src/entrypoints/http/middlewares/dependencies.ts` does. The unit of work's scope registers `TOKENS.TRANSACTION` with the `tx`. |
-| `rg -n 'TRANSACTION:' packages/*/src/lib/constants/tokens.ts` (absent in traveller and catalogue) | `TRANSACTION: '<context>.transaction' as InjectionToken<Executor<typeof schema>>` |
+| Find                                                                                                                                                                                                                         | Target                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `for f in packages/*/src/lib/repositories/*-repository.ts; do rg -q '@injectable' "$f" \|\| echo "$f"; done` (8 files: catalogue 4, notification 2, traveller 2)                                                             | A read repository takes `@injectable({ token: TOKENS.<ENTITY>_REPOSITORY })` and `@inject(TOKENS.DATABASE)` on its constructor parameter. An aggregate repository takes `@injectable({ token: TOKENS.<ENTITY>_AGGREGATE_REPOSITORY })` and `@inject(TOKENS.TRANSACTION)`. |
+| `rg -n 'useValue: new [A-Za-z]*Repository\(' packages -g '*.ts' -g '!*.spec.ts' -g '!*.testing.ts'` (14 sites, in the HTTP `dependencies.ts` of all three and in notification's `intake`, `delivery` and `abandonment` apps) | The line is deleted. The entrypoint imports `lib/repositories/index.js` for its evaluation alone, as `packages/trip/src/entrypoints/http/middlewares/dependencies.ts` does. The unit of work's scope registers `TOKENS.TRANSACTION` with the `tx`.                        |
+| `rg -n 'TRANSACTION:' packages/*/src/lib/constants/tokens.ts` (absent in traveller and catalogue)                                                                                                                            | `TRANSACTION: '<context>.transaction' as InjectionToken<Executor<typeof schema>>`                                                                                                                                                                                         |
 
 Three things to hold during the move:
 

@@ -1,0 +1,75 @@
+{
+  "name": "@zeroxsolutions/media",
+  "version": "0.0.2",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The media seams: the image encoder, image store and video host ports, their typed refusals, the Cloudflare Images, R2 and Cloudflare Stream adapters behind them, and the fakes a spec stands in with. Knows nothing of sizes, formats, keys or wire codes - those stay in the product.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./cloudflare-images": {
+      "types": "./dist/lib/cloudflare-images/index.d.ts",
+      "import": "./dist/lib/cloudflare-images/index.js",
+      "default": "./dist/lib/cloudflare-images/index.js"
+    },
+    "./r2": {
+      "types": "./dist/lib/r2/index.d.ts",
+      "import": "./dist/lib/r2/index.js",
+      "default": "./dist/lib/r2/index.js"
+    },
+    "./cloudflare-stream": {
+      "types": "./dist/lib/cloudflare-stream/index.d.ts",
+      "import": "./dist/lib/cloudflare-stream/index.js",
+      "default": "./dist/lib/cloudflare-stream/index.js"
+    },
+    "./testing": {
+      "types": "./dist/lib/testing/index.d.ts",
+      "import": "./dist/lib/testing/index.js",
+      "default": "./dist/lib/testing/index.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "@cloudflare/workers-types": "^5.0.0",
+    "@zeroxsolutions/cosmic": "workspace:^",
+    "zod": "^4.3.6"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    },
+    "@zeroxsolutions/cosmic": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.1.2",
+    "@cloudflare/workers-types": "catalog:",
+    "@zeroxsolutions/cosmic": "workspace:*",
+    "zod": "^4.3.6"
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
+  }
+}

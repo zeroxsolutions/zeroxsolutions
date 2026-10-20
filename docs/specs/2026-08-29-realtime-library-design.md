@@ -51,7 +51,7 @@ as a result. Neither is replaced by an equivalent inside classify.
 
 ## Why a house library and not a classify package
 
-The README's line - *"a library that only one product needs belongs in that product's repo"* -
+The README's line - _"a library that only one product needs belongs in that product's repo"_ -
 is not what this repo practises:
 
 ```
@@ -79,11 +79,11 @@ This repo builds with plain `tsc --build` (`rootDir: src`, `include: src/**/*.ts
 top-level `src/<name>.ts` becomes `dist/<name>.js` with no `additionalEntryPoints`. Entries are
 top-level files; concerns are folders under `src/lib/`. That is `jsonapi`'s layout.
 
-| subpath | entry | owns | may be loaded by |
-| --- | --- | --- | --- |
-| `.` | `src/index.ts` | the wire contract: `participantSchema`, `localTrackSchema`, `remoteTrackSchema`, `clientMessageSchema`, `serverMessageSchema` and their inferred types | both sides |
-| `./server` | `src/server.ts` | `createRealtime()` - the room session machine - plus the types its signature names: `Realtime`, `Dispatch`, `PresenceConnection`, the `IRealtimeProvider` port. The reducers stay internal, so renaming one is not a breaking change | any server runtime |
-| `./cloudflare` | `src/cloudflare.ts` | everything Cloudflare: `cloudflareRealtime()` (the SFU control-API impl), `RealtimeRoom extends DurableObject`, and `realtimeUpgrade()` (the routing hop) | a Worker only |
+| subpath        | entry               | owns                                                                                                                                                                                                                                 | may be loaded by   |
+| -------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `.`            | `src/index.ts`      | the wire contract: `participantSchema`, `localTrackSchema`, `remoteTrackSchema`, `clientMessageSchema`, `serverMessageSchema` and their inferred types                                                                               | both sides         |
+| `./server`     | `src/server.ts`     | `createRealtime()` - the room session machine - plus the types its signature names: `Realtime`, `Dispatch`, `PresenceConnection`, the `IRealtimeProvider` port. The reducers stay internal, so renaming one is not a breaking change | any server runtime |
+| `./cloudflare` | `src/cloudflare.ts` | everything Cloudflare: `cloudflareRealtime()` (the SFU control-API impl), `RealtimeRoom extends DurableObject`, and `realtimeUpgrade()` (the routing hop)                                                                            | a Worker only      |
 
 `.` depends on zod alone and is the half a browser reaches, through the client package below.
 
@@ -131,7 +131,7 @@ generic and the handler ships from `./cloudflare`.
 ```ts
 // @zeroxsolutions/realtime/server - no Cloudflare type appears here
 export function createRealtime(config: {
-  provider: IRealtimeProvider;             // the SFU port, already constructed
+  provider: IRealtimeProvider; // the SFU port, already constructed
 }): Realtime;
 
 interface Realtime {
@@ -254,11 +254,11 @@ the header the hop stamped and from nothing else - never from a signaling messag
 
 A second published package, **`@zeroxsolutions/realtime-client`**, not a subpath of the first.
 
-| subpath | entry | owns |
-| --- | --- | --- |
-| `.` | `src/index.ts` | `SignalingClient` (a WebSocket adapter class), `parseServerFrame`, `reduceRoomState`, `initialRoomState`, `describeLocalTracks`, and the `RoomState` / `SignalingHandlers` types. Framework-free |
-| `./react` | `src/react.ts` | `useRealtimeRoom()`. `react` as a peer, `^19` |
-| `./svelte`, `./vue` | later | one top-level `src/<name>.ts` each; this repo's `tsc` build emits the entry with no config |
+| subpath             | entry          | owns                                                                                                                                                                                             |
+| ------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.`                 | `src/index.ts` | `SignalingClient` (a WebSocket adapter class), `parseServerFrame`, `reduceRoomState`, `initialRoomState`, `describeLocalTracks`, and the `RoomState` / `SignalingHandlers` types. Framework-free |
+| `./react`           | `src/react.ts` | `useRealtimeRoom()`. `react` as a peer, `^19`                                                                                                                                                    |
+| `./svelte`, `./vue` | later          | one top-level `src/<name>.ts` each; this repo's `tsc` build emits the entry with no config                                                                                                       |
 
 Three reasons it is a package and not `@zeroxsolutions/realtime/client`:
 
@@ -324,8 +324,8 @@ Both are classify's. But `useRoomTicket` returns exactly one thing -
 ```ts
 // @zeroxsolutions/realtime-client/react
 export function useRealtimeRoom(options: {
-  resolveUrl: () => Promise<string>;                             // the product issues the ticket
-  autoSubscribe?: boolean | ((track: RemoteTrack) => boolean);   // default true
+  resolveUrl: () => Promise<string>; // the product issues the ticket
+  autoSubscribe?: boolean | ((track: RemoteTrack) => boolean); // default true
 }): RoomConnection;
 ```
 
@@ -366,14 +366,14 @@ exactly as they are. Nothing in this spec touches them.
 
 ## What classify keeps
 
-| Stays | Why |
-| --- | --- |
-| `RoomKey`, `RoomTarget = 'session' \| 'attempt'` | a class session and an exam attempt are classify's nouns |
-| `RoomConnection` aggregate, `RoomProvisioned` event | domain and the outbox contract other contexts read |
-| `room_connections`, its aggregate, repository and migrations | the library persists nothing; see Persistence |
-| provision and ticket routes, and their authorization | who may enter a room is a product decision |
+| Stays                                                        | Why                                                                               |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `RoomKey`, `RoomTarget = 'session' \| 'attempt'`             | a class session and an exam attempt are classify's nouns                          |
+| `RoomConnection` aggregate, `RoomProvisioned` event          | domain and the outbox contract other contexts read                                |
+| `room_connections`, its aggregate, repository and migrations | the library persists nothing; see Persistence                                     |
+| provision and ticket routes, and their authorization         | who may enter a room is a product decision                                        |
 | `useRoomTicket`, `RoomRef`, and a 3-line `useRoomConnection` | issuing a ticket is a product endpoint; `RoomRef` names classify's two room kinds |
-| `class SignalingRoom extends RealtimeRoom` | wrangler needs a named class in the worker's entry |
+| `class SignalingRoom extends RealtimeRoom`                   | wrangler needs a named class in the worker's entry                                |
 
 ## Migration
 

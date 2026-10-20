@@ -7,10 +7,7 @@ import type { MessageType } from './message-bus.js';
  * {@link CommandHandler}, the bare function `MessageBus.onCommand` takes - this is the class form a
  * DI container resolves.
  */
-export interface ICommandHandler<
-  TCommand extends DomainCommand = DomainCommand,
-  TResult = unknown,
-> {
+export interface ICommandHandler<TCommand extends DomainCommand = DomainCommand, TResult = unknown> {
   readonly command: MessageType<TCommand>;
   handle(command: TCommand): Promise<TResult>;
 }

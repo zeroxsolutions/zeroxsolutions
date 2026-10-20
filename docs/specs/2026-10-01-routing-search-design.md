@@ -9,14 +9,14 @@ is the second part and is out of scope here.
 A web app screen keeps its filters, order, page and open record in its URL. In travel, six screens each
 hand-write the module that reads and builds that URL, 955 lines between them:
 
-| Screen | Module | Lines |
-| --- | --- | --- |
-| web-app `/search` | `search/_lib/search-address.ts` | 253 |
-| web-app `/trips` | `trips/_lib/trip-tab.ts` | 18 |
-| web-app `/lost-documents/[countryCode]` | `[countryCode]/_lib/lost-documents-address.ts` | 95 |
-| back-office `/places` | `places/_lib/place-list-query.ts` | 236 |
-| back-office `/sent-emails` | `sent-emails/_lib/sent-email-list-query.ts` | 141 |
-| back-office `/moderation` | `moderation/_lib/moderation-address.ts` | 212 |
+| Screen                                  | Module                                         | Lines |
+| --------------------------------------- | ---------------------------------------------- | ----- |
+| web-app `/search`                       | `search/_lib/search-address.ts`                | 253   |
+| web-app `/trips`                        | `trips/_lib/trip-tab.ts`                       | 18    |
+| web-app `/lost-documents/[countryCode]` | `[countryCode]/_lib/lost-documents-address.ts` | 95    |
+| back-office `/places`                   | `places/_lib/place-list-query.ts`              | 236   |
+| back-office `/sent-emails`              | `sent-emails/_lib/sent-email-list-query.ts`    | 141   |
+| back-office `/moderation`               | `moderation/_lib/moderation-address.ts`        | 212   |
 
 Each screen writes the same pieces again: a first-value reader (`one()` three times, `first()`,
 `many()[0]`), `MAX_PAGE = 1_000_000` four times, a `URLSearchParams` builder that skips defaults, a
@@ -52,14 +52,17 @@ added.
 import { createStaticRoute } from '@zeroxsolutions/routing';
 import { defineSearch, text, oneOf, sortOf, paging, record } from '@zeroxsolutions/routing/search';
 
-export const placesRoute = defineSearch(createStaticRoute('/places', () => '/places'), {
-  q: text({ max: 200 }),
-  status: oneOf(PLACE_STATUSES),
-  region: text({ max: 200 }),
-  sort: sortOf(['place', 'region', 'status', 'updated'], { default: '-updated' }),
-  ...paging({ sizes: [10, 20, 50], default: 10 }),
-  place: record(isPlaceId, { also: ['new'] }),
-});
+export const placesRoute = defineSearch(
+  createStaticRoute('/places', () => '/places'),
+  {
+    q: text({ max: 200 }),
+    status: oneOf(PLACE_STATUSES),
+    region: text({ max: 200 }),
+    sort: sortOf(['place', 'region', 'status', 'updated'], { default: '-updated' }),
+    ...paging({ sizes: [10, 20, 50], default: 10 }),
+    place: record(isPlaceId, { also: ['new'] }),
+  },
+);
 ```
 
 The object key is the URL key, and nothing renames it. A key is the screen's own word, chosen when the
@@ -67,15 +70,15 @@ route is declared.
 
 The returned route keeps `pathname`, `matcher` and `build()`, and adds:
 
-| Member | Answers |
-| --- | --- |
-| `build(state, changes?)` | the href of a state, with `changes` applied |
-| `read(searchParams)` | `{ state, canonicalHref, repeated }` |
-| `reset(state)` | the href with every filter cleared |
-| `isFiltered(state)` | whether any filter differs from its default |
-| `lastPage(state, total)` | the last page a total fills, only where `paging` is declared |
-| `fromForm(formData)` | the href a submitted GET form names |
-| `carried(state, { except })` | the `[name, value]` pairs a form carries as hidden inputs |
+| Member                       | Answers                                                      |
+| ---------------------------- | ------------------------------------------------------------ |
+| `build(state, changes?)`     | the href of a state, with `changes` applied                  |
+| `read(searchParams)`         | `{ state, canonicalHref, repeated }`                         |
+| `reset(state)`               | the href with every filter cleared                           |
+| `isFiltered(state)`          | whether any filter differs from its default                  |
+| `lastPage(state, total)`     | the last page a total fills, only where `paging` is declared |
+| `fromForm(formData)`         | the href a submitted GET form names                          |
+| `carried(state, { except })` | the `[name, value]` pairs a form carries as hidden inputs    |
 
 On a route built by `createDynamicRoute`, each member that answers an href takes the path params
 first: `build(params)`, `build(params, state, changes?)`, `read(params, searchParams)`,
@@ -94,24 +97,24 @@ The published types are named, and every export is annotated with them rather th
 Every key has a role, which decides what Reset does to it and whether changing it sends the reader back
 to the first page.
 
-| Role | Reset | Changing it |
-| --- | --- | --- |
+| Role   | Reset     | Changing it    |
+| ------ | --------- | -------------- |
 | filter | clears it | goes to page 1 |
-| view | keeps it | goes to page 1 |
+| view   | keeps it  | goes to page 1 |
 | record | closes it | keeps the page |
 
-| Kind | State type | Default | Role | Reading |
-| --- | --- | --- | --- | --- |
-| `text({ max })` | `string` | `''` | filter | trimmed, then cut at `max`; empty reads as the default |
-| `oneOf(values, { default? })` | the literal union, with `\| null` when there is no `default` | `default`, or `null` | filter | a value not in `values` reads as the default |
-| `listOf(values)` | an array of the literal union | `[]` | filter | merged across repeated keys and commas, deduplicated, ordered as `values` lists them, unknown values dropped |
-| `sortOf(columns, { default?, several? })` | `` `${'-' \| ''}${Column}` ``, or an array of it with `several`; `\| null` when there is no `default` | `default`, or `null` | view | a column not in `columns` reads as the default; with `several`, a column named twice keeps its first place |
-| `paging({ sizes, default })` | `page: number`, `size` as the union of `sizes` | `1`, `default` | view | a page that is not an integer from 1 to 1,000,000 reads as 1; a size not in `sizes` reads as `default` |
-| `paging({ size })` | `page: number` | `1` | view | as above, and no `size` key |
-| `record(isId, { also? })` | the id type `isId` guards, or a value of `also`, or `null` | `null` | record | a value `isId` rejects and `also` does not list reads as `null` |
-| `flag(word)` | `boolean` | `false` | filter | the key holding `word` reads as `true`, anything else as `false` |
-| `day()` | `string \| null`, a `YYYY-MM-DD` day | `null` | filter | a day that does not exist, such as `2026-02-30`, reads as `null` |
-| `numeric({ min, max, integer? })` | `number \| null` | `null` | filter | a value that is not a number reads as `null`; a number outside `min`..`max` is clamped to the nearer bound |
+| Kind                                      | State type                                                                                            | Default              | Role   | Reading                                                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
+| `text({ max })`                           | `string`                                                                                              | `''`                 | filter | trimmed, then cut at `max`; empty reads as the default                                                       |
+| `oneOf(values, { default? })`             | the literal union, with `\| null` when there is no `default`                                          | `default`, or `null` | filter | a value not in `values` reads as the default                                                                 |
+| `listOf(values)`                          | an array of the literal union                                                                         | `[]`                 | filter | merged across repeated keys and commas, deduplicated, ordered as `values` lists them, unknown values dropped |
+| `sortOf(columns, { default?, several? })` | `` `${'-' \| ''}${Column}` ``, or an array of it with `several`; `\| null` when there is no `default` | `default`, or `null` | view   | a column not in `columns` reads as the default; with `several`, a column named twice keeps its first place   |
+| `paging({ sizes, default })`              | `page: number`, `size` as the union of `sizes`                                                        | `1`, `default`       | view   | a page that is not an integer from 1 to 1,000,000 reads as 1; a size not in `sizes` reads as `default`       |
+| `paging({ size })`                        | `page: number`                                                                                        | `1`                  | view   | as above, and no `size` key                                                                                  |
+| `record(isId, { also? })`                 | the id type `isId` guards, or a value of `also`, or `null`                                            | `null`               | record | a value `isId` rejects and `also` does not list reads as `null`                                              |
+| `flag(word)`                              | `boolean`                                                                                             | `false`              | filter | the key holding `word` reads as `true`, anything else as `false`                                             |
+| `day()`                                   | `string \| null`, a `YYYY-MM-DD` day                                                                  | `null`               | filter | a day that does not exist, such as `2026-02-30`, reads as `null`                                             |
+| `numeric({ min, max, integer? })`         | `number \| null`                                                                                      | `null`               | filter | a value that is not a number reads as `null`; a number outside `min`..`max` is clamped to the nearer bound   |
 
 Each kind takes `{ role }` to override its role. `/search` declares `q: text({ role: 'view', max: 200 })`,
 because clearing its facets keeps the term typed.
@@ -154,12 +157,12 @@ which keeps `read` synchronous for the client component that holds `useSearchPar
 `read` never throws. A missing key, an unreadable value or a parser that throws reads as the key's
 default.
 
-| Input | Read |
-| --- | --- |
-| a key repeated, for `listOf` | every value, merged |
-| a key repeated, for any other kind | the first value that reads |
-| several record keys | the one declared first |
-| a key the route does not declare | left out of `state`, kept in `canonicalHref` |
+| Input                              | Read                                         |
+| ---------------------------------- | -------------------------------------------- |
+| a key repeated, for `listOf`       | every value, merged                          |
+| a key repeated, for any other kind | the first value that reads                   |
+| several record keys                | the one declared first                       |
+| a key the route does not declare   | left out of `state`, kept in `canonicalHref` |
 
 It answers:
 
@@ -228,8 +231,14 @@ every record key, because a filter change closes the sheet. `except` leaves out 
 already holds.
 
 ```tsx
-<form method="get" action={placesRoute.build()}
-      onSubmit={(event) => { event.preventDefault(); router.push(placesRoute.fromForm(new FormData(event.currentTarget))); }}>
+<form
+  method="get"
+  action={placesRoute.build()}
+  onSubmit={(event) => {
+    event.preventDefault();
+    router.push(placesRoute.fromForm(new FormData(event.currentTarget)));
+  }}
+>
   <input type="search" name="q" defaultValue={state.q} />
   {placesRoute.carried(state, { except: ['q'] }).map(([name, value]) => (
     <input key={name} type="hidden" name={name} value={value} />
@@ -255,15 +264,15 @@ screen shows its Reset link.
 kind is a nuqs parser carrying its role, and all of them live in one module, `src/search/keys.ts`.
 `defineSearch` builds one `createLoader` and one `createSerializer` per route.
 
-| nuqs does | `routing` adds |
-| --- | --- |
+| nuqs does                                                                                                                  | `routing` adds                                                                                              |
+| -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | parse a string, a literal, an integer, a float (`parseAsString`, `parseAsStringLiteral`, `parseAsInteger`, `parseAsFloat`) | trim and cut text, bound a page, clamp a number, check a calendar day, match a flag's word (`createParser`) |
-| hand a parser every value of a key (`createMultiParser`) | merge, deduplicate and order a list inside that parser, and write it back as one comma key |
-| leave a default out of the URL (`clearOnDefault`, on by default) | roles, page reset, Reset, record exclusion |
-| keep the keys already in a base the serializer is given | `canonicalHref`, which serialises `state` onto a base holding only the undeclared keys |
-| reorder the written keys (`processUrlSearchParams`) | the declaration order it is given |
-| encode a value, leaving a comma raw | `repeated` |
-| | the inferred state type and the typed `changes` |
+| hand a parser every value of a key (`createMultiParser`)                                                                   | merge, deduplicate and order a list inside that parser, and write it back as one comma key                  |
+| leave a default out of the URL (`clearOnDefault`, on by default)                                                           | roles, page reset, Reset, record exclusion                                                                  |
+| keep the keys already in a base the serializer is given                                                                    | `canonicalHref`, which serialises `state` onto a base holding only the undeclared keys                      |
+| reorder the written keys (`processUrlSearchParams`)                                                                        | the declaration order it is given                                                                           |
+| encode a value, leaving a comma raw                                                                                        | `repeated`                                                                                                  |
+|                                                                                                                            | the inferred state type and the typed `changes`                                                             |
 
 Running nuqs 2.10.1 showed three things the design depends on:
 
@@ -304,14 +313,14 @@ travel's web-app and back-office-app, and marketing-site and classify's web-app 
 Every function here is pure, so every spec is a unit spec beside its module under `src/search/`, written
 before the code it covers.
 
-| Spec | Covers |
-| --- | --- |
-| `read.spec.ts` | each kind's default, unknown value, bound, clamp, trim, cut, merge, order; `repeated`; undeclared keys in `canonicalHref`; record exclusion; the four input shapes; a parser that throws |
-| `build.spec.ts` | key order, defaults left out, raw comma, `+`; page reset only on a real change; a record keeps the page and clears the other records; `changes` normalised; a dynamic route |
-| `read-build.spec.ts` | `read(build(s)).state` equals `s` for every `s` that `read` answered, covering a `listOf` with several values, text with a space, a `record` holding an `also` value, a `sortOf` with `several`, and a dynamic route |
-| `reset.spec.ts`, `form.spec.ts`, `paging.spec.ts` | `reset`, `isFiltered`, `fromForm`, `carried`, `lastPage` |
-| `define-search.types.spec.ts` | the inferred state, including record exclusion and `Id \| Also`; `@ts-expect-error` on a wrong key, a wrong value, a `text` without `max` and `lastPage` without `paging`. The `typecheck` target reads it, as it reads `packages/db/src/utils/*.types.spec.ts`, and like them it holds one runtime case so the test run finds a suite |
-| `src/index.spec.ts` | the root entry imports with `nuqs/server` mocked to throw, which pins that `.` never loads nuqs. `packages/realtime/src/index.spec.ts` is the precedent for a spec on a root entry |
+| Spec                                              | Covers                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `read.spec.ts`                                    | each kind's default, unknown value, bound, clamp, trim, cut, merge, order; `repeated`; undeclared keys in `canonicalHref`; record exclusion; the four input shapes; a parser that throws                                                                                                                                               |
+| `build.spec.ts`                                   | key order, defaults left out, raw comma, `+`; page reset only on a real change; a record keeps the page and clears the other records; `changes` normalised; a dynamic route                                                                                                                                                            |
+| `read-build.spec.ts`                              | `read(build(s)).state` equals `s` for every `s` that `read` answered, covering a `listOf` with several values, text with a space, a `record` holding an `also` value, a `sortOf` with `several`, and a dynamic route                                                                                                                   |
+| `reset.spec.ts`, `form.spec.ts`, `paging.spec.ts` | `reset`, `isFiltered`, `fromForm`, `carried`, `lastPage`                                                                                                                                                                                                                                                                               |
+| `define-search.types.spec.ts`                     | the inferred state, including record exclusion and `Id \| Also`; `@ts-expect-error` on a wrong key, a wrong value, a `text` without `max` and `lastPage` without `paging`. The `typecheck` target reads it, as it reads `packages/db/src/utils/*.types.spec.ts`, and like them it holds one runtime case so the test run finds a suite |
+| `src/index.spec.ts`                               | the root entry imports with `nuqs/server` mocked to throw, which pins that `.` never loads nuqs. `packages/realtime/src/index.spec.ts` is the precedent for a spec on a root entry                                                                                                                                                     |
 
 ## Release
 

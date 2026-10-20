@@ -87,13 +87,13 @@ export const placeQueryPermits = {
 `collectionQuerySchema(permits)` builds one key per permitted name, and `resourceQuerySchema` the two
 document families of the same list:
 
-| Key | Input type | Emitted parameter |
-| --- | --- | --- |
-| `page[offset]`, `page[limit]` | numeric string | `integer`, `maximum: maxLimit` on the limit |
-| `sort` | `` `${Token}` \| `${Token},${string}` ``, a token being `name` or `-name` | array, `style: form`, `explode: false`, `items.enum` of every token |
-| `fields[<type>]` | the same comma list over `fields[type]` and `computed[type]` | array with `items.enum` |
-| `include` | the same comma list over `include` | array with `items.enum` |
-| `filter[<path>]` | one key per path permitting `equals`, typed by that path's `type` | one parameter per path, its schema read off `type` |
+| Key                                    | Input type                                                                          | Emitted parameter                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `page[offset]`, `page[limit]`          | numeric string                                                                      | `integer`, `maximum: maxLimit` on the limit                                                          |
+| `sort`                                 | `` `${Token}` \| `${Token},${string}` ``, a token being `name` or `-name`           | array, `style: form`, `explode: false`, `items.enum` of every token                                  |
+| `fields[<type>]`                       | the same comma list over `fields[type]` and `computed[type]`                        | array with `items.enum`                                                                              |
+| `include`                              | the same comma list over `include`                                                  | array with `items.enum`                                                                              |
+| `filter[<path>]`                       | one key per path permitting `equals`, typed by that path's `type`                   | one parameter per path, its schema read off `type`                                                   |
 | `filter[<label>][condition\|group]...` | template-literal keys (`` `filter[${string}][condition][path]` `` and its siblings) | `filter`, `style: deepObject`, with enums for `path`, for `operator` per path, and for `conjunction` |
 
 A shorthand key spelled wrong matches no declared key and no long-form pattern, since the pattern requires
@@ -127,7 +127,7 @@ tying `fields` to `include` in the type costs more than it catches.
 ## 4. A client builds the query off the permits (`query`)
 
 ```ts
-import type { TripQueryPermits } from '<the gateway package>';   // type-only: erased from the browser chunk
+import type { TripQueryPermits } from '<the gateway package>'; // type-only: erased from the browser chunk
 import { collectionQuery } from '@zeroxsolutions/query';
 
 const query = collectionQuery<TripQueryPermits>({
@@ -181,11 +181,11 @@ buildOrderBy(placesTable, query.sort, { resolvers: { 'costs.entry.amount': () =>
 
 ## Release and order
 
-| Package | Bump | Why |
-| --- | --- | --- |
+| Package                    | Bump  | Why                                                              |
+| -------------------------- | ----- | ---------------------------------------------------------------- |
 | `@zeroxsolutions/response` | major | `jsonApiResource` and `declaredDocumentShape` change their types |
-| `@zeroxsolutions/query` | 1.0.0 | the schema's input, the renderer's signature and the new builder |
-| `@zeroxsolutions/db` | minor | two optional arguments and a new type |
+| `@zeroxsolutions/query`    | 1.0.0 | the schema's input, the renderer's signature and the new builder |
+| `@zeroxsolutions/db`       | minor | two optional arguments and a new type                            |
 
 Built and released in that order, since `query` reads `response`'s graph types and `db` reads `query`'s
 permit types. Each release is scoped to its package, from a clean tree with `dist` deleted first.
@@ -195,13 +195,13 @@ permit types, every client call site) are their own spec.
 
 ## Testing
 
-| What | Level | What it asserts |
-| --- | --- | --- |
-| every compile error promised in parts 1 to 5 | type spec (`*.types.spec.ts`) | `@ts-expect-error` on each wrong name, operator, value shape, include path and fieldset member, and a passing case beside each |
-| `permitsFor` | unit | the coerced type at a path, `requires` refusals in the root, in a nested `and`, and across an `or` |
-| the renderer | unit | shorthand for a root `equals`, long form otherwise, and render-then-parse returns the query given |
-| the emitted document | unit, over `@hono/zod-openapi` | the enums and one `filter[path]` parameter per equality path |
-| resolvers | integration, real Postgres | a resolved leaf at the root and inside an `or` group, an unresolved non-column name refused, a resolved order |
+| What                                         | Level                          | What it asserts                                                                                                                |
+| -------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| every compile error promised in parts 1 to 5 | type spec (`*.types.spec.ts`)  | `@ts-expect-error` on each wrong name, operator, value shape, include path and fieldset member, and a passing case beside each |
+| `permitsFor`                                 | unit                           | the coerced type at a path, `requires` refusals in the root, in a nested `and`, and across an `or`                             |
+| the renderer                                 | unit                           | shorthand for a root `equals`, long form otherwise, and render-then-parse returns the query given                              |
+| the emitted document                         | unit, over `@hono/zod-openapi` | the enums and one `filter[path]` parameter per equality path                                                                   |
+| resolvers                                    | integration, real Postgres     | a resolved leaf at the root and inside an `or` group, an unresolved non-column name refused, a resolved order                  |
 
 ## First step of the plan
 

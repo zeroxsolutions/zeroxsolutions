@@ -12,10 +12,7 @@ describe('createStaticRoute', () => {
 
 describe('createDynamicRoute', () => {
   it('builds from params and extracts them back out of a path', () => {
-    const student = createDynamicRoute<{ id: string }>(
-      '/students/:id',
-      ({ id }) => `/students/${id}`,
-    );
+    const student = createDynamicRoute<{ id: string }>('/students/:id', ({ id }) => `/students/${id}`);
 
     expect(student.build({ id: 'abc' })).toBe('/students/abc');
 

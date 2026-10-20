@@ -1,3 +1,28 @@
+## 0.13.5 (2026-10-20)
+
+### 🚀 Features
+
+- **jsonapi:** read a facet's own facets where its fieldset names them ([a370c97](https://github.com/zeroxsolutions/zeroxsolutions/commit/a370c97))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
+## 0.13.4 (2026-10-19)
+
+This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
+
+## 0.13.3 (2026-10-18)
+
+### 🚀 Features
+
+- **jsonapi:** turn a guarded query into a finder's options ([9f5f895](https://github.com/zeroxsolutions/zeroxsolutions/commit/9f5f895))
+
+### ❤️ Thank You
+
+- Claude Opus 5.5
+- Lương Văn Tú
+
 ## 0.13.2 (2026-10-06)
 
 No code changes. It depends on @zeroxsolutions/response, so its version follows response 0.14.4.
@@ -17,11 +42,11 @@ No code changes. It depends on @zeroxsolutions/response, so its version follows 
 
 ### 🩹 Fixes
 
-- ⚠️  **jsonapi:** negotiate by the four json:api server rules alone ([67f4529](https://github.com/zeroxsolutions/zeroxsolutions/commit/67f4529))
+- ⚠️ **jsonapi:** negotiate by the four json:api server rules alone ([67f4529](https://github.com/zeroxsolutions/zeroxsolutions/commit/67f4529))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** negotiate by the four json:api server rules alone  ([67f4529](https://github.com/zeroxsolutions/zeroxsolutions/commit/67f4529))
+- **jsonapi:** negotiate by the four json:api server rules alone ([67f4529](https://github.com/zeroxsolutions/zeroxsolutions/commit/67f4529))
   negotiateJsonApi returns null for a Content-Type that
   is not the JSON:API media type (or absent), and for an Accept that holds
   no JSON:API instance. A route refuses a body it cannot read through its
@@ -41,12 +66,12 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 ### 🩹 Fixes
 
 - **jsonapi:** read every content-type parameter, q included ([07f81b9](https://github.com/zeroxsolutions/zeroxsolutions/commit/07f81b9))
-- ⚠️  **jsonapi:** negotiate ext, q, wildcards and content-type per spec ([2e2ffad](https://github.com/zeroxsolutions/zeroxsolutions/commit/2e2ffad))
+- ⚠️ **jsonapi:** negotiate ext, q, wildcards and content-type per spec ([2e2ffad](https://github.com/zeroxsolutions/zeroxsolutions/commit/2e2ffad))
 - **jsonapi:** read q as a weight when parsing a media type ([5403c39](https://github.com/zeroxsolutions/zeroxsolutions/commit/5403c39))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** negotiate ext, q, wildcards and content-type per spec  ([2e2ffad](https://github.com/zeroxsolutions/zeroxsolutions/commit/2e2ffad))
+- **jsonapi:** negotiate ext, q, wildcards and content-type per spec ([2e2ffad](https://github.com/zeroxsolutions/zeroxsolutions/commit/2e2ffad))
   a Content-Type wildcard or a missing Content-Type is 415; an unsupported ext is 415 or 406; a wildcard no longer hides modified JSON:API Accept members; q=0 refuses a member.
 
 ### ❤️ Thank You
@@ -70,11 +95,11 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 
 ### 💅 Refactors
 
-- ⚠️  **jsonapi:** list the names each entry publishes ([3746762](https://github.com/zeroxsolutions/zeroxsolutions/commit/3746762))
+- ⚠️ **jsonapi:** list the names each entry publishes ([3746762](https://github.com/zeroxsolutions/zeroxsolutions/commit/3746762))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** list the names each entry publishes  ([3746762](https://github.com/zeroxsolutions/zeroxsolutions/commit/3746762))
+- **jsonapi:** list the names each entry publishes ([3746762](https://github.com/zeroxsolutions/zeroxsolutions/commit/3746762))
   the root no longer exports `parseMediaType`,
   `isJsonApiWithDisallowedParams` or `ParsedMediaType`; `negotiateJsonApi`
   is the negotiation decision. `./client` publishes the same names as
@@ -107,11 +132,11 @@ Version bump only, to take the repackaged `@zeroxsolutions/response`.
 
 ### 🚀 Features
 
-- ⚠️  **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+- ⚠️ **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **server,jsonapi:** one surface, one error-code vocabulary  ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
+- **server,jsonapi:** one surface, one error-code vocabulary ([32b4aed](https://github.com/zeroxsolutions/zeroxsolutions/commit/32b4aed))
   createErrorHandler, createValidationHook and
   jsonApiContentNegotiation take a required `namespace`; negotiateJsonApi takes it
   as a third argument. Codes these mint are now `<namespace>.<name>`.
@@ -124,11 +149,11 @@ Version bump only, to take the repackaged `@zeroxsolutions/response`.
 
 ### 💅 Refactors
 
-- ⚠️  **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+- ⚠️ **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **query,response,server:** one wire spelling, flat exports  ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
+- **query,response,server:** one wire spelling, flat exports ([5c57b3a](https://github.com/zeroxsolutions/zeroxsolutions/commit/5c57b3a))
   `@zeroxsolutions/response/http`, `@zeroxsolutions/query/http`
   and `@zeroxsolutions/server/hono/http` are gone, and the surviving `/jsonapi`
   and `/hono` subpaths move to the package root. Every import drops its subpath.
@@ -145,11 +170,11 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 
 ### 💅 Refactors
 
-- ⚠️  **jsonapi:** widen negotiation, move its middleware out ([d28eb2b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d28eb2b))
+- ⚠️ **jsonapi:** widen negotiation, move its middleware out ([d28eb2b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d28eb2b))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** widen negotiation, move its middleware out  ([d28eb2b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d28eb2b))
+- **jsonapi:** widen negotiation, move its middleware out ([d28eb2b](https://github.com/zeroxsolutions/zeroxsolutions/commit/d28eb2b))
   jsonApiContentNegotiation is no longer exported here; it is
   @zeroxsolutions/server. negotiateJsonApi answers 415 for any
   Content-Type that is not the JSON:API media type, and 406 for an Accept naming
@@ -197,12 +222,12 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 
 ### 🩹 Fixes
 
-- ⚠️  **jsonapi:** shape the collection model on the document, not the other spelling ([4ae8d26](https://github.com/zeroxsolutions/zeroxsolutions/commit/4ae8d26))
+- ⚠️ **jsonapi:** shape the collection model on the document, not the other spelling ([4ae8d26](https://github.com/zeroxsolutions/zeroxsolutions/commit/4ae8d26))
 - **jsonapi:** add the reader source the previous commit left untracked ([7399114](https://github.com/zeroxsolutions/zeroxsolutions/commit/7399114))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** shape the collection model on the document, not the other spelling  ([4ae8d26](https://github.com/zeroxsolutions/zeroxsolutions/commit/4ae8d26))
+- **jsonapi:** shape the collection model on the document, not the other spelling ([4ae8d26](https://github.com/zeroxsolutions/zeroxsolutions/commit/4ae8d26))
   `Collection.items` is `Collection.data`, and `Collection.total`
   is gone - read `meta` for it.
 
@@ -306,12 +331,12 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 
 ### 🚀 Features
 
-- ⚠️  **jsonapi:** bind the permit-list to a row and an operator vocabulary, and pipe the schema through it ([5f824d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/5f824d0))
+- ⚠️ **jsonapi:** bind the permit-list to a row and an operator vocabulary, and pipe the schema through it ([5f824d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/5f824d0))
 - **jsonapi:** declare a list endpoint's query parameters from its permit-list ([bb3c3c8](https://github.com/zeroxsolutions/zeroxsolutions/commit/bb3c3c8))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** bind the permit-list to a row and an operator vocabulary, and pipe the schema through it  ([5f824d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/5f824d0))
+- **jsonapi:** bind the permit-list to a row and an operator vocabulary, and pipe the schema through it ([5f824d0](https://github.com/zeroxsolutions/zeroxsolutions/commit/5f824d0))
   `jsonApiQuerySchema` now returns a piped schema whose output is
   `GuardedJsonApiQuery`, not the raw query map. Unreleased, so no consumer is affected.
   The two type-level checks are pinned by `@ts-expect-error` in a spec, watched failing
@@ -339,11 +364,11 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 
 ### 🚀 Features
 
-- ⚠️  **jsonapi:** shape the document by the query, and close the escape hatch ([79da0f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/79da0f2))
+- ⚠️ **jsonapi:** shape the document by the query, and close the escape hatch ([79da0f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/79da0f2))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** shape the document by the query, and close the escape hatch  ([79da0f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/79da0f2))
+- **jsonapi:** shape the document by the query, and close the escape hatch ([79da0f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/79da0f2))
   `customFamilies` removed from `JsonApiQuerySpec`, its
   argument removed from `unprocessableQueryParams`, and `isCustomFamilyBase` no
   longer exported. No declaration can accept a parameter outside the families
@@ -358,13 +383,13 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 
 ### 🚀 Features
 
-- ⚠️  **jsonapi:** bind the list query to a permit-list and parse the filter tree ([2c212b0](https://github.com/zeroxsolutions/zeroxsolutions/commit/2c212b0))
+- ⚠️ **jsonapi:** bind the list query to a permit-list and parse the filter tree ([2c212b0](https://github.com/zeroxsolutions/zeroxsolutions/commit/2c212b0))
 - **jsonapi:** screen query parameters against the standard's grammar ([e7bd26c](https://github.com/zeroxsolutions/zeroxsolutions/commit/e7bd26c))
 - **jsonapi:** refuse a query the endpoint did not permit ([1dd1df6](https://github.com/zeroxsolutions/zeroxsolutions/commit/1dd1df6))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- **jsonapi:** bind the list query to a permit-list and parse the filter tree  ([2c212b0](https://github.com/zeroxsolutions/zeroxsolutions/commit/2c212b0))
+- **jsonapi:** bind the list query to a permit-list and parse the filter tree ([2c212b0](https://github.com/zeroxsolutions/zeroxsolutions/commit/2c212b0))
   `parseJsonApiQuery` and `parseFilter` are removed;
   `filterable` entries are `{ operators, type }` rather than a bare operator
   list; `filter` is a bracketed family, not a JSON-encoded array; queries
@@ -420,11 +445,11 @@ This was a version bump only for @zeroxsolutions/jsonapi to align it with other 
 
 ### 🚀 Features
 
-- ⚠️  add JSON:API v1.1 toolkit and routing lib, dissolve common ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
+- ⚠️ add JSON:API v1.1 toolkit and routing lib, dissolve common ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
 
-### ⚠️  Breaking Changes
+### ⚠️ Breaking Changes
 
-- add JSON:API v1.1 toolkit and routing lib, dissolve common  ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
+- add JSON:API v1.1 toolkit and routing lib, dissolve common ([53545a6](https://github.com/zeroxsolutions/zeroxsolutions/commit/53545a6))
   @zeroxsolutions/common is removed. Its error/response
   schemas move to @zeroxsolutions/jsonapi; its path/is-match helpers move to
   @zeroxsolutions/routing.

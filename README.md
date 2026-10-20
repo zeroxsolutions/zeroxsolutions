@@ -16,21 +16,21 @@ Versions are not listed here on purpose - they move with every release and a tab
 edits goes stale. Read them from the registry (`npm view @zeroxsolutions/<name> version`) or
 the consuming repo's catalog. Each package's own README is the current surface.
 
-| Package | Import subpaths | What it owns |
-| --- | --- | --- |
-| [`cosmic`](./packages/cosmic) | `.` | The Cosmic Python domain core: `Entity` / `ValueObject` / `AggregateRoot`, the `DomainCommand` / `DomainEvent` bases, the in-process `MessageBus` and the `bootstrap` that wires it from a DI container, the `IUnitOfWork` / `IOutboxWriter` / `ICommandHandler` / `IEventHandler` ports, and `IIdGenerator` (uuid v7) / `IClock`. DB-agnostic - the driver impls live in `db`. |
-| [`db`](./packages/db) | `./postgres` `./d1` `./utils` `./testing` | The generic Drizzle toolkit: the id column and audit timestamps a table takes, a base repository whose finders load a JSON:API read's fieldsets and include paths (`TableQuery`, typed off the schema), and the Unit of Work and transactional outbox impls, for Postgres and D1; the filter/sort builders and the queryable-field whitelist (`./utils`); a disposable Postgres for tests (`./testing`). Ships **no** domain schema. |
-| [`query`](./packages/query) | `.` | The query a caller may send a read, in the JSON:API spelling (`page`, `sort`, the labelled `filter`, `fields[TYPE]`, `include`): one permit-list declaration and one guard for a collection and a single resource. The guard answers every permitted type's fieldset, and a permit-list declared `as const` types the result. |
-| [`response`](./packages/response) | `.` | The document a server answers: resource declarations and their serializers, the `okResponse` / `listResponse` / `errorResponse` descriptors, `declaredDocumentShape` (the permit-list a declaration implies), the `errors[]` document and the type-keyed error map. |
-| [`jsonapi`](./packages/jsonapi) | `.` `./client` | The JSON:API halves that are not a response body: content negotiation from two header strings (`.`); document deserialization for a client (`./client`). |
-| [`server`](./packages/server) | `.` | Every Hono handler the house ships: the environment gate over a worker's own bindings schema, the central `onError`, the OpenAPIHono `defaultHook` and the content-negotiation middleware - kept here so `query`, `response` and `jsonapi` carry no framework peer. |
-| [`mail`](./packages/mail) | `.` `./cloudflare` | The mail seam: a composed message, the port that sends it and its typed refusals (`.`); the Cloudflare Email Sending adapter (`./cloudflare`). Templates, locales and delivery records stay in the product. |
-| [`queue`](./packages/queue) | `.` `./cloudflare` | The queue seam: the send port and its failure, and the consumer that decodes and settles every message of a batch exactly once (`.`); the Cloudflare Queues adapter (`./cloudflare`). What a message means stays in the product. |
-| [`template`](./packages/template) | `.` `./sms` `./email` `./email/testing` | Message templates: the `{{name}}` grammar, interpolation and its html escape, redaction, display width (`.`); the SMS render and its segment measure (`./sms`); the email renderer a product themes, overrides per block and layout, and extends with block types (`./email`); the check a composed renderer runs against the rules a block cannot break (`./email/testing`). Owns no template storage, key or locale. |
-| [`routing`](./packages/routing) | `.` | Typed static/dynamic route builders and matchers over path-to-regexp. Isomorphic. |
-| [`realtime`](./packages/realtime) | `.` `./server` `./cloudflare` | The WebRTC SFU room mechanism: the signaling wire contract (`.`); a runtime-free room session machine and the provider port (`./server`); the Cloudflare Realtime SFU impl, the Durable Object base and the upgrade hop (`./cloudflare`). Owns no table and ships no CLI. |
-| [`realtime-client`](./packages/realtime-client) | `.` `./react` | The browser half of the realtime room: the signaling transport, the room-state reducer and local-track helpers (`.`); the `useRealtimeRoom` binding (`./react`). Peers on `realtime` so one wire contract cannot be satisfied by two versions. |
-| [`typeid`](./packages/typeid) | `.` `./zod` | The TypeID codec over uuid v7, plus the optional zod entry that adds `.typeid(prefix)` to `z.uuid()`. |
+| Package                                         | Import subpaths                           | What it owns                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`cosmic`](./packages/cosmic)                   | `.`                                       | The Cosmic Python domain core: `Entity` / `ValueObject` / `AggregateRoot`, the `DomainCommand` / `DomainEvent` bases, the in-process `MessageBus` and the `bootstrap` that wires it from a DI container, the `IUnitOfWork` / `IOutboxWriter` / `ICommandHandler` / `IEventHandler` ports, and `IIdGenerator` (uuid v7) / `IClock`. DB-agnostic - the driver impls live in `db`.                                                                                                                    |
+| [`db`](./packages/db)                           | `./postgres` `./d1` `./utils` `./testing` | The generic Drizzle toolkit: the id column and audit timestamps a table takes, a base repository split as Spring Data's is (public reads and writes by id or over options, protected ones over a `where` for named finders), reading a neutral `read`/`filter`/`orderBy`, and the Unit of Work and transactional outbox impls, for Postgres and D1; `defineReads`, `relationsOf` and the filter vocabulary (`./utils`); a disposable Postgres for tests (`./testing`). Ships **no** domain schema. |
+| [`query`](./packages/query)                     | `.`                                       | The query a caller may send a read, in the JSON:API spelling (`page`, `sort`, the labelled `filter`, `fields[TYPE]`, `include`): one permit-list declaration and one guard for a collection and a single resource. The guard answers every permitted type's fieldset, and a permit-list declared `as const` types the result.                                                                                                                                                                      |
+| [`response`](./packages/response)               | `.`                                       | The document a server answers: resource declarations and their serializers, the `okResponse` / `listResponse` / `errorResponse` descriptors, `declaredDocumentShape` (the permit-list a declaration implies), the `errors[]` document and the type-keyed error map.                                                                                                                                                                                                                                |
+| [`jsonapi`](./packages/jsonapi)                 | `.` `./client`                            | The JSON:API halves that are not a response body: content negotiation from two header strings and `findOptionsOf`, which turns a guarded query into a finder's options (`.`); document deserialization for a client (`./client`).                                                                                                                                                                                                                                                                  |
+| [`server`](./packages/server)                   | `.`                                       | Every Hono handler the house ships: the environment gate over a worker's own bindings schema, the central `onError`, the OpenAPIHono `defaultHook` and the content-negotiation middleware - kept here so `query`, `response` and `jsonapi` carry no framework peer.                                                                                                                                                                                                                                |
+| [`mail`](./packages/mail)                       | `.` `./cloudflare`                        | The mail seam: a composed message, the port that sends it and its typed refusals (`.`); the Cloudflare Email Sending adapter (`./cloudflare`). Templates, locales and delivery records stay in the product.                                                                                                                                                                                                                                                                                        |
+| [`queue`](./packages/queue)                     | `.` `./cloudflare`                        | The queue seam: the send port and its failure, and the consumer that decodes and settles every message of a batch exactly once (`.`); the Cloudflare Queues adapter (`./cloudflare`). What a message means stays in the product.                                                                                                                                                                                                                                                                   |
+| [`template`](./packages/template)               | `.` `./sms` `./email` `./email/testing`   | Message templates: the `{{name}}` grammar, interpolation and its html escape, redaction, display width (`.`); the SMS render and its segment measure (`./sms`); the email renderer a product themes, overrides per block and layout, and extends with block types (`./email`); the check a composed renderer runs against the rules a block cannot break (`./email/testing`). Owns no template storage, key or locale.                                                                             |
+| [`routing`](./packages/routing)                 | `.`                                       | Typed static/dynamic route builders and matchers over path-to-regexp. Isomorphic.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [`realtime`](./packages/realtime)               | `.` `./server` `./cloudflare`             | The WebRTC SFU room mechanism: the signaling wire contract (`.`); a runtime-free room session machine and the provider port (`./server`); the Cloudflare Realtime SFU impl, the Durable Object base and the upgrade hop (`./cloudflare`). Owns no table and ships no CLI.                                                                                                                                                                                                                          |
+| [`realtime-client`](./packages/realtime-client) | `.` `./react`                             | The browser half of the realtime room: the signaling transport, the room-state reducer and local-track helpers (`.`); the `useRealtimeRoom` binding (`./react`). Peers on `realtime` so one wire contract cannot be satisfied by two versions.                                                                                                                                                                                                                                                     |
+| [`typeid`](./packages/typeid)                   | `.` `./zod`                               | The TypeID codec over uuid v7, plus the optional zod entry that adds `.typeid(prefix)` to `z.uuid()`.                                                                                                                                                                                                                                                                                                                                                                                              |
 
 `cosmic`, `db`, `server`, `mail` and `queue` are backend-only; the rest are consumed on both sides of the wire.
 
@@ -55,7 +55,7 @@ every task through Nx rather than a tool binary, and address a project by its sc
 
 ```bash
 pnpm install
-pnpm nx run-many -t lint typecheck build test          # the gate the pre-commit hook runs
+pnpm nx run-many -t lint typecheck build test          # the targets the pull-request gate runs
 pnpm nx run-many -t lint typecheck build test -p @zeroxsolutions/jsonapi
 pnpm nx graph
 ```
@@ -68,7 +68,7 @@ type-checked by that fourth target.
 
 ```bash
 pnpm nx g @nx/js:library packages/<name> --name=@zeroxsolutions/<name> \
-  --bundler=tsc --unitTestRunner=vitest --linter=eslint --publishable --dry-run
+  --bundler=tsc --unitTestRunner=vitest --linter=oxlint --publishable --dry-run
 ```
 
 Read the file list, then run it without `--dry-run`. Three things the flags are load-bearing
@@ -84,13 +84,21 @@ for:
 
 ## Releasing
 
-Projects are versioned **independently** from conventional commits:
+Projects are versioned **independently** from conventional commits, one subcommand at a time:
 
 ```bash
-pnpm nx release -p @zeroxsolutions/<name> --dry-run
-pnpm nx release -p @zeroxsolutions/<name> --yes
+pnpm nx release version -p @zeroxsolutions/<name> --dry-run
+pnpm nx release version -p @zeroxsolutions/<name>
+pnpm nx release changelog <new version> -p @zeroxsolutions/<name> \
+  --from @zeroxsolutions/<name>@<previous version> --git-commit=false --git-tag=false
+git commit -- packages/<name>/CHANGELOG.md
+pnpm nx release publish -p @zeroxsolutions/<name>
 git push origin master --follow-tags
 ```
+
+The top-level `nx release` refuses to run while `nx.json` sets `git` under `release.version` and
+`release.changelog`. The version step tags before the changelog runs, so a changelog without
+`--from` finds no commits after the tag and writes an empty entry.
 
 Two things the dry run will show you and it is worth expecting:
 

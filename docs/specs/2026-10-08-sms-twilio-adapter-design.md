@@ -53,12 +53,12 @@ One `send` is one
 `POST {origin}/2010-04-01/Accounts/{accountSid}/Messages.json`, with
 `authorization: Basic base64(accountSid:authToken)` and an `application/x-www-form-urlencoded` body:
 
-| Field | Value |
-| --- | --- |
-| `To` | `message.to` |
+| Field                 | Value                                                                     |
+| --------------------- | ------------------------------------------------------------------------- |
+| `To`                  | `message.to`                                                              |
 | `MessagingServiceSid` | `message.from`, when it is a Messaging Service id: `MG` and 32 hex digits |
-| `From` | `message.from` otherwise: a Twilio number or an alphanumeric sender id |
-| `Body` | `message.text` |
+| `From`                | `message.from` otherwise: a Twilio number or an alphanumeric sender id    |
+| `Body`                | `message.text`                                                            |
 
 `message.from` takes either form because Twilio's sender rules differ by country: the United States
 needs a registered number, while most countries a traveller comes from accept an alphanumeric sender
@@ -82,19 +82,19 @@ does not retry `SmsProviderUnavailable` through this adapter.
 
 A refused request answers `4xx` with `{ code, message, more_info, status }`.
 
-| `code` | Twilio's title | Refusal |
-| --- | --- | --- |
-| `21211` | Invalid 'To' Phone Number | `SmsRecipientInvalid` |
-| `21614` | 'To' number is not a valid mobile number | `SmsRecipientInvalid` |
-| `21612` | Message cannot be sent with the current combination of 'To' and/or 'From' parameters | `SmsRecipientUnreachable` |
-| `21610` | Attempt to send to unsubscribed recipient | `SmsRecipientUnreachable` |
-| `21212` | the 'From' number is invalid | `SmsSenderNotRegistered` |
-| `21606` | 'From' number is not a valid message-capable Twilio number for this account | `SmsSenderNotRegistered` |
-| `21408` | Message blocked: permissions disabled for the destination region | `SmsSenderNotRegistered` |
-| `21617` | The concatenated message body exceeds the 1600 character limit | `SmsMessageRejected` |
-| `20429` | Too many requests | `SmsRateLimited` |
-| `21611` | the 'From' number's message queue is full | `SmsRateLimited` |
-| `20003`, `20005`, any other | Permission Denied, Account not active, or unknown | `SmsSendFailed` |
+| `code`                      | Twilio's title                                                                       | Refusal                   |
+| --------------------------- | ------------------------------------------------------------------------------------ | ------------------------- |
+| `21211`                     | Invalid 'To' Phone Number                                                            | `SmsRecipientInvalid`     |
+| `21614`                     | 'To' number is not a valid mobile number                                             | `SmsRecipientInvalid`     |
+| `21612`                     | Message cannot be sent with the current combination of 'To' and/or 'From' parameters | `SmsRecipientUnreachable` |
+| `21610`                     | Attempt to send to unsubscribed recipient                                            | `SmsRecipientUnreachable` |
+| `21212`                     | the 'From' number is invalid                                                         | `SmsSenderNotRegistered`  |
+| `21606`                     | 'From' number is not a valid message-capable Twilio number for this account          | `SmsSenderNotRegistered`  |
+| `21408`                     | Message blocked: permissions disabled for the destination region                     | `SmsSenderNotRegistered`  |
+| `21617`                     | The concatenated message body exceeds the 1600 character limit                       | `SmsMessageRejected`      |
+| `20429`                     | Too many requests                                                                    | `SmsRateLimited`          |
+| `21611`                     | the 'From' number's message queue is full                                            | `SmsRateLimited`          |
+| `20003`, `20005`, any other | Permission Denied, Account not active, or unknown                                    | `SmsSendFailed`           |
 
 `21610` is a recipient who replied STOP. The package has no opt-out class by design, so it is a
 recipient the caller cannot reach. `21408` is the account's own geographic permissions refusing the

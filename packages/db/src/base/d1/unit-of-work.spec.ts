@@ -66,7 +66,8 @@ function setupDatabase(): { d1: FakeD1Database; underlying: DatabaseSync } {
       occurred_at TEXT NOT NULL,
       published_at TEXT
     );
-    CREATE INDEX idx_outbox_published_at ON outbox (published_at);
+    CREATE INDEX idx_outbox_unpublished_occurred_at ON outbox (occurred_at) WHERE published_at IS NULL;
+    CREATE INDEX idx_outbox_unpublished_type_occurred_at ON outbox (type, occurred_at) WHERE published_at IS NULL;
     CREATE TABLE links (
       id TEXT PRIMARY KEY,
       url TEXT NOT NULL UNIQUE
@@ -97,9 +98,7 @@ describe('DrizzleD1UnitOfWork', () => {
     }>;
     expect(linkRows).toEqual([{ id: 'link-1', url: 'https://example.com/a' }]);
 
-    const outboxRows = underlying
-      .prepare('SELECT id, type, payload, published_at FROM outbox')
-      .all() as Array<{
+    const outboxRows = underlying.prepare('SELECT id, type, payload, published_at FROM outbox').all() as Array<{
       id: string;
       type: string;
       payload: string;
@@ -204,9 +203,10 @@ describe('DrizzleOutbox (D1 relay)', () => {
     const sentAt = new Date('2024-02-01T00:00:00.000Z');
     await standaloneOutbox.markPublished(['id-b', 'id-a'], sentAt);
 
-    const rowsAfter = underlying
-      .prepare('SELECT id, published_at FROM outbox ORDER BY occurred_at')
-      .all() as Array<{ id: string; published_at: string | null }>;
+    const rowsAfter = underlying.prepare('SELECT id, published_at FROM outbox ORDER BY occurred_at').all() as Array<{
+      id: string;
+      published_at: string | null;
+    }>;
     const byId = Object.fromEntries(rowsAfter.map((r) => [r.id, r.published_at]));
     expect(byId['id-a']).toBe('2024-02-01T00:00:00.000Z');
     expect(byId['id-b']).toBe('2024-02-01T00:00:00.000Z');
