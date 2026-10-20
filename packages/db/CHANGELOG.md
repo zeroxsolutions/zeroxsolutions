@@ -1,3 +1,13 @@
+## 10.2.0 (2026-10-20)
+
+### 🚀 Features
+
+- **db:** hand a repository the condition a count under its options runs ([8030b5a](https://github.com/zeroxsolutions/zeroxsolutions/commit/8030b5a))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 10.1.0 (2026-10-19)
 
 ### 🚀 Features
