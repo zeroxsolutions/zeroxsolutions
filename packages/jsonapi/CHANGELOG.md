@@ -1,3 +1,13 @@
+## 0.13.5 (2026-10-20)
+
+### 🚀 Features
+
+- **jsonapi:** read a facet's own facets where its fieldset names them ([a370c97](https://github.com/zeroxsolutions/zeroxsolutions/commit/a370c97))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.13.4 (2026-10-19)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
