@@ -276,6 +276,16 @@ export abstract class BaseRepository<
     return (rows[0] as unknown as R) ?? null;
   }
 
+  /**
+   * The condition a count under `options` runs: `where`, the options' filter with its `virtual` names decided at `at`
+   * against `context`, and the soft-delete condition. It is for an aggregate the base has no method for, such as one
+   * grouped count where a count per value would repeat the whole filter, so the aggregate matches the same rows a page
+   * read under the same options does.
+   */
+  protected matchConditionOf(where: SQL | undefined, options?: MatchOptions): SQL | undefined {
+    return conditionOf(this.source, this.getExecutor(), where, options);
+  }
+
   /** How many rows match `where` and the options' filter. */
   protected async countWhere(where: SQL | undefined, options?: CountOptions): Promise<number> {
     const result = await this.getExecutor()

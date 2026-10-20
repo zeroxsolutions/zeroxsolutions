@@ -1,5 +1,5 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { eq, relations, sql } from 'drizzle-orm';
+import { count, eq, relations, sql } from 'drizzle-orm';
 import { integer, pgMaterializedView, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
@@ -7,7 +7,7 @@ import { POSTGRES_IMAGE } from '../../testing/postgres-image.js';
 import { UnknownQueryField } from '../../utils/filter.js';
 import { UnknownReadName } from '../../utils/read.js';
 import { defineReads } from '../../utils/reads.js';
-import { BaseRepository, BaseViewRepository, type FindAllOptions } from './repository.js';
+import { BaseRepository, BaseViewRepository, type CountOptions, type FindAllOptions } from './repository.js';
 
 const rows = pgTable('rows', { id: text('id').primaryKey(), n: integer('n') });
 
@@ -72,6 +72,16 @@ class BookRepository extends BaseRepository<typeof bookTable, typeof schema, 'bo
     options?: FindAllOptions<typeof schema, 'bookTable'>,
   ): Promise<[(typeof bookTable.$inferSelect)[], number]> {
     return this.findAllAndCountWhere(eq(bookTable.authorId, authorId), options);
+  }
+
+  /** A hand-written aggregate over the rows a read under `options` matches: one grouped count, not one per author. */
+  async countByAuthorId(options?: CountOptions): Promise<{ authorId: string | null; count: number }[]> {
+    return this.db
+      .select({ authorId: bookTable.authorId, count: count() })
+      .from(bookTable)
+      .where(this.matchConditionOf(undefined, options))
+      .groupBy(bookTable.authorId)
+      .orderBy(bookTable.authorId);
   }
 }
 class BookTitleRepository extends BaseViewRepository<typeof bookTitleView, typeof schema> {}
@@ -294,6 +304,18 @@ describe('a filter and an order reach SQL through the base finder alone', () => 
       limit: 1,
     });
     expect(first.map((book) => book.id)).toEqual(['b6']);
+  });
+
+  it('hands a hand-written aggregate the condition a count under the same options runs', async () => {
+    await expect(books.countByAuthorId()).resolves.toEqual([
+      { authorId: 'a1', count: 2 },
+      { authorId: 'a2', count: 1 },
+      { authorId: null, count: 2 },
+    ]);
+    const favourite = [{ field: 'favourite', operator: 'equals', value: true }] as const;
+    await expect(
+      books.countByAuthorId({ filter: favourite, context: { favourite: 'The Dispossessed' } }),
+    ).resolves.toEqual([{ authorId: 'a1', count: 1 }]);
   });
 
   it('refuses a name no column and no virtual entry answers', async () => {

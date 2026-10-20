@@ -1,11 +1,11 @@
-import { eq, relations, sql } from 'drizzle-orm';
+import { count, eq, relations, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { DatabaseSync } from 'node:sqlite';
 import { UnknownReadName } from '../../utils/read.js';
 import { defineReads } from '../../utils/reads.js';
 import { FakeD1Database } from './d1.testing.js';
-import { BaseRepository, type FindAllOptions } from './repository.js';
+import { BaseRepository, type CountOptions, type FindAllOptions } from './repository.js';
 
 // Export names differ from table names, as in the Postgres spec: a relation names its target by TABLE name.
 const authorTable = sqliteTable('authors', {
@@ -46,6 +46,16 @@ const READS = defineReads<typeof schema, BookReadContext>(schema, {
 class BookRepository extends BaseRepository<typeof bookTable, typeof schema, 'bookTable'> {
   findAllByAuthorId(authorId: string, options?: FindAllOptions<typeof schema, 'bookTable'>): Promise<Book[]> {
     return this.findAllWhere(eq(bookTable.authorId, authorId), options);
+  }
+
+  /** A hand-written aggregate over the rows a read under `options` matches: one grouped count, not one per author. */
+  async countByAuthorId(options?: CountOptions): Promise<{ authorId: string | null; count: number }[]> {
+    return this.db
+      .select({ authorId: bookTable.authorId, count: count() })
+      .from(bookTable)
+      .where(this.matchConditionOf(undefined, options))
+      .groupBy(bookTable.authorId)
+      .orderBy(bookTable.authorId);
   }
 }
 type Book = typeof bookTable.$inferSelect;
@@ -146,6 +156,18 @@ describe('a D1 filter, order and count', () => {
       limit: 1,
     });
     expect(first.map((book) => book.id)).toEqual(['b6']);
+  });
+
+  it('hands a hand-written aggregate the condition a count under the same options runs', async () => {
+    await expect(books.countByAuthorId()).resolves.toEqual([
+      { authorId: null, count: 2 },
+      { authorId: 'a1', count: 2 },
+      { authorId: 'a2', count: 1 },
+    ]);
+    const favourite = [{ field: 'favourite', operator: 'equals', value: true }] as const;
+    await expect(
+      books.countByAuthorId({ filter: favourite, context: { favourite: 'The Dispossessed' } }),
+    ).resolves.toEqual([{ authorId: 'a1', count: 1 }]);
   });
 
   it('filters a relationship by the id of the row it points at, inside a named finder', async () => {

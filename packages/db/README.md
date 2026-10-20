@@ -129,6 +129,11 @@ On a multi-tenant table every one of them crosses tenants; a tenant-scoped repos
 `softDeleteWhere` and `nullifyBy`, each taking a drizzle `where` beside the options. A finder's name states that
 condition (`findAllAndCountByTenantId`), the way a Spring Data derived query's does.
 
+An aggregate the base has no method for, such as one grouped count, takes `matchConditionOf(where, options)`: the
+condition a count under those options runs, its filter, `virtual` names and soft-delete condition included, so the
+aggregate matches the rows a page read under the same options does. It is protected, so a hand-written query stays
+inside a repository.
+
 #### Read options
 
 ```ts
