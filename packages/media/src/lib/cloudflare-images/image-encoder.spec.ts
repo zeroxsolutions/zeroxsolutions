@@ -22,9 +22,15 @@ function encoderOver(binding: Partial<ImagesBinding>): CloudflareImageEncoder {
 /** A transform chain whose output `info` answers `written` about. */
 function bindingWriting(written: ImageInfoResponse): Partial<ImagesBinding> {
   let calls = 0;
-  const chain = {
-    transform: () => chain,
-    output: async () => ({ response: () => new Response(Uint8Array.of(1)) }),
+  interface Chain {
+    transform(): Chain;
+    output(): Promise<{ response: () => Response }>;
+  }
+  const chain: Chain = {
+    transform: (): Chain => chain,
+    output: async (): Promise<{ response: () => Response }> => ({
+      response: (): Response => new Response(Uint8Array.of(1)),
+    }),
   };
   return {
     info: async () => {

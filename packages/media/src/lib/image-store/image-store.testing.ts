@@ -2,14 +2,16 @@
  * The cases every `IImageStore` answers alike, registered into the caller's `describe`. The fake runs them
  * under node and `R2ImageStore` inside workerd over a real bucket, so the fake answers what the bucket does.
  */
-import type { IImageStore } from './port.js';
+import type { IImageStore, StoredImage } from './port.js';
 
 const KEY = 'images/0001/0001.webp';
 const OTHER_KEY = 'images/0001/0002.webp';
 const COPY_KEY = 'images/0002/0003.webp';
 
-async function bytesOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+/** The bytes a get answered, failing the case where it answered nothing. */
+async function bytesOf(stored: StoredImage | null): Promise<Uint8Array> {
+  if (!stored) throw new Error('expected the store to hold the key, and it answered null');
+  return new Uint8Array(await new Response(stored.body).arrayBuffer());
 }
 
 /** @param subject - an empty store; called once per case */
@@ -23,7 +25,7 @@ export function imageStoreCases(subject: () => IImageStore): void {
 
     expect(stored?.size).toBe(4);
     expect(stored?.etag).toMatch(/^".+"$/);
-    expect(await bytesOf(stored!.body)).toEqual(bytes);
+    expect(await bytesOf(stored)).toEqual(bytes);
   });
 
   it('tags the same bytes alike under two keys, and changed bytes differently', async () => {
@@ -49,7 +51,7 @@ export function imageStoreCases(subject: () => IImageStore): void {
 
     expect(await store.copy(KEY, COPY_KEY)).toBe(true);
 
-    expect(await bytesOf((await store.get(COPY_KEY))!.body)).toEqual(bytes);
+    expect(await bytesOf(await store.get(COPY_KEY))).toEqual(bytes);
     expect(await store.get(KEY)).not.toBeNull();
   });
 
