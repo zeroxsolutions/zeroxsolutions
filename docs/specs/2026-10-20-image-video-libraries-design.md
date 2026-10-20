@@ -252,7 +252,8 @@ export class CloudflareStreamVideoHost implements IVideoHost {
 
 This is travel's adapter, moved. It asks for a basic direct upload with `requireSignedURLs: true`. A
 `maxBytes` over Stream's 200 MB basic-upload cap is a `RangeError` before any request, because the
-caller asked for what that upload kind cannot hold. It signs playback tokens locally with RS256 and
+caller asked for what that upload kind cannot hold. Below that cap nothing holds an upload to `maxBytes`, so the
+port says the caller checks `VideoInspection.bytes` once the video is ready. It signs playback tokens locally with RS256 and
 imports the key once per host. A 404 reads `failed` on `inspect` and succeeds on `delete`. `apiBase` keeps a default because it is the
 provider's address, not a fact the consumer holds. The default `fetcher` calls the global `fetch` as a
 plain function, because workerd refuses one called with a receiver.
