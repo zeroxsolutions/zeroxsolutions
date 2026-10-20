@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/jsonapi",
-  "version": "0.13.4",
+  "version": "0.13.5",
   "private": false,
   "type": "module",
   "sideEffects": false,
