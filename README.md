@@ -84,13 +84,21 @@ for:
 
 ## Releasing
 
-Projects are versioned **independently** from conventional commits:
+Projects are versioned **independently** from conventional commits, one subcommand at a time:
 
 ```bash
-pnpm nx release -p @zeroxsolutions/<name> --dry-run
-pnpm nx release -p @zeroxsolutions/<name> --yes
+pnpm nx release version -p @zeroxsolutions/<name> --dry-run
+pnpm nx release version -p @zeroxsolutions/<name>
+pnpm nx release changelog <new version> -p @zeroxsolutions/<name> \
+  --from @zeroxsolutions/<name>@<previous version> --git-commit=false --git-tag=false
+git commit -- packages/<name>/CHANGELOG.md
+pnpm nx release publish -p @zeroxsolutions/<name>
 git push origin master --follow-tags
 ```
+
+The top-level `nx release` refuses to run while `nx.json` sets `git` under `release.version` and
+`release.changelog`. The version step tags before the changelog runs, so a changelog without
+`--from` finds no commits after the tag and writes an empty entry.
 
 Two things the dry run will show you and it is worth expecting:
 
