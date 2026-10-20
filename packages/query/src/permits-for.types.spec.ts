@@ -43,6 +43,8 @@ const refusedDeclarations = (): void => {
   q.relationship('region', ['gt']);
   // @ts-expect-error only a declared relationship can be filtered
   q.relationship('owner', ['equals']);
+  // @ts-expect-error a relationship filter reads its id off wire text
+  q.relationship('region', ['equals'], { type: z.number() });
   // @ts-expect-error a hand-written filterable is not a declared one
   collectionQuerySchema({ filterable: { 'ratePlans.refundable': { operators: ['equals'] } } });
 };

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { permitsFor } from './permits-for.js';
+import { collectionQuerySchema } from './query-schema.js';
 
 const attributes = z.object({
   name: z.string(),
@@ -111,6 +112,18 @@ describe('a relationship filter', () => {
     const entry = q.relationship('region', ['equals', 'in']).region;
     expect(entry.operators).toEqual(['equals', 'in']);
     expect(entry.type.parse('region_1')).toBe('region_1');
+  });
+
+  it('reads an id through the type it is given, so the guard answers the id that type decodes', () => {
+    const regionId = z
+      .string()
+      .regex(/^region_\w+$/)
+      .transform((id) => id.slice('region_'.length));
+    const schema = collectionQuerySchema({ filterable: { ...q.relationship('region', ['equals'], { type: regionId }) } });
+    expect(schema.parse({ 'filter[region]': 'region_7' }).filter).toEqual([
+      { field: 'region', operator: 'equals', value: '7' },
+    ]);
+    expect(() => schema.parse({ 'filter[region]': 'tag_7' })).toThrow();
   });
 
   it('throws at declaration on a name the resource does not relate', () => {
