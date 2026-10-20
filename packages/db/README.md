@@ -11,7 +11,8 @@ A shared database library providing base entities, repository patterns, and quer
 - Reads that name what they load: a `read` of columns and nested relations, a `filter` tree, an `orderBy` with the
   primary key appended, and a page window only when one is given
 - `READS` (`defineReads`), declared once per context: each table's order as a relation and its `virtual` filter and
-  order names; `relationsOf` for the relationships a permit list names
+  order names; `relationsOf` for the relationships a permit list names; `withoutRelation` for a relation a finder
+  loads through one of its own
 - The filter vocabulary the wire toolkit is generic over: `filterOperatorSchema` / `FilterOperator` (15 operators),
   `filterValueSchema`, and typed refusals (`UnknownQueryField`, `UnknownReadName`)
 - Transaction support for all operations
@@ -34,13 +35,13 @@ Import from the subpath that matches your driver. **There is no root entry**: `p
 declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
 `from '@zeroxsolutions/db'` does not resolve.
 
-| Export path                     | Description                                                                                                                |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `@zeroxsolutions/db/postgres`   | PostgreSQL entity, repository, view repository, unit of work, outbox, and types                                            |
-| `@zeroxsolutions/db/d1`         | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types                                                 |
-| `@zeroxsolutions/db/utils`      | `defineReads`, `relationsOf`, the read and order types, the filter-value schema + operator enum, the refusals, omit masks  |
-| `@zeroxsolutions/db/testing`    | A throwaway Postgres container carrying your schema, on the engine you name, plus the container timeout and a fake uuid v7 |
-| `@zeroxsolutions/db/containers` | The forced remove that tears down a container you started yourself                                                         |
+| Export path                     | Description                                                                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@zeroxsolutions/db/postgres`   | PostgreSQL entity, repository, view repository, unit of work, outbox, and types                                                              |
+| `@zeroxsolutions/db/d1`         | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types                                                                   |
+| `@zeroxsolutions/db/utils`      | `defineReads`, `relationsOf`, `withoutRelation`, the read and order types, the filter-value schema + operator enum, the refusals, omit masks |
+| `@zeroxsolutions/db/testing`    | A throwaway Postgres container carrying your schema, on the engine you name, plus the container timeout and a fake uuid v7                   |
+| `@zeroxsolutions/db/containers` | The forced remove that tears down a container you started yourself                                                                           |
 
 ---
 
@@ -416,6 +417,20 @@ its fieldset is keyed by (its table's SQL name), its primary key, and its own re
 them. A permit list carries it as `relationships`, `permitsFor` checks a relationship filter's name against it, and
 `findOptionsOf` in `@zeroxsolutions/jsonapi` finds an included relation's fieldset through it. It throws on a key that
 is no table export (a table's SQL name is not one).
+
+### withoutRelation
+
+`withoutRelation(options, path)` answers the options with the relation at `path` taken out of their read, and every
+relation the read named under it; the options are unchanged where the read names no such relation. A relation load has
+no condition of its own, so a finder that may answer only some of a relation's rows, such as the caller's own, takes
+the relation out and loads it through a finder that carries the condition:
+
+```ts
+findOneVisibleById(id: PostId, memberId: MemberId, options?: FindOneOptions<typeof schema, 'postsTable'>) {
+  // ['review', 'appeals'] leaves the review and takes its appeals out
+  return this.findOne(eq(postsTable.id, id), withoutRelation(options, ['reviews']));
+}
+```
 
 ### Reading the query off a request
 
