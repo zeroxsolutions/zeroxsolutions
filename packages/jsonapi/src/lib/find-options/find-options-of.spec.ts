@@ -98,3 +98,66 @@ describe('findOptionsOf a guarded read-one query', () => {
     });
   });
 });
+
+describe('findOptionsOf a facet holding facets of its own', () => {
+  const steps = target('revision_steps', {
+    texts: {
+      type: 'revision_step_texts',
+      primaryKey: ['stepId', 'locale'],
+      relations: {},
+    },
+  });
+  const nested = {
+    type: 'revisions',
+    relationships: { steps },
+    fields: {
+      revisions: ['note', 'steps'],
+      revision_steps: ['position', 'texts'],
+      revision_step_texts: ['locale', 'body'],
+    },
+    facets: { revisions: ['steps'], revision_steps: ['texts'] },
+  } as const;
+
+  it("loads each facet under its own type's fieldset, the facets that fieldset names included", () => {
+    expect(findOptionsOf(resourceQuerySchema(nested).parse({}), nested).read).toEqual({
+      columns: ['note'],
+      relations: {
+        steps: {
+          columns: ['position'],
+          relations: { texts: { columns: ['locale', 'body'] } },
+        },
+      },
+    });
+  });
+
+  it('loads a facet without the facets its fieldset leaves out', () => {
+    const query = resourceQuerySchema(nested).parse({
+      'fields[revision_steps]': 'position',
+    });
+    expect(findOptionsOf(query, nested).read.relations).toEqual({
+      steps: { columns: ['position'] },
+    });
+  });
+
+  it('refuses facets that lead back to a type they left', () => {
+    const revision: RelationTarget = {
+      type: 'revisions',
+      primaryKey: ['id'],
+      get relations() {
+        return { steps: looping };
+      },
+    };
+    const looping: RelationTarget = {
+      type: 'revision_steps',
+      primaryKey: ['id'],
+      relations: { revision },
+    };
+    const cyclic = {
+      type: 'revisions',
+      relationships: { steps: looping },
+      fields: { revisions: ['steps'], revision_steps: ['revision'] },
+      facets: { revisions: ['steps'], revision_steps: ['revision'] },
+    } as const;
+    expect(() => findOptionsOf(resourceQuerySchema(cyclic).parse({}), cyclic)).toThrow('"steps.revision"');
+  });
+});
