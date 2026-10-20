@@ -1,3 +1,13 @@
+## 0.1.1 (2026-10-20)
+
+### 🩹 Fixes
+
+- **mail:** publish the cloudflare entry from its folder ([183da36](https://github.com/zeroxsolutions/zeroxsolutions/commit/183da36))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.1.0 (2026-09-13)
 
 ### 🚀 Features
