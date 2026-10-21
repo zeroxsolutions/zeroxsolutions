@@ -1,3 +1,17 @@
+## 0.7.5 (2026-10-21)
+
+### 🚀 Features
+
+- **query:** read a relationship filter's id through a given type ([16f826e](https://github.com/zeroxsolutions/zeroxsolutions/commit/16f826e))
+
+### 🩹 Fixes
+
+- **query:** render a forwarded query under any collection permit list ([5f4c963](https://github.com/zeroxsolutions/zeroxsolutions/commit/5f4c963))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.7.4 (2026-10-18)
 
 ### 🚀 Features

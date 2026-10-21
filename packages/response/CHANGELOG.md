@@ -1,3 +1,13 @@
+## 0.14.6 (2026-10-21)
+
+### 🚀 Features
+
+- **response:** type a resource's data.id through a declared id schema ([3dd4f2c](https://github.com/zeroxsolutions/zeroxsolutions/commit/3dd4f2c))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.14.5 (2026-10-19)
 
 ### 🚀 Features

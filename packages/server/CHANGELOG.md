@@ -1,3 +1,7 @@
+## 0.6.5 (2026-10-21)
+
+This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.
+
 ## 0.6.4 (2026-10-20)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.

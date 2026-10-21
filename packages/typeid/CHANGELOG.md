@@ -1,3 +1,22 @@
+## 0.5.0 (2026-10-21)
+
+### 🚀 Features
+
+- ⚠️ **typeid:** type the wire side of .typeid(P) as its prefixed template ([5595ffe](https://github.com/zeroxsolutions/zeroxsolutions/commit/5595ffe))
+
+### ⚠️ Breaking Changes
+
+- **typeid:** type the wire side of .typeid(P) as its prefixed template ([5595ffe](https://github.com/zeroxsolutions/zeroxsolutions/commit/5595ffe))
+  z.input of `z.uuid().typeid(P)` is now `${P}_${string}`
+  rather than string. A plain string no longer assigns to it; narrow a
+  path param or a stored TypeID through the schema or a guard first. The
+  uuid side is unchanged.
+  Refs: #21
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.4.4 (2026-10-16)
 
 ### 🩹 Fixes
