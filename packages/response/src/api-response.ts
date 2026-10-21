@@ -3,6 +3,7 @@ import { collectionDocumentSchema, type CollectionDocument, type ResourceDocumen
 import { errorDocumentSchema } from './errors/index.js';
 import { JSON_API_MEDIA_TYPE } from './media-type.js';
 import type { Meta, PaginationLinks } from './primitives.js';
+import type { RelationshipDef } from './relationship.js';
 import type { JsonApiResource } from './resource.js';
 
 /**
@@ -69,10 +70,10 @@ export function errorResponse(
 }
 
 /** The response object for a single resource, off the resource's own declaration. */
-export function okResponse<A extends ZodObject, C = unknown>(
+export function okResponse<A extends ZodObject, C = unknown, I extends string = string>(
   description: string,
-  resource: JsonApiResource<A, C>,
-): JsonApiResponse<ZodType<ResourceDocument<output<A>>>> {
+  resource: JsonApiResource<A, C, string, Readonly<Record<string, RelationshipDef<C>>>, I>,
+): JsonApiResponse<ZodType<ResourceDocument<output<A>, I>>> {
   return answers(description, resource.document);
 }
 
@@ -88,16 +89,17 @@ export function listResponse<
   C = unknown,
   M extends ZodType<Meta> = never,
   L extends ZodType<PaginationLinks> = never,
+  I extends string = string,
 >(
   description: string,
-  resource: JsonApiResource<A, C>,
+  resource: JsonApiResource<A, C, string, Readonly<Record<string, RelationshipDef<C>>>, I>,
   members: { meta?: M; links?: L } = {},
-): JsonApiResponse<ZodType<CollectionDocument<output<A>, output<M>, output<L>>>> {
+): JsonApiResponse<ZodType<CollectionDocument<output<A>, output<M>, output<L>, I>>> {
   const declared = members.meta !== undefined || members.links !== undefined;
   return answers(
     description,
     declared
-      ? collectionDocumentSchema<output<A>, C, output<M>, output<L>>(resource, members)
-      : (resource.collectionDocument as ZodType<CollectionDocument<output<A>, output<M>, output<L>>>),
+      ? collectionDocumentSchema<output<A>, C, output<M>, output<L>, I>(resource, members)
+      : (resource.collectionDocument as ZodType<CollectionDocument<output<A>, output<M>, output<L>, I>>),
   );
 }

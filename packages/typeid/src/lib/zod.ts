@@ -10,17 +10,22 @@ import { decode, encode, tryDecode } from './codec.js';
  * `safeParse` rather than failing it (measured 2026-08-28 by removing both). The regex aborts, so an
  * id whose prefix is wrong reports that once rather than failing the refinement too.
  */
-function typeIdCodec<const P extends string>(prefix: P, uuid: z.ZodUUID): z.ZodCodec<z.ZodString, z.ZodUUID> {
+function typeIdCodec<const P extends string>(
+  prefix: P,
+  uuid: z.ZodUUID,
+): z.ZodCodec<z.ZodType<`${P}_${string}`, `${P}_${string}`>, z.ZodUUID> {
+  // zod types a regex-checked string as `string`; the regex is what makes the prefixed template true.
   const wire = z
     .string()
     .regex(new RegExp(`^${prefix}_`), { abort: true })
     .refine((value) => tryDecode(prefix, value).ok, {
       message: `Invalid TypeID (expected prefix "${prefix}")`,
-    });
+    }) as z.ZodType<`${P}_${string}`, `${P}_${string}`>;
 
   return z.codec(wire, uuid, {
     decode: (typeId) => decode(prefix, typeId),
-    encode: (uuid) => encode(prefix, uuid),
+    // `encode` types an empty prefix as `string`; that prefix's bare TypeIDs fail the wire regex, so no codec over it works.
+    encode: (uuid) => encode(prefix, uuid) as `${P}_${string}`,
   });
 }
 
@@ -29,8 +34,9 @@ declare module 'zod' {
     /**
      * This uuid as it crosses a boundary: `.parse` decodes wire to uuid, `z.encode` encodes uuid to wire.
      *
-     * The wire side types as `string` rather than `` `${P}_${string}` ``, so passing another resource's
-     * id where this one belongs still compiles; both spellings reject the same input at runtime.
+     * The wire side types as `` `${P}_${string}` ``, so another resource's id, or a plain `string`, does not
+     * compile where this one belongs; narrow a path param or a stored TypeID through `.parse` or a guard
+     * first. The uuid side stays `string`.
      */
     typeid<const P extends string>(prefix: P): ReturnType<typeof typeIdCodec<P>>;
   }

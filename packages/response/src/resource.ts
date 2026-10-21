@@ -29,9 +29,15 @@ import {
 type ContextOfRelationships<R> = R[keyof R] extends RelationshipDef<infer C, any> ? C : unknown;
 
 /** Per-entity overrides for a resource declaration. */
-export interface ResourceOptions<R> {
+export interface ResourceOptions<R, I extends string = string> {
   /** Relationships this resource declares, keyed by the member name they take in `relationships`. */
   relationships?: R;
+  /**
+   * The id as the wire carries it, which types `data.id` in every document and the `id` of every row serialized. Pass
+   * the wire half of a codec (a TypeID codec's `.in`), never the codec: a client reading the document back keeps the id
+   * it was sent. Omitted, the id is any text.
+   */
+  id?: ZodType<I, I>;
 }
 
 /**
@@ -51,14 +57,15 @@ export interface JsonApiResource<
   T extends string = string,
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- R and C are independent parameters here; never/unknown fail to satisfy RelatedResource<C> for an unresolved C. */
   R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, RelationshipDef<C>>>,
+  I extends string = string,
 > extends RelatedResource<C> {
   readonly type: T;
   readonly attributes: A;
   readonly relationships: R;
   /** The single-resource document schema - `{ data, included?, links?, meta?, jsonapi? }`. */
-  readonly document: ZodType<ResourceDocument<output<A>>>;
+  readonly document: ZodType<ResourceDocument<output<A>, I>>;
   /** The collection document schema - the same members with `data` an array. */
-  readonly collectionDocument: ZodType<CollectionDocument<output<A>>>;
+  readonly collectionDocument: ZodType<CollectionDocument<output<A>, never, never, I>>;
   /**
    * Serializes one row into a single-resource document.
    *
@@ -67,10 +74,10 @@ export interface JsonApiResource<
    * @param context - what the loaders are given; the call takes it only where a loader is reachable
    */
   serialize(
-    row: Row,
+    row: Row<I>,
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
-  ): Promise<ResourceDocument<output<A>>>;
+  ): Promise<ResourceDocument<output<A>, I>>;
   /**
    * Serializes rows into a collection document, merging in pagination `links` and `meta`.
    *
@@ -79,11 +86,11 @@ export interface JsonApiResource<
    * serializer drops it unsent.
    */
   serializeMany<X extends CollectionExtras = Record<never, never>>(
-    rows: Row[],
+    rows: Row<I>[],
     extras?: X & Record<Exclude<keyof X, keyof CollectionExtras>, never>,
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
-  ): Promise<CollectionDocumentFor<output<A>, X>>;
+  ): Promise<CollectionDocumentFor<output<A>, X, I>>;
 }
 
 /**
@@ -179,7 +186,8 @@ export function jsonApiResource<
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- same bound as JsonApiResource's own R; never/unknown fail it there for the same reason. */
   const R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, never>>,
   C = ContextOfRelationships<R>,
->(type: T, attributes: A & FieldNamespace<A, R>, options: ResourceOptions<R> = {}): JsonApiResource<A, C, T, R> {
+  const I extends string = string,
+>(type: T, attributes: A & FieldNamespace<A, R>, options: ResourceOptions<R, I> = {}): JsonApiResource<A, C, T, R, I> {
   // Safe: when `relationships` is omitted, R is inferred as its own empty-relationships default above,
   // which `{}` already satisfies.
   const relationships = (options.relationships ?? {}) as R;
@@ -188,21 +196,21 @@ export function jsonApiResource<
   const projection = Object.fromEntries(Object.keys(attributes.shape).map((name) => [name, 1] as const));
   const serializers = new Map<string, ResourceSerializer>();
   let object: ZodType | undefined;
-  let one: ZodType<ResourceDocument<output<A>>> | undefined;
-  let many: ZodType<CollectionDocument<output<A>>> | undefined;
+  let one: ZodType<ResourceDocument<output<A>, I>> | undefined;
+  let many: ZodType<CollectionDocument<output<A>, never, never, I>> | undefined;
 
-  const resource: JsonApiResource<A, C, T, R> = {
+  const resource: JsonApiResource<A, C, T, R, I> = {
     type,
     attributes,
     relationships,
     get resourceObject(): ZodType {
-      return (object ??= resourceObjectSchema(type, attributes, relationships));
+      return (object ??= resourceObjectSchema(type, attributes, relationships, options.id));
     },
-    get document(): ZodType<ResourceDocument<output<A>>> {
-      return (one ??= resourceDocumentSchema<output<A>, C>(resource));
+    get document(): ZodType<ResourceDocument<output<A>, I>> {
+      return (one ??= resourceDocumentSchema<output<A>, C, I>(resource));
     },
-    get collectionDocument(): ZodType<CollectionDocument<output<A>>> {
-      return (many ??= collectionDocumentSchema<output<A>, C>(resource));
+    get collectionDocument(): ZodType<CollectionDocument<output<A>, never, never, I>> {
+      return (many ??= collectionDocumentSchema<output<A>, C, never, never, I>(resource));
     },
     serializerFor(requested?: RequestedDocumentShape, loaded?: LoadedRows): ResourceSerializer {
       const key = shapeKey(requested);
@@ -233,27 +241,27 @@ export function jsonApiResource<
       return serializer;
     },
     async serialize(
-      row: Row,
+      row: Row<I>,
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
-    ): Promise<ResourceDocument<output<A>>> {
+    ): Promise<ResourceDocument<output<A>, I>> {
       assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, [row], requested, loadContext(context));
       // ts-japi hands back an untyped object; the declared attributes are this resource's own schema.
       return serializeResource(resource.serializerFor(requested, loaded), row, loaded) as unknown as Promise<
-        ResourceDocument<output<A>>
+        ResourceDocument<output<A>, I>
       >;
     },
     async serializeMany<X extends CollectionExtras = Record<never, never>>(
-      rows: Row[],
+      rows: Row<I>[],
       extras?: X & Record<Exclude<keyof X, keyof CollectionExtras>, never>,
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
-    ): Promise<CollectionDocumentFor<output<A>, X>> {
+    ): Promise<CollectionDocumentFor<output<A>, X, I>> {
       for (const row of rows) assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, rows, requested, loadContext(context));
       return serializeCollection(resource.serializerFor(requested, loaded), rows, extras, loaded) as unknown as Promise<
-        CollectionDocumentFor<output<A>, X>
+        CollectionDocumentFor<output<A>, X, I>
       >;
     },
   };
