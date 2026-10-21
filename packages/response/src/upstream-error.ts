@@ -1,5 +1,5 @@
 import type { UpstreamErrorMap } from './error-map.js';
-import type { ErrorDocument, ErrorLinks } from './errors/error-document.js';
+import type { ErrorDocument, ErrorLinks, ErrorSource } from './errors/error-document.js';
 import type { ErrorStatus } from './errors/error-registry.js';
 import { JsonApiError } from './errors/jsonapi-error.js';
 import type { Meta } from './primitives.js';
@@ -12,6 +12,11 @@ export interface UpstreamErrorAnswer extends ErrorStatus {
   code: string;
   /** Human-readable and request-specific; the error's `message` falls back to the title without one. */
   detail?: string;
+  /**
+   * Where in this transport's own request the error originates, the same on every occurrence of the code - omit to render
+   * no `source`. The upstream error's own `source` is never read: it names a slot of the request the service received.
+   */
+  source?: ErrorSource;
   /** A page about this occurrence, and a page about its type of problem. */
   links?: ErrorLinks;
   /**
@@ -30,6 +35,7 @@ function toJsonApiError(answer: Omit<UpstreamErrorAnswer, 'meta'>, meta?: Meta):
     title: answer.title,
     code: answer.code,
     detail: answer.detail,
+    source: answer.source,
     links: answer.links,
     meta,
   });
@@ -41,11 +47,12 @@ function toJsonApiError(answer: Omit<UpstreamErrorAnswer, 'meta'>, meta?: Meta):
  *
  * The document's FIRST error decides, because `createErrorHandler` renders exactly one per failure. Nothing else of the
  * service's error survives unless an answer's `meta` reads it: its `code` names a namespace this surface's contract
- * never declared, and its `detail` and `source` describe a request this client never sent.
+ * never declared, and its `detail` and `source` describe a request this client never sent. An answer states its own
+ * `source` instead; the fallback states none, since the code it answers was not recognised.
  */
 export function createUpstreamErrorTranslator(
   answers: UpstreamErrorMap,
-  fallback: Omit<UpstreamErrorAnswer, 'meta'>,
+  fallback: Omit<UpstreamErrorAnswer, 'meta' | 'source'>,
 ): (document: ErrorDocument) => JsonApiError {
   return (document) => {
     const [upstream] = document.errors;

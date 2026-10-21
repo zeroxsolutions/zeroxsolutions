@@ -24,6 +24,24 @@ const answers = {
       return parsed.success ? parsed.data : undefined;
     },
   },
+  'place.name_taken': {
+    status: 409,
+    title: 'Conflict',
+    code: 'api.place.name_taken',
+    source: { pointer: '/data/attributes/name' },
+  },
+  'place.sort_unknown': {
+    status: 400,
+    title: 'Bad Request',
+    code: 'api.place.sort_unknown',
+    source: { parameter: 'sort' },
+  },
+  'place.locale_unsupported': {
+    status: 400,
+    title: 'Bad Request',
+    code: 'api.place.locale_unsupported',
+    source: { header: 'Accept-Language' },
+  },
 } satisfies UpstreamErrorMap;
 const fallback = { status: 502, title: 'Bad Gateway', code: 'api.upstream_failed' } satisfies UpstreamErrorAnswer;
 const rendersFallback = { status: '502', code: 'api.upstream_failed', title: 'Bad Gateway' };
@@ -76,5 +94,49 @@ describe('createUpstreamErrorTranslator', () => {
     const error = translate({ errors: [{ code: 'place.held', meta: { holders: 'a' } }] });
 
     expect(toErrorObject(error)).toStrictEqual(rendersFallback);
+  });
+
+  it.each([
+    ['place.name_taken', { pointer: '/data/attributes/name' }],
+    ['place.sort_unknown', { parameter: 'sort' }],
+    ['place.locale_unsupported', { header: 'Accept-Language' }],
+  ])('renders the source the answer to %s states, in place of the one the upstream error carried', (code, source) => {
+    const error = translate({ errors: [{ code, source: { pointer: '/data/attributes/title' } }] });
+
+    expect(toErrorObject(error).source).toStrictEqual(source);
+  });
+
+  it('renders no source where the answer states none, whatever the upstream error carried', () => {
+    const error = translate({ errors: [{ code: 'place.blocked', source: { parameter: 'filter' } }] });
+
+    expect(toErrorObject(error)).not.toHaveProperty('source');
+  });
+
+  it('renders the stated source beside what a meta callback reads', () => {
+    const translateWithMeta = createUpstreamErrorTranslator(
+      {
+        'place.held': {
+          status: 409,
+          title: 'Conflict',
+          code: 'api.place.held',
+          source: { pointer: '/data/relationships/place' },
+          meta: (upstream): Meta | undefined => {
+            const parsed = heldMetaSchema.safeParse(upstream);
+            return parsed.success ? parsed.data : undefined;
+          },
+        },
+      },
+      fallback,
+    );
+
+    const error = translateWithMeta({ errors: [{ code: 'place.held', meta: { holders: ['a'] } }] });
+
+    expect(toErrorObject(error)).toStrictEqual({
+      status: '409',
+      code: 'api.place.held',
+      title: 'Conflict',
+      source: { pointer: '/data/relationships/place' },
+      meta: { holders: ['a'] },
+    });
   });
 });
