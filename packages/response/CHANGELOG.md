@@ -1,3 +1,13 @@
+## 0.14.7 (2026-10-21)
+
+### 🚀 Features
+
+- **response:** let an upstream answer state its own source ([fdc8078](https://github.com/zeroxsolutions/zeroxsolutions/commit/fdc8078))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.14.6 (2026-10-21)
 
 ### 🚀 Features
