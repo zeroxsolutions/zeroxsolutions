@@ -1,7 +1,7 @@
 # The pull-request gate. Two jobs:
 #
-#   gate   - the `nx-gate` workflow beside this one: the pre-push hook's targets plus `test`, over
-#            the projects the change reaches, on a clean checkout.
+#   gate   - the `nx-gate` workflow beside this one: the pre-push hook's targets plus `build` and `test`,
+#            over the projects the change reaches, on a clean checkout.
 #   format - the whole tree through the formatter, which no nx target runs.
 #
 # Nothing here publishes. A release goes through `nx release`, run by hand from a clean tree.
