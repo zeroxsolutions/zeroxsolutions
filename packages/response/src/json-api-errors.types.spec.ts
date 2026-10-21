@@ -41,6 +41,43 @@ translator(
   { 'catalogue.place.not_found': { status: 404, title: 'Not Found', code: 'api.place.not_found', detial: 'x' } },
   fallback,
 );
+translator(
+  CATALOGUE_CODES,
+  {
+    'catalogue.place.not_found': {
+      status: 404,
+      title: 'Not Found',
+      code: 'api.place.not_found',
+      source: { pointer: '/data/relationships/place' },
+    },
+  },
+  fallback,
+);
+translator(
+  CATALOGUE_CODES,
+  // @ts-expect-error - a misspelled source key in a mapped answer
+  { 'catalogue.place.not_found': { status: 404, title: 'Not Found', code: 'api.place.not_found', sorce: {} } },
+  fallback,
+);
+translator(
+  CATALOGUE_CODES,
+  {
+    'catalogue.place.not_found': {
+      status: 404,
+      title: 'Not Found',
+      code: 'api.place.not_found',
+      // @ts-expect-error - a member the standard's source does not define
+      source: { pointr: '/data' },
+    },
+  },
+  fallback,
+);
+translator(
+  CATALOGUE_CODES,
+  {},
+  // @ts-expect-error - a fallback answers a code nothing recognised, so it names no slot of the request
+  { status: 502, title: 'Bad Gateway', code: 'api.upstream_failed', source: { pointer: '/data' } },
+);
 // @ts-expect-error - a fallback whose code the consumer's list does not carry
 translator(CATALOGUE_CODES, {}, { status: 502, title: 'Bad Gateway', code: 'api.upstream_fialed' });
 

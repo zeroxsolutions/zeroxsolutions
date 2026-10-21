@@ -246,6 +246,11 @@ exactly one error per failure. Of that error it keeps only what an answer's `met
 pointers name the SERVICE's request shape, not the one this caller sent, so echoing them would point a
 client at members it has no way to correct.
 
+An answer can state a `source` of its own instead, in this transport's request terms. It is fixed per
+upstream code, so it suits a refusal whose slot is the same on every occurrence; a slot that varies per
+occurrence (one member of a list, say) has no way through, since the upstream error's `source` is the only
+place that varies and it describes the wrong request. The fallback states none.
+
 A `meta` callback returns its parse, never `upstream` as received - the schema is what keeps a member the
 service adds later from crossing. Returning `undefined` answers the fallback: a mapped code missing the
 data its contract promises is an answer the gateway does not recognise.
@@ -297,6 +302,30 @@ export const translateCatalogueError = translator(
 
 throw error({ ...BASE_ERROR_CODES.FORBIDDEN, code: 'api.forbidden' });
 ```
+
+A mapped answer states where in the client's request the refusal belongs with `source`, one of the
+standard's `pointer`, `parameter` or `header`. JSON:API holds a `pointer` to "a value in the request
+document that exists", so it names the member this transport's client sent, never the one the service
+was sent:
+
+```ts
+// entrypoints/http/error-map.ts - the client names the place by its slug; the service was sent its id
+export const translateCatalogueWriteError = translator(
+  CATALOGUE_ERROR_CODES,
+  {
+    'catalogue.place.not_found': {
+      status: 422,
+      title: 'Unprocessable Entity',
+      code: 'api.place.not_found',
+      source: { pointer: '/data/attributes/placeSlug' },
+    },
+  },
+  { status: 502, title: 'Bad Gateway', code: 'api.upstream_failed' },
+);
+```
+
+The translated error renders `source: { pointer: '/data/attributes/placeSlug' }` whatever `source` the
+service's error carried, and a member the standard does not define, `pointr`, does not compile.
 
 The lists are values rather than type arguments: with nothing passed there is no list to fall back on,
 where a type argument left out would widen to `string`. Neither is read at runtime. `error` also refuses
