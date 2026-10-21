@@ -3,8 +3,8 @@ import { JSON_API_VERSION } from './media-type.js';
 import type { PaginationLinks } from './primitives.js';
 
 /** One row as a serializer hands it over. Its `id` is the resource id, which the standard makes a string. */
-export interface Row {
-  id: string;
+export interface Row<I extends string = string> {
+  id: I;
   [member: string]: unknown;
 }
 
