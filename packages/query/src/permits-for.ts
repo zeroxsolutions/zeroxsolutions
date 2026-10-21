@@ -167,10 +167,15 @@ export interface AttributePermits<
     operators: readonly Op[],
     options?: { requires?: readonly AttributePath<T, D>[] },
   ): PathFilter<T, P, Op>;
-  /** One relationship filterable by the id of what it points at, which is the only field a relationship filter reads. */
+  /**
+   * One relationship filterable by the id of what it points at, which is the only field a relationship filter reads.
+   * `type` reads that id off the wire, so a client filters with the linkage it read back (a TypeID codec) and the
+   * guarded value is the id the service holds; omitted, the id is any text.
+   */
   relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in'>(
     name: N,
     operators: readonly Op[],
+    options?: { type?: ZodType<string, string> },
   ): RelationshipFilter<N, Op>;
   /** The sortable paths, in order; an entry with `requires` names the filter paths that order needs in the root group. */
   sort<const E extends SortEntry<AttributePath<T, D>>>(entries: readonly E[]): PathSort<T, SortName<E>, D>;
@@ -212,11 +217,12 @@ export function permitsFor<
     relationship<const N extends keyof Rel & string, const Op extends 'equals' | 'in'>(
       name: N,
       operators: readonly Op[],
+      { type = z.string() }: { type?: ZodType<string, string> } = {},
     ): RelationshipFilter<N, Op> {
       if (!Object.hasOwn(options.relationships ?? {}, name)) {
         throw new Error(`"${name}" names no relationship of the resource.`);
       }
-      const entry: FilterableField<Op> = { operators, type: z.string() };
+      const entry: FilterableField<Op> = { operators, type };
       return { [name]: entry } as RelationshipFilter<N, Op>;
     },
     sort<const E extends SortEntry<AttributePath<T, D>>>(entries: readonly E[]): PathSort<T, SortName<E>, D> {
