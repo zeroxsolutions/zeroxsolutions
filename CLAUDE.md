@@ -6,7 +6,7 @@ House libraries for the zeroxsolutions platform. Fourteen published packages, no
 
 One runner: **vitest**, via `@nx/vitest`, the runner AffiTrack (the only consumer) also uses. Four
 gate targets - `lint typecheck build test` - which the pull-request gate runs over the projects a
-change reaches; `.husky/pre-push` runs the first three and leaves `test` to it. `typecheck` is the
+change reaches; `.husky/pre-push` runs the first two and leaves `build` and `test` to it. `typecheck` is the
 one that reads a spec file: the lib build excludes `*.spec.ts` and the runner's transpiler strips
 types without checking them, so without it a type error in a spec passes every check this repo runs.
 
