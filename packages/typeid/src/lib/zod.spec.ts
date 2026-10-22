@@ -39,6 +39,10 @@ describe('z.uuid().typeid()', () => {
     expect(z.uuid().typeid('user').safeParse('user_notavalidsuffix').success).toBe(false);
   });
 
+  it('fails, rather than throws, a suffix whose bits spell no uuid', () => {
+    expect(z.uuid().typeid('user').safeParse('user_01k6bq5n9xf3yxw2s7d8m4tqc1').success).toBe(false);
+  });
+
   // A whole body travels either way, so a route declares its ids once and both directions follow.
   it('carries an object through in either direction', () => {
     const body = z.object({ id: z.uuid().typeid('user'), name: z.string() });
