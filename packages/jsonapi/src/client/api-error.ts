@@ -26,9 +26,9 @@ export class ApiError extends Error {
  * and where it is JSON but no error document. It never rejects.
  *
  * @example
- * if (!response.ok) throw await apiErrorOf(response);
+ * if (!response.ok) throw await errorOf(response);
  */
-export async function apiErrorOf(response: { readonly status: number; json(): Promise<unknown> }): Promise<ApiError> {
+export async function errorOf(response: { readonly status: number; json(): Promise<unknown> }): Promise<ApiError> {
   const document = errorDocumentSchema.safeParse(await response.json().catch(() => null));
 
   return new ApiError(response.status, document.success ? document.data : null);

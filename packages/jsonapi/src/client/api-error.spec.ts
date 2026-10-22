@@ -1,4 +1,4 @@
-import { ApiError, apiErrorOf } from './api-error.js';
+import { ApiError, errorOf } from './api-error.js';
 
 const document = { errors: [{ status: '403', code: 'forbidden', title: 'Forbidden' }] };
 
@@ -30,7 +30,7 @@ describe('ApiError', () => {
   });
 });
 
-describe('apiErrorOf', () => {
+describe('errorOf', () => {
   const refusal = {
     errors: [
       { status: '422', code: 'api.bad_request', source: { pointer: '/data/attributes/name' } },
@@ -43,21 +43,21 @@ describe('apiErrorOf', () => {
   }
 
   it('keeps every error object of the document, whole and in order', async () => {
-    const error = await apiErrorOf(jsonResponse(422, refusal));
+    const error = await errorOf(jsonResponse(422, refusal));
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.body).toEqual(refusal);
   });
 
   it('carries the status the response answered', async () => {
-    expect((await apiErrorOf(jsonResponse(409, refusal))).status).toBe(409);
+    expect((await errorOf(jsonResponse(409, refusal))).status).toBe(409);
   });
 
   it.each([
     ['an HTML page a proxy answered', new Response('<html><body>502 Bad Gateway</body></html>', { status: 502 })],
     ['an empty body', new Response(null, { status: 503 })],
   ])('holds a null body for %s, which is no JSON at all', async (_, response) => {
-    const error = await apiErrorOf(response);
+    const error = await errorOf(response);
 
     expect(error.status).toBe(response.status);
     expect(error.body).toBeNull();
@@ -68,7 +68,7 @@ describe('apiErrorOf', () => {
     ['an errors array with no member', { errors: [] }],
     ['a document carrying data beside its errors', { data: null, errors: refusal.errors }],
   ])('holds a null body for %s, which is JSON but no error document', async (_, body) => {
-    expect((await apiErrorOf(jsonResponse(500, body))).body).toBeNull();
+    expect((await errorOf(jsonResponse(500, body))).body).toBeNull();
   });
 
   it('reads the body once, so a response whose body a second read cannot reach still yields its document', async () => {
@@ -82,7 +82,7 @@ describe('apiErrorOf', () => {
       },
     };
 
-    const error = await apiErrorOf(response);
+    const error = await errorOf(response);
 
     expect(error.body).toEqual(refusal);
     expect(reads).toBe(1);
