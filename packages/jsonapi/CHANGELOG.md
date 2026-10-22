@@ -1,3 +1,17 @@
+## 0.13.8 (2026-10-22)
+
+### 🚀 Features
+
+- **jsonapi:** read a refused response into an api error ([723fa9a](https://github.com/zeroxsolutions/zeroxsolutions/commit/723fa9a))
+
+### 💅 Refactors
+
+- **jsonapi:** name the refused-response read errorOf ([7bd0c02](https://github.com/zeroxsolutions/zeroxsolutions/commit/7bd0c02))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.13.7 (2026-10-21)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
