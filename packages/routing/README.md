@@ -54,6 +54,29 @@ pathSegment('trip_../x'); // 'trip_..%2Fx'
 await gateway.trips[':tripId'].$get({ param: { tripId: pathSegment(tripId) } });
 ```
 
+## Paths off hono's typed client
+
+`@zeroxsolutions/routing/hono` answers the path an endpoint of hono's typed client is at, for an
+`<img src>` or a link the browser resolves against the app's own origin. `pathOf` escapes each path
+param with `pathSegment` before it builds the URL, so a param naming a path of its own stays one
+segment, and the route and its params are checked against the client's type rather than spelled by
+hand:
+
+```ts
+import { hc } from 'hono/client';
+import { pathOf } from '@zeroxsolutions/routing/hono';
+
+// `$url` builds an absolute URL, so the client takes any absolute base; only the path and query are answered.
+const paths = hc<GatewayApp>('http://gateway.invalid');
+
+pathOf(paths.api.v1.posts[':postId'].photos[':photoId'], { param: { postId, photoId } });
+// '/api/v1/posts/post_01.../photos/photo_01...'
+pathOf(paths.api.v1.banners[':bannerId'].image, { param: { bannerId }, query: { imageId } });
+// '/api/v1/banners/banner_01.../image?imageId=image_01...'
+```
+
+The subpath imports nothing from hono at runtime: it calls the endpoint's own `$url`.
+
 ## Search params
 
 `@zeroxsolutions/routing/search` declares a route's search params beside its path. `read` turns a URL
@@ -118,7 +141,7 @@ unchecked, so a screen that binds installs it.
 ## API reference
 
 The version-accurate API **is the shipped types** — every export (`createStaticRoute`,
-`createDynamicRoute`, `isMatch`, `pathSegment`, and the `StaticRoute` / `DynamicRoute` types) carries TSDoc compiled
+`createDynamicRoute`, `isMatch`, `pathSegment`, `pathOf` from `./hono`, and the `StaticRoute` / `DynamicRoute` types) carries TSDoc compiled
 into `dist/**/*.d.ts`. Read it in your editor or at `node_modules/@zeroxsolutions/routing/dist/`. This
 README does not restate the API — the types are the source of truth and never drift from the version.
 
