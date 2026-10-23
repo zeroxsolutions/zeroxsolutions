@@ -27,7 +27,7 @@ what keeps `hono` out of the package an SPA also loads.
 | Import                           | Use in                  | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | -------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@zeroxsolutions/jsonapi`        | services, gateway       | `negotiateJsonApi` - the whole decision, from `Content-Type`, `Accept` and the `ext` URIs this surface supports (`supportedExtensions`), to the `JsonApiError` to reject with or `null`: 415 where `Content-Type` is the JSON:API media type carrying a parameter beyond `ext`/`profile` or an `ext` outside `supportedExtensions`; 406 where `Accept` holds JSON:API instances and every one carries such a parameter or `ext`; nothing else. `findOptionsOf` - a guarded query to the options `@zeroxsolutions/db`'s finders take |
-| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; `toRequestDocument`, the JSON:API request document a write sends, each relationship wrapped in its relationship object; `ApiError`, the non-2xx a caller throws once a response has come back, and `errorOf`, which reads one off that response                                                                 |
+| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; `toRequestDocument`, the JSON:API request document a write sends, each relationship wrapped in its relationship object; `ResponseError`, the non-2xx a caller throws once a response has come back, and `errorOf`, which reads one off that response                                                            |
 
 A transport mounts the decision rather than calling it: `jsonApiContentNegotiation` is the Hono adapter
 over it, and it lives with the other framework wiring. `negotiateJsonApi` itself takes the surface's
@@ -47,20 +47,26 @@ response type, which is what keeps the model off a hand-written interface:
 ```ts
 // the query layer - the only place the document is spelled
 type SubjectList = CollectionOf<InferResponseType<(typeof api.v1.orgs)[':orgId']['subjects']['$get'], 200>>;
-if (!res.ok) throw await errorOf(res);
+if (!res.ok) throw await errorOf(res, clock); // clock: { now(): Date }, what a Retry-After date counts from
 const { data, meta } = readCollection(await res.json());
 ```
 
-A refused response is read into an `ApiError` by `errorOf`, never by reading the body by hand. It reads the body
+A refused response is read into a `ResponseError` by `errorOf`, never by reading the body by hand. It reads the body
 once and parses it as an error document, so `body` holds every error object the server sent, in its order, and is
 `null` where the failing tier sent no error document: a proxy's HTML page, an empty body, or JSON of another shape.
-Parsed rather than trusted, a body with no `errors` cannot make the throw itself throw:
+Parsed rather than trusted, a body with no `errors` cannot make the throw itself throw.
+
+It reads `Retry-After` too, on every status, into `retryAfterSeconds`: delay-seconds as sent, an HTTP-date as the whole
+seconds from the clock's `now()` until it, rounded up and never below 0, and `null` where the header is missing or in
+neither form. The clock is the caller's, so a spec hands it a fixed one:
 
 ```ts
-import { ApiError, errorOf } from '@zeroxsolutions/jsonapi/client';
+import { ResponseError, errorOf } from '@zeroxsolutions/jsonapi/client';
+
+const clock = { now: (): Date => new Date() };
 
 async function read(res: Response): Promise<unknown> {
-  if (!res.ok) throw await errorOf(res);
+  if (!res.ok) throw await errorOf(res, clock);
   return res.json();
 }
 
@@ -71,13 +77,19 @@ const refusal = {
 try {
   await read(new Response(JSON.stringify(refusal), { status: 422 }));
 } catch (error) {
-  if (error instanceof ApiError) {
+  if (error instanceof ResponseError) {
     error.status; // 422
     error.body?.errors.map((object) => object.code); // ['api.bad_request', 'api.conflict']
+    error.retryAfterSeconds; // null
   }
 }
 
-(await errorOf(new Response('<html>502 Bad Gateway</html>', { status: 502 }))).body; // null
+(await errorOf(new Response('<html>502 Bad Gateway</html>', { status: 502 }), clock)).body; // null
+(await errorOf(new Response(null, { status: 429, headers: { 'Retry-After': '10' } }), clock)).retryAfterSeconds; // 10
+
+const fixed = { now: (): Date => new Date('2026-10-21T07:28:00Z') };
+const unavailable = new Response(null, { status: 503, headers: { 'Retry-After': 'Wed, 21 Oct 2026 07:30:00 GMT' } });
+(await errorOf(unavailable, fixed)).retryAfterSeconds; // 120
 ```
 
 The body is read once, so a caller that reads it too hands `errorOf` a `clone()`. What a screen draws for each
