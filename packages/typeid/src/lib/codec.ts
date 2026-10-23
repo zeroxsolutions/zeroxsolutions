@@ -21,7 +21,7 @@ export function encode<const P extends string>(prefix: P, uuid: string): P exten
 
 /**
  * Decode a TypeID back to its uuid v7, requiring `prefix`.
- * @throws TypeIdMalformed when the string is not a well-formed TypeID.
+ * @throws TypeIdMalformed when the string is not a well-formed TypeID, its suffix's bits spelling no uuid included.
  * @throws TypeIdPrefixMismatch when it is well-formed but carries a different prefix.
  */
 export function decode(prefix: string, typeId: string): string {
@@ -35,7 +35,12 @@ export function decode(prefix: string, typeId: string): string {
   if (actual !== prefix) {
     throw new TypeIdPrefixMismatch(prefix, actual, typeId);
   }
-  return parsed.toUUID();
+  // typeid-js checks a suffix's alphabet and length when it parses, and its uuid's bits only here.
+  try {
+    return parsed.toUUID();
+  } catch (cause) {
+    throw new TypeIdMalformed(typeId, { cause });
+  }
 }
 
 /** Non-throwing {@link decode}: a discriminated result instead of a throw. */
