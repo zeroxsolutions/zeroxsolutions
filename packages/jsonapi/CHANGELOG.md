@@ -1,3 +1,22 @@
+## 0.14.0 (2026-10-23)
+
+### 🚀 Features
+
+- ⚠️ **jsonapi:** carry a refusal as ResponseError with its Retry-After ([b176c1f](https://github.com/zeroxsolutions/zeroxsolutions/commit/b176c1f))
+
+### ⚠️ Breaking Changes
+
+- **jsonapi:** carry a refusal as ResponseError with its Retry-After ([b176c1f](https://github.com/zeroxsolutions/zeroxsolutions/commit/b176c1f))
+  ApiError is renamed ResponseError, with no alias left
+  behind; its constructor takes retryAfterSeconds as a third argument;
+  errorOf takes a clock ({ now(): Date }) as its second argument, and the
+  response it reads must carry headers.
+  Refs: #76
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.13.8 (2026-10-22)
 
 ### 🚀 Features
