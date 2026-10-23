@@ -270,6 +270,9 @@ importers:
       '@zeroxsolutions/query':
         specifier: workspace:*
         version: link:../query
+      hono:
+        specifier: ^4.12.27
+        version: 4.12.27
       react:
         specifier: ^19.2.8
         version: 19.2.8
