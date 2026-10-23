@@ -1,3 +1,13 @@
+## 0.5.1 (2026-10-23)
+
+### 🩹 Fixes
+
+- **typeid:** refuse a suffix whose bits spell no uuid as malformed ([c860c20](https://github.com/zeroxsolutions/zeroxsolutions/commit/c860c20))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.5.0 (2026-10-21)
 
 ### 🚀 Features

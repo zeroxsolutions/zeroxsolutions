@@ -1,3 +1,13 @@
+## 0.0.13 (2026-10-23)
+
+### 🚀 Features
+
+- **routing:** escape a path segment and keep its type ([2cbc183](https://github.com/zeroxsolutions/zeroxsolutions/commit/2cbc183))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.0.12 (2026-10-21)
 
 This was a version bump only for @zeroxsolutions/routing to align it with other projects, there were no code changes.
