@@ -41,6 +41,19 @@ isMatch('/students/:id', '/students/abc'); // true
 isMatch('/students/:id', '/teachers/abc'); // false
 ```
 
+A builder escapes each param it puts into the path with `pathSegment`, and so does a call that hands a
+path param to a client which puts params into its URL as given, as hono's `hc` does. A param holding `/`
+or `..` otherwise names another route, and an id's template type, such as `` `trip_${string}` ``, accepts
+`trip_../x` all the same. The segment keeps its type:
+
+```ts
+import { createDynamicRoute, pathSegment } from '@zeroxsolutions/routing';
+
+const trip = createDynamicRoute<{ tripId: TripId }>('/trips/:tripId', ({ tripId }) => `/trips/${pathSegment(tripId)}`);
+pathSegment('trip_../x'); // 'trip_..%2Fx'
+await gateway.trips[':tripId'].$get({ param: { tripId: pathSegment(tripId) } });
+```
+
 ## Search params
 
 `@zeroxsolutions/routing/search` declares a route's search params beside its path. `read` turns a URL
@@ -105,7 +118,7 @@ unchecked, so a screen that binds installs it.
 ## API reference
 
 The version-accurate API **is the shipped types** — every export (`createStaticRoute`,
-`createDynamicRoute`, `isMatch`, and the `StaticRoute` / `DynamicRoute` types) carries TSDoc compiled
+`createDynamicRoute`, `isMatch`, `pathSegment`, and the `StaticRoute` / `DynamicRoute` types) carries TSDoc compiled
 into `dist/**/*.d.ts`. Read it in your editor or at `node_modules/@zeroxsolutions/routing/dist/`. This
 README does not restate the API — the types are the source of truth and never drift from the version.
 
