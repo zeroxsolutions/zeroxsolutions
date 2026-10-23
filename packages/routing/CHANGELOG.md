@@ -1,3 +1,13 @@
+## 0.0.14 (2026-10-23)
+
+### 🚀 Features
+
+- **routing:** answer a path off hono's typed client, its params escaped ([9b23c7e](https://github.com/zeroxsolutions/zeroxsolutions/commit/9b23c7e))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.0.13 (2026-10-23)
 
 ### 🚀 Features
