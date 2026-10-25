@@ -42,6 +42,8 @@ export function loadContext<C>(contextArguments: LoadContextArguments<C>): C {
 /** What a relationship needs from the resource it points at, so this module never imports the descriptor. */
 export interface RelatedResource<C = unknown> {
   readonly type: string;
+  /** This type's id as the wire carries it, which every linkage and included object naming the type is held to. */
+  readonly id: ZodType<string, string>;
   readonly relationships: Readonly<Record<string, RelationshipDef<C>>>;
   /** This type's declared attributes - the keys are the projection, so they are also what a fieldset may name. */
   readonly attributes: ZodObject;
@@ -94,9 +96,13 @@ export function toMany<const R extends RelatedResource<never>, C = ContextOf<R>>
   return { cardinality: 'many', related, read, load: options?.load };
 }
 
-/** The linkage schema for one relationship, pinned to the related `type` so a wrong type fails the parse. */
+/**
+ * The linkage schema for one relationship, pinned to the related `type` and to that type's declared id, so a wrong type
+ * or another type's id fails the parse.
+ */
 export function relationshipSchema<C>(def: RelationshipDef<C>): ZodType {
-  const identifier = resourceIdentifierSchema.extend({ type: z.literal(def.related().type) });
+  const related = def.related();
+  const identifier = resourceIdentifierSchema.extend({ type: z.literal(related.type), id: related.id });
   return z
     .object({
       data: (def.cardinality === 'one' ? identifier.nullable() : z.array(identifier)).optional(),

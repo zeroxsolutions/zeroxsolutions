@@ -68,18 +68,26 @@ export {
   type RelationshipLoader,
   type RelationshipOptions,
 } from './relationship.js';
-export { jsonApiResource, type JsonApiResource, type ResourceOptions } from './resource.js';
+export {
+  jsonApiResource,
+  type CollectionDocumentOf,
+  type JsonApiResource,
+  type ResourceDocumentOf,
+  type ResourceOptions,
+} from './resource.js';
 export type { CollectionExtras, LoadedRows, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
 export { createUpstreamErrorTranslator, type UpstreamErrorAnswer } from './upstream-error.js';
 export {
   readRequestDocument,
   requestDocumentSchema,
   type AttributeName,
+  type LinkageExtras,
   type ReadRequestDocument,
   type RelationshipName,
   type RequestDocument,
   type RequestDocumentSchema,
   type RequestMode,
+  type ResourceObjectExtras,
   type WritableResource,
 } from './request-document.js';
 export { RequestConflict, RequestForbidden } from './request-refusal.js';

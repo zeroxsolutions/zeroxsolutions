@@ -1,10 +1,14 @@
 import type { output, ZodObject, ZodType } from 'zod';
-import { collectionDocumentSchema, type CollectionDocument, type ResourceDocument } from './document.js';
+import { collectionDocumentSchema } from './document.js';
 import { errorDocumentSchema } from './errors/index.js';
 import { JSON_API_MEDIA_TYPE } from './media-type.js';
 import type { Meta, PaginationLinks } from './primitives.js';
 import type { RelationshipDef } from './relationship.js';
-import type { JsonApiResource } from './resource.js';
+import type { CollectionDocumentOf, JsonApiResource, ResourceDocumentOf } from './resource.js';
+
+/** The relationship maps a resource may declare, as `JsonApiResource` bounds its own. */
+/* eslint-disable-next-line @typescript-eslint/no-explicit-any -- the same wildcard bound as JsonApiResource's R. */
+type Relationships = Readonly<Record<string, RelationshipDef<any, any>>>;
 
 /**
  * An OpenAPI response object for this spelling - one media type, one schema, and the `Retry-After` a
@@ -70,10 +74,16 @@ export function errorResponse(
 }
 
 /** The response object for a single resource, off the resource's own declaration. */
-export function okResponse<A extends ZodObject, C = unknown, I extends string = string>(
+export function okResponse<
+  A extends ZodObject,
+  C = unknown,
+  I extends string = string,
+  T extends string = string,
+  R extends Relationships = Readonly<Record<string, RelationshipDef<C>>>,
+>(
   description: string,
-  resource: JsonApiResource<A, C, string, Readonly<Record<string, RelationshipDef<C>>>, I>,
-): JsonApiResponse<ZodType<ResourceDocument<output<A>, I>>> {
+  resource: JsonApiResource<A, C, T, R, I>,
+): JsonApiResponse<ZodType<ResourceDocumentOf<A, T, R, I>>> {
   return answers(description, resource.document);
 }
 
@@ -90,16 +100,18 @@ export function listResponse<
   M extends ZodType<Meta> = never,
   L extends ZodType<PaginationLinks> = never,
   I extends string = string,
+  T extends string = string,
+  R extends Relationships = Readonly<Record<string, RelationshipDef<C>>>,
 >(
   description: string,
-  resource: JsonApiResource<A, C, string, Readonly<Record<string, RelationshipDef<C>>>, I>,
+  resource: JsonApiResource<A, C, T, R, I>,
   members: { meta?: M; links?: L } = {},
-): JsonApiResponse<ZodType<CollectionDocument<output<A>, output<M>, output<L>, I>>> {
+): JsonApiResponse<ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>>>> {
   const declared = members.meta !== undefined || members.links !== undefined;
   return answers(
     description,
     declared
-      ? collectionDocumentSchema<output<A>, C, output<M>, output<L>, I>(resource, members)
-      : (resource.collectionDocument as ZodType<CollectionDocument<output<A>, output<M>, output<L>, I>>),
+      ? (collectionDocumentSchema(resource, members) as ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>>>)
+      : (resource.collectionDocument as ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>>>),
   );
 }

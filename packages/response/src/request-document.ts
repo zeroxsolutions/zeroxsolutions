@@ -11,20 +11,23 @@ import {
   type ResourceIdentifier,
   type ResourceLinks,
 } from './primitives.js';
+import type { IdOf } from './document-graph.js';
 import { RequestConflict, RequestForbidden } from './request-refusal.js';
 
 /** Whether a request document creates its resource, or updates the one its URL names. */
 export type RequestMode = 'create' | 'update';
 
-/** What a request document needs of a relationship: how many it holds, and the type it points at. */
+/** What a request document needs of a relationship: how many it holds, and the type and id it points at. */
 interface WritableRelationship {
   readonly cardinality: 'one' | 'many';
-  readonly related: () => { readonly type: string };
+  readonly related: () => { readonly type: string; readonly id?: ZodType<string, string> };
 }
 
 /** What a request document needs of a resource declaration - every `jsonApiResource` is one. */
 export interface WritableResource {
   readonly type: string;
+  /** The id an update names, as the wire carries it; omitted, any text. */
+  readonly id?: ZodType<string, string>;
   readonly attributes: ZodObject;
   readonly relationships: Readonly<Record<string, WritableRelationship>>;
 }
@@ -51,12 +54,12 @@ type AttributesOf<R extends WritableResource, K, M extends RequestMode, S extend
  * The identifier a relationship's linkage carries, typed by the resource it points at. Its `lid` and `meta` are
  * members JSON:API 1.1 allows, which the schema accepts and nothing reads.
  */
-type IdentifierOf<D> = D extends { related: () => { type: infer T extends string } }
-  ? { type: T; id: string; lid?: string; meta?: Meta }
+type IdentifierOf<D> = D extends { related: () => infer X extends { type: string } }
+  ? { type: X['type']; id: IdOf<X>; lid?: string; meta?: Meta }
   : never;
 
 /** The members JSON:API 1.1 lets a relationship object carry beside its `data`, accepted and never read. */
-interface LinkageExtras {
+export interface LinkageExtras {
   meta?: Meta;
   links?: RelationshipLinks;
 }
@@ -90,7 +93,7 @@ type AttributesMember<R extends WritableResource, AK, M extends RequestMode, S e
     : Member<'attributes', AK, AttributesOf<R, AK, M, S>, M>;
 
 /** The members JSON:API 1.1 lets a resource object carry beside its type, id and fields, accepted and never read. */
-interface ResourceObjectExtras {
+export interface ResourceObjectExtras {
   lid?: string;
   meta?: Meta;
   links?: ResourceLinks;
@@ -99,7 +102,8 @@ interface ResourceObjectExtras {
 /**
  * The request document a route declares for `R`: one resource object under `data`, the attributes it names under
  * `attributes`, and each relationship it names as a relationship object. `S` picks what a client sends (`'input'`) or
- * what the handler reads (`'output'`).
+ * what the handler reads (`'output'`). A conditional, so a route's emitted declaration spells the document and never
+ * the resource `R` it was built from.
  */
 export type RequestDocument<
   R extends WritableResource,
@@ -107,14 +111,16 @@ export type RequestDocument<
   AK extends AttributeName<R> = never,
   RK extends RelationshipName<R> = never,
   S extends Side = 'output',
-> = {
-  data: { type: R['type'] } & ResourceObjectExtras &
-    (M extends 'update' ? { id: string } : { id?: never }) &
-    AttributesMember<R, AK, M, S> &
-    Member<'relationships', RK, LinkagesOf<R, RK, M>, M>;
-  meta?: Meta;
-  jsonapi?: JsonApiObject;
-};
+> = R extends unknown
+  ? {
+      data: { type: R['type'] } & ResourceObjectExtras &
+        (M extends 'update' ? { id: IdOf<R> } : { id?: never }) &
+        AttributesMember<R, AK, M, S> &
+        Member<'relationships', RK, LinkagesOf<R, RK, M>, M>;
+      meta?: Meta;
+      jsonapi?: JsonApiObject;
+    }
+  : never;
 
 /** The schema {@link requestDocumentSchema} builds: it reads what a client sends into what a handler reads. */
 export type RequestDocumentSchema<
@@ -251,10 +257,11 @@ export function requestDocumentSchema<
       Object.fromEntries(
         relationships.map((name) => {
           const def = resource.relationships[name] as WritableRelationship;
+          const related = def.related();
           const identifier = z
             .object({
-              type: z.literal(def.related().type),
-              id: z.string(),
+              type: z.literal(related.type),
+              id: related.id ?? z.string(),
               lid: z.string().optional(),
               meta: metaSchema.optional(),
             })
@@ -276,7 +283,7 @@ export function requestDocumentSchema<
       data: z
         .object({
           type: z.literal(resource.type),
-          ...(mode === 'update' ? { id: z.string() } : {}),
+          ...(mode === 'update' ? { id: resource.id ?? z.string() } : {}),
           lid: z.string().optional(),
           attributes: present(attributesSchema, someAttributeRequired),
           relationships: present(relationshipsSchema, relationships.length > 0),
@@ -308,7 +315,7 @@ interface RequestDocumentLike {
 }
 
 /** The ids a relationship's linkage names: one or `null` for a to-one, a list for a to-many. */
-type IdsOf<L> = L extends readonly { id: string }[] ? string[] : L extends { id: string } ? string : null;
+type IdsOf<L> = L extends readonly { id: infer I }[] ? I[] : L extends { id: infer I } ? I : null;
 
 /** What a handler writes from a request document: its attributes, and each relationship as the ids it names. */
 export type ReadRequestDocument<D> = D extends { data: infer Data }

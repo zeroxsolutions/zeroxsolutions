@@ -48,6 +48,30 @@ the descriptor builds the related type's serializer from that same request. Two 
 other - a relationship holds a thunk - and one side of such a pair carries an explicit
 `JsonApiResource<typeof attributes>`, which is the only thing tsc cannot infer through the cycle.
 
+A resource names its id as the wire carries it with `id`, the wire half of a codec, and that one value holds
+every place the type's id appears: `data.id`, a linkage in any resource's `relationships` that points at the
+type, an update's `data.id`, a request's linkage, and the ids `readRequestDocument` hands back. Each is typed by
+it and parsed against it, so a linkage carrying another type's id fails the document, and a request carrying one
+answers 422 at its pointer. An object of the type in `included` is parsed against it and not typed by it: the
+union of every type a document reaches, spelled into each route's declaration, outgrows what the compiler will
+serialize for a large router. A resource that names
+no `id` keeps any text in all of those places. The explicit annotation on one side of a cycle carries the
+id as its fifth argument, or a linkage to that side reads as any text.
+
+```ts
+const places = jsonApiResource('places', placeAttributesSchema, { id: placeIdSchema.in });
+const posts = jsonApiResource('posts', postAttributesSchema, {
+  id: postIdSchema.in,
+  relationships: {
+    place: toOne(
+      () => places,
+      (row) => row.place,
+    ),
+  },
+});
+// output<typeof posts.document>['data']['relationships']['place']['data']['id'] is `place_${string}`
+```
+
 `declaredDocumentShape` reads that same declaration back as the permit-list a query guard needs: every
 reachable type with the fields it publishes - its attributes and its relationships, as the standard counts
 them - and every relationship path a document can compound.
