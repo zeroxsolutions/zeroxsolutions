@@ -100,6 +100,20 @@ places.build(state, { status: 'draft' }); // '/places?q=hoi&status=draft'
 places.reset(state); // '/places'
 ```
 
+A text key that holds a value of one shape, such as a filter on one account's id, checks it with `is`.
+A value the check refuses reads as absent, so a link with a mistyped id opens the unfiltered list:
+
+```ts
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const history = defineSearch(
+  createStaticRoute('/history', () => '/history'),
+  { staff: text({ max: 36, is: (value) => UUID.test(value) }) },
+);
+
+history.read('?staff=staff-1').state.staff; // ''
+```
+
 The subpath builds on nuqs, which imports React. The root entry imports neither.
 
 ### Binding a route to its read

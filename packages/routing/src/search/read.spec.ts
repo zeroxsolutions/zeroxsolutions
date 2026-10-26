@@ -108,6 +108,38 @@ describe('read', () => {
     expect(items.read('?item=item_1').state.item).toBeNull();
   });
 
+  describe('a text key that checks its shape', () => {
+    const isCode = (value: string): boolean => /^[A-Z]{2}$/.test(value);
+    const countries = defineSearch(
+      createStaticRoute('/countries', () => '/countries'),
+      { country: text({ max: 2, is: isCode }) },
+    );
+
+    it('reads a value its check accepts as that value', () => {
+      expect(countries.read('?country=VN').state.country).toBe('VN');
+    });
+
+    it('reads a value its check refuses as its default', () => {
+      expect(countries.read('?country=vn').state.country).toBe('');
+    });
+
+    it('checks the value after the trim and the cut', () => {
+      expect(countries.read('?country=%20VNM').state.country).toBe('VN');
+    });
+
+    it('reads a value the check throws on as its default, rather than throwing', () => {
+      const throwing = (value: string): boolean => {
+        throw new Error(`cannot check ${value}`);
+      };
+      const notes = defineSearch(
+        createStaticRoute('/notes', () => '/notes'),
+        { author: text({ max: 36, is: throwing }) },
+      );
+
+      expect(notes.read('?author=someone').state.author).toBe('');
+    });
+  });
+
   it('says a declared key repeated, and nothing else does', () => {
     expect(places.read('?status=draft&status=archived').repeated).toBe(true);
     expect(places.read('?status=draft&utm_source=a&utm_source=b').repeated).toBe(false);
