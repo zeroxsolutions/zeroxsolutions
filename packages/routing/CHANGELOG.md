@@ -1,3 +1,13 @@
+## 0.0.15 (2026-10-26)
+
+### 🚀 Features
+
+- **routing:** let a text key check its value's shape ([bd68e86](https://github.com/zeroxsolutions/zeroxsolutions/commit/bd68e86))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.0.14 (2026-10-23)
 
 ### 🚀 Features
