@@ -63,11 +63,18 @@ function sameList<Item>(a: readonly Item[], b: readonly Item[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
-/** Free text, trimmed and cut at `max`, which every text key declares because the URL is typed by anyone. */
+/**
+ * Free text, trimmed and cut at `max`, which every text key declares because the URL is typed by anyone.
+ * `is` is the screen's own check of the value's shape, such as an id a filter holds; a value it refuses
+ * reads as absent. It answers `boolean` rather than narrowing, since the key's default `''` has no shape.
+ */
 export function text<Role extends ListRole = 'filter'>(options: {
   readonly max: number;
   readonly role?: Role;
+  readonly is?: (value: string) => boolean;
 }): SearchKey<string, Role> {
+  const is = options.is;
+
   return {
     role: (options.role ?? 'filter') as Role,
     defaultValue: '',
@@ -75,7 +82,14 @@ export function text<Role extends ListRole = 'filter'>(options: {
       parse: (value) => {
         // Trimmed again after the cut, which can leave a space at the new end.
         const read = value.trim().slice(0, options.max).trim();
-        return read === '' ? null : read;
+        if (read === '') return null;
+        if (is === undefined) return read;
+        // The screen's check, which read promises never throws through.
+        try {
+          return is(read) ? read : null;
+        } catch {
+          return null;
+        }
       },
       serialize: (value) => value,
     }),
