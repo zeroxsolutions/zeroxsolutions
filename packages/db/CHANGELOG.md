@@ -1,3 +1,13 @@
+## 10.4.0 (2026-10-28)
+
+### 🚀 Features
+
+- **db:** wait on a named blocking backend ([e241940](https://github.com/zeroxsolutions/zeroxsolutions/commit/e241940))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 10.3.1 (2026-10-21)
 
 This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
