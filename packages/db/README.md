@@ -40,7 +40,7 @@ declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
 | `@zeroxsolutions/db/postgres`   | PostgreSQL entity, repository, view repository, unit of work, outbox, and types                                                              |
 | `@zeroxsolutions/db/d1`         | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types                                                                   |
 | `@zeroxsolutions/db/utils`      | `defineReads`, `relationsOf`, `withoutRelation`, the read and order types, the filter-value schema + operator enum, the refusals, omit masks |
-| `@zeroxsolutions/db/testing`    | A throwaway Postgres container carrying your schema, on the engine you name, plus the container timeout and a fake uuid v7                   |
+| `@zeroxsolutions/db/testing`    | A throwaway Postgres container carrying your schema, on the engine you name, the container timeout, a fake uuid v7, and a wait on a lock     |
 | `@zeroxsolutions/db/containers` | The forced remove that tears down a container you started yourself                                                                           |
 
 ---
@@ -518,6 +518,33 @@ typecheck failure rather than a suite that quietly passed on a major you do not 
 | `startDisposablePostgres(schema, image)` | Starts the container, creates `schema` in it, and returns a Drizzle client typed against it, the `connectionString` it dialled, and the `stop()` that tears it down. A server `WARNING` prints as one line on `console.warn`; lower severities are dropped |
 | `CONTAINER_TIMEOUT_MS`                   | 180s, for the hook that starts a container: an image pull on a cold machine outruns vitest's 5s default                                                                                                                                                    |
 | `fakeUuidV7`                             | Random bits in a v7 layout: it passes a v7 check, and is not time-ordered like a minted id                                                                                                                                                                 |
+
+### Waiting until one backend blocks another
+
+A spec proving that a second transaction waits on a lock the first one holds runs each on its own
+backend with `runOnBackend`, then waits for that pair with `waitUntilBlockedBy`:
+
+```ts
+import { runOnBackend, waitUntilBlockedBy } from '@zeroxsolutions/db/testing';
+
+const holder = runOnBackend(database.db, async (tx) => {
+  await tx.select().from(notes).where(eq(notes.id, id)).for('update');
+  await released;
+});
+await holder.pid;
+const waiter = runOnBackend(database.db, (tx) => tx.select().from(notes).where(eq(notes.id, id)).for('update'));
+
+await waitUntilBlockedBy(database.db, waiter, holder);
+```
+
+Counting the sessions `pg_stat_activity` lists as waiting on a lock does not do this job: every spec
+file sharing the server adds its own waiters to the count, so a wait for one passes before your
+session blocks, and a wait for an exact number never passes.
+
+| Export                                             | What it is                                                                                                                                                                                                               |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `runOnBackend(db, work)`                           | Opens a transaction, reads its backend's pid, then runs `work` in it. Returns `{ pid, result }`: the pid once the transaction has started, and `work`'s own result                                                       |
+| `waitUntilBlockedBy(db, waiter, holder, options?)` | Resolves once `holder` is among the backends `waiter` waits on. Each is a `runOnBackend` handle or a bare pid. Rejects when `waiter`'s result settles first, and after `timeoutMs` (5000; polled every `intervalMs`, 20) |
 
 ### A container you started yourself
 
