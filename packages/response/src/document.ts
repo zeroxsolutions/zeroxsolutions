@@ -23,21 +23,27 @@ export interface Relationship {
   meta?: Meta;
 }
 
-/** A resource object, with `attributes` carrying the declared attribute type and `id` the declared id type. */
-export interface ResourceObject<A, I extends string = string> {
+/**
+ * A resource object, with `attributes` carrying the declared attribute type, `id` the declared id type, and
+ * `relationships` each declared relationship's linkage.
+ */
+export interface ResourceObject<A, I extends string = string, L = Record<string, Relationship>> {
   type: string;
   id: I;
   // Required here though {@link resourceObjectSchema} parses it absent: every document THIS house
   // serializes carries it, and an absent `attributes` is only for a document read off another server.
   attributes: A;
-  relationships?: Record<string, Relationship>;
+  relationships?: L;
   links?: ResourceLinks;
   meta?: Meta;
 }
 
-/** A single-resource document. `included` holds other resource types, so its attributes stay unknown. */
-export interface ResourceDocument<A, I extends string = string> {
-  data: ResourceObject<A, I>;
+/**
+ * A single-resource document. `included` holds other resource types, so its attributes stay unknown; each object is
+ * parsed against its own type's declared id.
+ */
+export interface ResourceDocument<A, I extends string = string, L = Record<string, Relationship>> {
+  data: ResourceObject<A, I, L>;
   included?: ResourceObject<unknown>[];
   links?: TopLevelLinks;
   meta?: Meta;
@@ -57,8 +63,8 @@ type CollectionMember<K extends 'links' | 'meta', Declared, Loose> = [Declared] 
  *
  * `M` and `L` are the `meta` and `links` a route declared, `never` where it declared none.
  */
-export type CollectionDocument<A, M = never, L = never, I extends string = string> = {
-  data: ResourceObject<A, I>[];
+export type CollectionDocument<A, M = never, L = never, I extends string = string, R = Record<string, Relationship>> = {
+  data: ResourceObject<A, I, R>[];
   included?: ResourceObject<unknown>[];
   jsonapi?: JsonApiObject;
 } & CollectionMember<'links', L, PaginationLinks> &
@@ -71,11 +77,17 @@ export type CollectionDocument<A, M = never, L = never, I extends string = strin
  * Tuple-wrapped so it does not distribute: extras that carry `meta` on one branch of a union and not the
  * other may send none, and must not type it as present.
  */
-export type CollectionDocumentFor<A, X, I extends string = string> = CollectionDocument<
+export type CollectionDocumentFor<
+  A,
+  X,
+  I extends string = string,
+  R = Record<string, Relationship>,
+> = CollectionDocument<
   A,
   [X] extends [{ meta: infer M }] ? M : never,
   [X] extends [{ links: infer L }] ? L : never,
-  I
+  I,
+  R
 >;
 
 /**
@@ -125,16 +137,19 @@ function includedSchema<C>(root: RelatedResource<C>): ZodType {
  * Strict at the top level: the standard forbids any top-level member beyond these (extension members
  * aside), which is what refuses a `data` document that also carries `errors`.
  */
-export function resourceDocumentSchema<A = unknown, C = unknown, I extends string = string>(
-  root: RelatedResource<C>,
-): ZodType<ResourceDocument<A, I>> {
+export function resourceDocumentSchema<
+  A = unknown,
+  C = unknown,
+  I extends string = string,
+  L = Record<string, Relationship>,
+>(root: RelatedResource<C>): ZodType<ResourceDocument<A, I, L>> {
   return z.strictObject({
     data: root.resourceObject,
     included: includedSchema(root).optional(),
     links: topLevelLinksSchema.optional(),
     meta: metaSchema.optional(),
     jsonapi: jsonApiObjectSchema.optional(),
-  }) as unknown as ZodType<ResourceDocument<A, I>>;
+  }) as unknown as ZodType<ResourceDocument<A, I, L>>;
 }
 
 /**
@@ -143,15 +158,22 @@ export function resourceDocumentSchema<A = unknown, C = unknown, I extends strin
  * A member in `members` replaces the standard's optional one, so the route that declared it publishes it
  * as required. Strict at the top level for the same reason as {@link resourceDocumentSchema}.
  */
-export function collectionDocumentSchema<A = unknown, C = unknown, M = never, L = never, I extends string = string>(
+export function collectionDocumentSchema<
+  A = unknown,
+  C = unknown,
+  M = never,
+  L = never,
+  I extends string = string,
+  R = Record<string, Relationship>,
+>(
   root: RelatedResource<C>,
   members: { meta?: ZodType; links?: ZodType } = {},
-): ZodType<CollectionDocument<A, M, L, I>> {
+): ZodType<CollectionDocument<A, M, L, I, R>> {
   return z.strictObject({
     data: z.array(root.resourceObject),
     included: includedSchema(root).optional(),
     links: members.links ?? paginationLinksSchema.optional(),
     meta: members.meta ?? metaSchema.optional(),
     jsonapi: jsonApiObjectSchema.optional(),
-  }) as unknown as ZodType<CollectionDocument<A, M, L, I>>;
+  }) as unknown as ZodType<CollectionDocument<A, M, L, I, R>>;
 }
