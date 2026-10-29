@@ -20,13 +20,16 @@ export interface BlockedWaitOptions {
 /**
  * Opens a transaction on `db`, reads the backend it runs on, then runs `work` inside it.
  *
+ * `work` is handed a transaction of `db`'s own driver, so it can pass that transaction on to code
+ * typed on the driver, such as this package's postgres `Executor`.
+ *
  * The transaction holds one pooled connection until `work` settles, so a spec can hold a lock on one
  * backend and queue a second backend behind it. `pid` rejects with `result` when the transaction
  * cannot start.
  */
-export function runOnBackend<TSchema extends Record<string, unknown>, T>(
-  db: PgDatabase<PgQueryResultHKT, TSchema>,
-  work: (tx: PgTransaction<PgQueryResultHKT, TSchema, ExtractTablesWithRelations<TSchema>>) => Promise<T>,
+export function runOnBackend<TQueryResult extends PgQueryResultHKT, TSchema extends Record<string, unknown>, T>(
+  db: PgDatabase<TQueryResult, TSchema>,
+  work: (tx: PgTransaction<TQueryResult, TSchema, ExtractTablesWithRelations<TSchema>>) => Promise<T>,
 ): BackendRun<T> {
   let resolvePid = (_pid: number): void => undefined;
   let rejectPid = (_reason: unknown): void => undefined;
