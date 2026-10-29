@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
+import type { Executor } from '../base/postgres/index.js';
 import {
   type BackendRun,
   CONTAINER_TIMEOUT_MS,
@@ -55,6 +56,20 @@ function idle(release: Gate): BackendRun<void> {
     await release.opened;
   });
 }
+
+/** Reads the locked rows' ids through whatever executor a repository in this package is handed. */
+async function lockIds(executor: Executor<typeof schema>): Promise<string[]> {
+  const rows = await executor.select({ id: locks.id }).from(locks);
+  return rows.map((row) => row.id);
+}
+
+describe('running work on a backend', () => {
+  it('hands the work a transaction of the driver the database came from', async () => {
+    const run = runOnBackend(database.db, (tx) => lockIds(tx));
+
+    await expect(run.result).resolves.toEqual(['row']);
+  });
+});
 
 describe('waiting until a backend is blocked by a named holder', () => {
   it('resolves once the waiter queues behind the holder', async () => {
