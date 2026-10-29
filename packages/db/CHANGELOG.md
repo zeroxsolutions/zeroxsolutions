@@ -1,3 +1,13 @@
+## 10.4.1 (2026-10-29)
+
+### 🩹 Fixes
+
+- **db:** hand runOnBackend's work a transaction of the db's own driver ([6aee510](https://github.com/zeroxsolutions/zeroxsolutions/commit/6aee510))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 10.4.0 (2026-10-28)
 
 ### 🚀 Features
