@@ -35,6 +35,9 @@ with no plain-text alternative is filed as spam by a large share of receivers. `
 one optional field, and omitting it is not the same as passing `undefined` - a bare address goes on
 the envelope where a name-and-address pair would put an empty display name.
 
+`headers` is optional and goes to the provider as given, for a header such as `List-Unsubscribe`.
+Cloudflare refuses some names and some values, and the refusal raises `MailMessageRejected`.
+
 ## Cloudflare adapter
 
 ```ts
