@@ -72,6 +72,26 @@ describe('CloudflareMailSender', () => {
     expect(sent[0].from).toBe('no-reply@example.com');
   });
 
+  it('passes the message headers to the binding', async () => {
+    const { binding, sent } = fakeBinding(async () => ({ messageId: 'cf-1' }));
+    const headers = {
+      'List-Unsubscribe': '<https://a.example/u/t>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    };
+
+    await new CloudflareMailSender(binding).send({ ...message, headers });
+
+    expect(sent[0]).toEqual(expect.objectContaining({ headers }));
+  });
+
+  it('sends no headers key when the message has none', async () => {
+    const { binding, sent } = fakeBinding(async () => ({ messageId: 'cf-1' }));
+
+    await new CloudflareMailSender(binding).send(message);
+
+    expect(sent[0]).not.toHaveProperty('headers');
+  });
+
   // Every code developers.cloudflare.com/email-service/api/send-emails/workers-api/ documents.
   it.each([
     ['E_RECIPIENT_SUPPRESSED', MailRecipientSuppressed],

@@ -16,6 +16,11 @@ export interface MailMessage {
   readonly subject: string;
   readonly text: string;
   readonly html: string;
+  /**
+   * Extra headers, sent as given. The provider refuses some names and some values, and the refusal
+   * raises `MailMessageRejected`.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** What the provider hands back: the id its own logs and webhooks name this message by. */

@@ -70,6 +70,7 @@ export class CloudflareMailSender implements IMailSender {
         subject: message.subject,
         text: message.text,
         html: message.html,
+        ...(message.headers && { headers: message.headers }),
       });
       return { messageId: result.messageId };
     } catch (cause) {
