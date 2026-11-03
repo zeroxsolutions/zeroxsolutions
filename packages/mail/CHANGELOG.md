@@ -1,3 +1,13 @@
+## 0.1.2 (2026-11-03)
+
+### 🚀 Features
+
+- **mail:** carry message headers to the Cloudflare binding ([1d38f87](https://github.com/zeroxsolutions/zeroxsolutions/commit/1d38f87))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.1.1 (2026-10-20)
 
 ### 🩹 Fixes
