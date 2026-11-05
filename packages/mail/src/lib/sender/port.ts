@@ -17,6 +17,11 @@ export interface MailMessage {
   readonly text: string;
   readonly html: string;
   /**
+   * Where a reply goes instead of `from`, for a sender address no one reads. The provider takes it as its own
+   * field and refuses a `Reply-To` written into `headers`.
+   */
+  readonly replyTo?: MailAddress;
+  /**
    * Extra headers, sent as given. The provider refuses some names and some values, and the refusal
    * raises `MailMessageRejected`.
    */

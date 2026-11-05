@@ -84,6 +84,35 @@ describe('CloudflareMailSender', () => {
     expect(sent[0]).toEqual(expect.objectContaining({ headers }));
   });
 
+  it('hands the binding the reply address as a name and address pair', async () => {
+    const { binding, sent } = fakeBinding(async () => ({ messageId: 'cf-1' }));
+
+    await new CloudflareMailSender(binding).send({
+      ...message,
+      replyTo: { email: 'support@example.com', name: 'Example support' },
+    });
+
+    expect(sent[0]).toEqual(
+      expect.objectContaining({ replyTo: { email: 'support@example.com', name: 'Example support' } }),
+    );
+  });
+
+  it('hands the binding a bare reply address when it carries no name', async () => {
+    const { binding, sent } = fakeBinding(async () => ({ messageId: 'cf-1' }));
+
+    await new CloudflareMailSender(binding).send({ ...message, replyTo: { email: 'support@example.com' } });
+
+    expect(sent[0]).toEqual(expect.objectContaining({ replyTo: 'support@example.com' }));
+  });
+
+  it('sends no replyTo key when the message has none', async () => {
+    const { binding, sent } = fakeBinding(async () => ({ messageId: 'cf-1' }));
+
+    await new CloudflareMailSender(binding).send(message);
+
+    expect(sent[0]).not.toHaveProperty('replyTo');
+  });
+
   it('sends no headers key when the message has none', async () => {
     const { binding, sent } = fakeBinding(async () => ({ messageId: 'cf-1' }));
 
