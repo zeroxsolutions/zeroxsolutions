@@ -54,8 +54,8 @@ function refusalClassOf(cause: unknown): new (options?: ErrorOptions) => Error {
  * The builder takes either spelling, and they are not the same value: `{ email, name: undefined }`
  * puts an empty display name on the envelope where a bare address puts none.
  */
-function envelopeFrom(from: MailAddress): string | EmailAddress {
-  return from.name === undefined ? from.email : { email: from.email, name: from.name };
+function envelopeAddress(address: MailAddress): string | EmailAddress {
+  return address.name === undefined ? address.email : { email: address.email, name: address.name };
 }
 
 /** Backs the mail port with a worker's Cloudflare Email Sending binding. */
@@ -66,10 +66,11 @@ export class CloudflareMailSender implements IMailSender {
     try {
       const result = await this.binding.send({
         to: message.to,
-        from: envelopeFrom(message.from),
+        from: envelopeAddress(message.from),
         subject: message.subject,
         text: message.text,
         html: message.html,
+        ...(message.replyTo && { replyTo: envelopeAddress(message.replyTo) }),
         ...(message.headers && { headers: message.headers }),
       });
       return { messageId: result.messageId };

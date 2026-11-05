@@ -31,9 +31,12 @@ const { messageId } = await sender.send({
 ```
 
 `text` and `html` are both required where the provider's own builder makes each optional: a message
-with no plain-text alternative is filed as spam by a large share of receivers. `from.name` is the
-one optional field, and omitting it is not the same as passing `undefined` - a bare address goes on
-the envelope where a name-and-address pair would put an empty display name.
+with no plain-text alternative is filed as spam by a large share of receivers. A `name` on an address
+is optional, and omitting it is not the same as passing `undefined` - a bare address goes on the
+envelope where a name-and-address pair would put an empty display name.
+
+`replyTo` is optional and names where a reply goes instead of `from`, for a sender address no one
+reads. Cloudflare takes it as its own field and refuses a `Reply-To` written into `headers`.
 
 `headers` is optional and goes to the provider as given, for a header such as `List-Unsubscribe`.
 Cloudflare refuses some names and some values, and the refusal raises `MailMessageRejected`.
