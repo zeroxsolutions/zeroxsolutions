@@ -1,3 +1,13 @@
+## 0.1.3 (2026-11-05)
+
+### 🚀 Features
+
+- **mail:** carry a reply address to the Cloudflare binding ([2dc7e48](https://github.com/zeroxsolutions/zeroxsolutions/commit/2dc7e48))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.1.2 (2026-11-03)
 
 ### 🚀 Features
