@@ -1,3 +1,13 @@
+## 10.5.0 (2026-11-06)
+
+### 🚀 Features
+
+- **db:** let READS place a sort's NULL rows first or last ([3a92840](https://github.com/zeroxsolutions/zeroxsolutions/commit/3a92840))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 10.4.1 (2026-10-29)
 
 ### 🩹 Fixes
