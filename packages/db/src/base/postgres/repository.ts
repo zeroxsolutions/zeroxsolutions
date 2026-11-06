@@ -475,6 +475,7 @@ export abstract class BaseViewRepository<
       columns: this.selectable,
       relationKeys: {},
       virtual: {},
+      nulls: {},
       at: new Date(),
       context: undefined,
       caseInsensitiveOperator: true,

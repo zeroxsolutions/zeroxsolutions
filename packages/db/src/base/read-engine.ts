@@ -74,6 +74,7 @@ export function fieldContextOf(
     columns: getTableColumns(source.table),
     relationKeys: relationKeysOf(source, metadata),
     virtual: (source.queryKey !== undefined ? source.reads[source.queryKey]?.virtual : undefined) ?? {},
+    nulls: (source.queryKey !== undefined ? source.reads[source.queryKey]?.nulls : undefined) ?? {},
     at: options?.at ?? new Date(),
     context: options?.context,
     caseInsensitiveOperator: source.caseInsensitiveOperator,

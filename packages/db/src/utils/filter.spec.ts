@@ -22,16 +22,21 @@ import {
   type VirtualField,
 } from './filter.js';
 
-/** What resolving a field of `table` needs: its columns, the virtual names given, and the relations to one row. */
+/**
+ * What resolving a field of `table` needs: its columns, the virtual names given, the relations to one row, and where
+ * each column's NULL rows sort.
+ */
 function fieldsOf(
   table: Table,
   virtual: Readonly<Record<string, VirtualField>> = {},
   relationKeys: FieldContext['relationKeys'] = {},
+  nulls: FieldContext['nulls'] = {},
 ): FieldContext {
   return {
     columns: getTableColumns(table),
     relationKeys,
     virtual,
+    nulls,
     at: new Date(),
     context: undefined,
     caseInsensitiveOperator: is(table, PgTable),
@@ -540,5 +545,80 @@ describe('a relationship filter', () => {
 
   it('throws on any other operator, which no relationship filter grants', () => {
     expect(() => whereOf(fields, [{ field: 'owner', operator: 'gt', value: 'a' }])).toThrow('gt');
+  });
+});
+
+describe('where NULL rows sort', () => {
+  // `score` is NULL on one row, so each placement shows where that row lands in both directions.
+  const RANKED = [
+    { id: '1', score: 2 },
+    { id: '2', score: null },
+    { id: '3', score: 1 },
+  ];
+  const pgRanked = pgTable('ranked_items', { id: pgText('id').primaryKey(), score: pgInteger('score') });
+  const sqliteRanked = sqliteTable('ranked_items', {
+    id: sqliteText('id').primaryKey(),
+    score: sqliteInteger('score'),
+  });
+  const rankedSqlite = ((): SqliteRemoteDatabase<Record<string, never>> => {
+    const raw = new DatabaseSync(':memory:');
+    raw.exec('create table ranked_items (id text primary key, score integer)');
+    for (const row of RANKED) raw.prepare('insert into ranked_items values (?, ?)').run(row.id, row.score);
+    return drizzleSqlite(async (query, params) => ({
+      rows: raw
+        .prepare(query)
+        .all(...params)
+        .map((row: unknown) => Object.values(row as object)),
+    }));
+  })();
+
+  beforeAll(async () => {
+    await client.unsafe('create table ranked_items (id text primary key, score integer)');
+    for (const row of RANKED) await client.unsafe('insert into ranked_items values ($1, $2)', [row.id, row.score]);
+  });
+
+  /** Ids in the order a field sorts them, on a real Postgres. */
+  async function pgOrder(fields: FieldContext, field: string, direction: 'asc' | 'desc'): Promise<string[]> {
+    const rows = await postgres
+      .select()
+      .from(pgRanked)
+      .orderBy(...orderOf(fields, [{ field, direction }], ['id']));
+    return rows.map((row) => row.id);
+  }
+
+  it.each([
+    { direction: 'asc', nulls: 'last', ids: ['3', '1', '2'] },
+    { direction: 'desc', nulls: 'last', ids: ['1', '3', '2'] },
+    { direction: 'asc', nulls: 'first', ids: ['2', '3', '1'] },
+    { direction: 'desc', nulls: 'first', ids: ['2', '1', '3'] },
+  ] as const)('puts a column NULL $nulls on $direction', async ({ direction, nulls, ids }) => {
+    expect(await pgOrder(fieldsOf(pgRanked, {}, {}, { score: nulls }), 'score', direction)).toEqual(ids);
+  });
+
+  it.each([
+    { direction: 'asc', ids: ['3', '1', '2'] },
+    { direction: 'desc', ids: ['1', '3', '2'] },
+  ] as const)('puts a virtual name NULL where it declares, on $direction', async ({ direction, ids }) => {
+    const fields = fieldsOf(pgRanked, { rank: { order: () => sql`${pgRanked.score}`, nulls: 'last' } });
+    expect(await pgOrder(fields, 'rank', direction)).toEqual(ids);
+  });
+
+  it('leaves the database to place NULL where nothing is declared', async () => {
+    expect(await pgOrder(fieldsOf(pgRanked), 'score', 'desc')).toEqual(['2', '1', '3']);
+  });
+
+  it('places by the column where a virtual name of the same name has a filter and no order', async () => {
+    const fields = fieldsOf(pgRanked, { score: { filter: () => undefined, nulls: 'first' } }, {}, { score: 'last' });
+    expect(await pgOrder(fields, 'score', 'desc')).toEqual(['1', '3', '2']);
+  });
+
+  it('places NULL on SQLite too, the engine the D1 base runs on', async () => {
+    const rows = await rankedSqlite
+      .select()
+      .from(sqliteRanked)
+      .orderBy(
+        ...orderOf(fieldsOf(sqliteRanked, {}, {}, { score: 'last' }), [{ field: 'score', direction: 'desc' }], []),
+      );
+    expect(rows.map((row) => row.id)).toEqual(['1', '3', '2']);
   });
 });

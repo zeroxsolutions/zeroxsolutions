@@ -9,6 +9,7 @@ export {
   type FilterNode,
   type FilterOperator,
   type FilterValue,
+  type NullsPlacement,
   type VirtualContext,
   type VirtualField,
 } from './filter.js';

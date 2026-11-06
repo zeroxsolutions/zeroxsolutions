@@ -10,8 +10,8 @@ A shared database library providing base entities, repository patterns, and quer
 - `BaseViewRepository` for PostgreSQL materialized views, reading with the options a table repository takes
 - Reads that name what they load: a `read` of columns and nested relations, a `filter` tree, an `orderBy` with the
   primary key appended, and a page window only when one is given
-- `READS` (`defineReads`), declared once per context: each table's order as a relation and its `virtual` filter and
-  order names; `relationsOf` for the relationships a permit list names; `withoutRelation` for a relation a finder
+- `READS` (`defineReads`), declared once per context: each table's order as a relation, its `virtual` filter and
+  order names, and where a sort puts NULL rows; `relationsOf` for the relationships a permit list names; `withoutRelation` for a relation a finder
   loads through one of its own
 - The filter vocabulary the wire toolkit is generic over: `filterOperatorSchema` / `FilterOperator` (15 operators),
   `filterValueSchema`, and typed refusals (`UnknownQueryField`, `UnknownReadName`)
@@ -193,8 +193,10 @@ export const READS = defineReads<typeof schema, PlaceReadContext>(schema, {
       },
       distance: {
         order: ({ context }) => sql`<the distance from ${context?.origin.lat}, ${context?.origin.lng} to the place>`,
+        nulls: 'last',
       },
     },
+    nulls: { featuredAt: 'last' },
   },
 });
 
@@ -208,6 +210,11 @@ Each key is a table's export name and each order field one of its columns, check
 A `virtual` name receives `at` and the finder's `context`, typed by `defineReads`'s second type argument. The finder
 does not check `context`, and hands `undefined` where the caller passed none, so a name reading it decides what it
 means without one. A count reads `context` as the page does, so a total and its page match the same rows.
+
+`nulls` puts the rows whose value is NULL `first` or `last` in both directions, rendered as `asc nulls last` or
+`desc nulls last`; where it is absent the database decides, which on Postgres is last on `asc` and first on `desc`.
+A column's placement sits in the table's `nulls`, keyed by its own columns alone, so a misspelled name fails to compile
+and throws when `defineReads` runs. A `virtual` name declares its own beside its `order`.
 
 #### Nullify FK
 
