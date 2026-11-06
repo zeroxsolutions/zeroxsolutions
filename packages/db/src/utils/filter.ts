@@ -141,7 +141,15 @@ export interface VirtualField<TContext = unknown> {
   // is handed to a base that holds every context's `READS` as `Reads<TSchema>`.
   filter?(condition: FilterValue, context: VirtualContext<TContext>): SQL | undefined;
   order?(context: VirtualContext<TContext>): SQL | Column;
+  /**
+   * Puts the rows whose `order` value is NULL first or last, whether the sort is ascending or descending. When omitted,
+   * the database decides: last on ascending, first on descending.
+   */
+  nulls?: NullsPlacement;
 }
+
+/** Whether rows with a NULL value sort first or last. */
+export type NullsPlacement = 'first' | 'last';
 
 /** What resolving a field needs: the table's columns, its relations to one row by their key, and its `virtual` names. */
 export interface FieldContext {
@@ -149,6 +157,8 @@ export interface FieldContext {
   /** Each relation to one row, keyed by its name, mapped to the one column holding the related row's key. */
   relationKeys: Readonly<Record<string, Column>>;
   virtual: Readonly<Record<string, VirtualField>>;
+  /** Where each column's NULL rows sort, as `READS` declares it. */
+  nulls: Readonly<Partial<Record<string, NullsPlacement>>>;
   at: Date;
   context: unknown;
   /** Postgres matches text case-insensitively with `ILIKE`; SQLite has no `ILIKE`, and its `LIKE` already is. */
@@ -282,10 +292,17 @@ export function orderOf(
   ];
   return entries.map((entry) => {
     const virtual = Object.hasOwn(context.virtual, entry.field) ? context.virtual[entry.field] : undefined;
+    const virtualOrder = virtual?.order?.({ at: context.at, context: context.context });
     const expression =
-      virtual?.order?.({ at: context.at, context: context.context }) ??
-      (Object.hasOwn(context.columns, entry.field) ? context.columns[entry.field] : undefined);
+      virtualOrder ?? (Object.hasOwn(context.columns, entry.field) ? context.columns[entry.field] : undefined);
     if (!expression) throw new UnknownQueryField(entry.field);
-    return entry.direction === 'desc' ? desc(expression) : asc(expression);
+    const ordered = entry.direction === 'desc' ? desc(expression) : asc(expression);
+    const nulls = virtualOrder
+      ? virtual?.nulls
+      : Object.hasOwn(context.nulls, entry.field)
+        ? context.nulls[entry.field]
+        : undefined;
+    // Raw, because a placement is a keyword and not a value; the type admits only its two literals.
+    return nulls === undefined ? ordered : sql`${ordered} nulls ${sql.raw(nulls)}`;
   });
 }
