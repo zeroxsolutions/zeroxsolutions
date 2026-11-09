@@ -1,3 +1,14 @@
+## 10.6.0 (2026-11-09)
+
+### 🚀 Features
+
+- **db:** start the disposable Postgres on node-postgres ([1e042d9](https://github.com/zeroxsolutions/zeroxsolutions/commit/1e042d9))
+- **db:** take any drizzle Postgres driver, not only postgres-js ([0a2c323](https://github.com/zeroxsolutions/zeroxsolutions/commit/0a2c323))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 10.5.0 (2026-11-06)
 
 ### 🚀 Features
