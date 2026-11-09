@@ -23,7 +23,9 @@ afterAll(async () => {
  * shows - both infer `Date`.
  */
 async function dataTypeOf(table: string, column: string): Promise<string | undefined> {
-  const [row] = await database.db.execute<{ data_type: string }>(
+  const {
+    rows: [row],
+  } = await database.db.execute<{ data_type: string }>(
     `select data_type from information_schema.columns where table_name = '${table}' and column_name = '${column}'`,
   );
   return row?.data_type;

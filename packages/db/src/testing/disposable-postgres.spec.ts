@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
 import { pgTable, text } from 'drizzle-orm/pg-core';
-import postgres from 'postgres';
+import { Client } from 'pg';
 import { CONTAINER_TIMEOUT_MS, type DisposablePostgres, fakeUuidV7, startDisposablePostgres } from './index.js';
 import { POSTGRES_IMAGE } from './postgres-image.js';
 
@@ -35,11 +35,11 @@ describe('the container the seam hands back', () => {
     const id = fakeUuidV7();
     await database.db.insert(notes).values({ id, body: 'written through the seam' });
 
-    const client = postgres(database.connectionString);
+    const client = new Client({ connectionString: database.connectionString });
+    await client.connect();
     try {
-      await expect(client`select body from notes where id = ${id}`).resolves.toEqual([
-        { body: 'written through the seam' },
-      ]);
+      const { rows } = await client.query('select body from notes where id = $1', [id]);
+      expect(rows).toEqual([{ body: 'written through the seam' }]);
     } finally {
       await client.end();
     }
@@ -49,8 +49,8 @@ describe('the container the seam hands back', () => {
     // Read the major off the running server rather than off a second literal: what is under test is
     // that the caller's argument is what the container runs, which is the whole reason it is asked for.
     const [major] = POSTGRES_IMAGE.split(':')[1]?.split('-') ?? [];
-    const [row] = await database.db.execute<{ server_version: string }>('show server_version');
-    expect(row?.server_version).toMatch(new RegExp(`^${major}\\b`));
+    const { rows } = await database.db.execute<{ server_version: string }>('show server_version');
+    expect(rows[0]?.server_version).toMatch(new RegExp(`^${major}\\b`));
   });
 
   it('refuses a call that names no engine at all', () => {
@@ -111,12 +111,8 @@ describe('stopping the container', () => {
 
       await own.stop();
 
-      const client = postgres(own.connectionString, { connect_timeout: 5 });
-      try {
-        await expect(client`select 1`).rejects.toThrow();
-      } finally {
-        await client.end();
-      }
+      const client = new Client({ connectionString: own.connectionString, connectionTimeoutMillis: 5_000 });
+      await expect(client.connect()).rejects.toThrow();
     },
     CONTAINER_TIMEOUT_MS,
   );

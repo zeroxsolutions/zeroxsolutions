@@ -15,7 +15,9 @@ interface PlanNode {
 
 /** Every node of the plan Postgres picks for `query`, flattened. */
 async function planOf(query: SQLWrapper): Promise<PlanNode[]> {
-  const [row] = await database.db.execute<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>(sql`explain (format json) ${query}`);
+  const {
+    rows: [row],
+  } = await database.db.execute<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>(sql`explain (format json) ${query}`);
   const nodes: PlanNode[] = [];
   const walk = (node: PlanNode): void => {
     nodes.push(node);

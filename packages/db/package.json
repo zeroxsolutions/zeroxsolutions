@@ -49,7 +49,7 @@
     "@testcontainers/postgresql": "^12.1.0",
     "drizzle-kit": "^0.31.10",
     "drizzle-orm": "^0.45.1",
-    "postgres": "^3.4.9",
+    "pg": "^8.23.1",
     "zod": "^4.3.6"
   },
   "peerDependenciesMeta": {
@@ -59,7 +59,7 @@
     "drizzle-kit": {
       "optional": true
     },
-    "postgres": {
+    "pg": {
       "optional": true
     }
   },
