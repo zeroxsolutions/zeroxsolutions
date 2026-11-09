@@ -1,7 +1,7 @@
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
-import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { Pool } from 'pg';
 import { removeContainer } from '../containers/index.js';
 
 /** Pulling the image on a cold machine costs far more than vitest's 5s default timeout. */
@@ -9,7 +9,7 @@ export const CONTAINER_TIMEOUT_MS = 180_000;
 
 /** A throwaway Postgres carrying one schema, and the handle that tears its container down. */
 export interface DisposablePostgres<TSchema extends Record<string, unknown>> {
-  db: PostgresJsDatabase<TSchema>;
+  db: NodePgDatabase<TSchema>;
   /**
    * The address this container answers on, for a caller the client cannot serve: a worker suite
    * reaches its database through a Hyperdrive binding, and what a test pool overrides is the URL.
@@ -32,27 +32,31 @@ export async function startDisposablePostgres<TSchema extends Record<string, unk
 ): Promise<DisposablePostgres<TSchema>> {
   const container = await new PostgreSqlContainer(image).start();
   const connectionString = container.getConnectionUri();
-  const client = postgres(connectionString, { onnotice: reportNotice });
+  const pool = new Pool({ connectionString });
+  pool.on('connect', (client) => client.on('notice', reportNotice));
   // Applied statement by statement rather than through drizzle-kit's pushSchema, which swallows its
   // failure into a spinner and calls process.exit(1) (drizzle-kit@0.31.10).
   for (const statement of await generateMigration(generateDrizzleJson({}), generateDrizzleJson(schema))) {
-    await client.unsafe(statement);
+    await pool.query(statement);
   }
   return {
-    db: drizzle(client, { schema }),
+    db: drizzle(pool, { schema }),
     connectionString,
     async stop(): Promise<void> {
-      await client.end();
+      await pool.end();
       await removeContainer(container);
     },
   };
 }
 
+/** The fields of a server notice this file reads; `pg` hands its listener `pg-protocol`'s `NoticeMessage`. */
+type ServerNotice = { severity?: string; code?: string; message?: string };
+
 /**
- * Prints a server WARNING as one line and drops every lower severity. Left to its default, postgres.js
- * prints each notice as a raw object, and a full-text search for a stop word alone raises two per
- * statement, so a suite's real failure scrolls past between them.
+ * Prints a server WARNING as one line and drops every lower severity. A full-text search for a stop
+ * word alone raises two NOTICEs per statement, so printing every notice lets a suite's real failure
+ * scroll past between them.
  */
-function reportNotice(notice: postgres.Notice): void {
+function reportNotice(notice: ServerNotice): void {
   if (notice.severity === 'WARNING') console.warn(`postgres ${notice.code}: ${notice.message}`);
 }

@@ -9,9 +9,16 @@ import {
   sql,
   type InferSelectModel,
 } from 'drizzle-orm';
-import type { PgColumn, PgTable, PgTransaction, SelectedFields, TableConfig } from 'drizzle-orm/pg-core';
+import type {
+  PgColumn,
+  PgDatabase,
+  PgQueryResultHKT,
+  PgTable,
+  PgTransaction,
+  SelectedFields,
+  TableConfig,
+} from 'drizzle-orm/pg-core';
 import { type PgMaterializedView } from 'drizzle-orm/pg-core';
-import type { PostgresJsDatabase, PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
 import { orderOf, whereOf, type FieldContext, type FilterNode } from '../../utils/filter.js';
 import { plainColumns, type ColumnName, type MatchOptions, type OrderEntry, type Read } from '../../utils/read.js';
 import type { Reads } from '../../utils/reads.js';
@@ -29,15 +36,25 @@ import {
 /** The tables-with-relations view a drizzle schema expands into, for typing relational queries. */
 export type RelationalSchema<TSchema extends Record<string, unknown>> = ExtractTablesWithRelations<TSchema>;
 
-/** A `postgres-js` transaction handle bound to a full schema and its relations. */
+/**
+ * A Postgres database connection bound to a full schema and its relations, on any drizzle Postgres driver
+ * (`postgres-js`, `node-postgres`, ...). What a raw `execute` returns is the driver's own shape, so through this type
+ * its result is `unknown`; every query a repository runs reads rows through the query builder instead.
+ */
+export type Database<TFullSchema extends Record<string, unknown> = Record<string, unknown>> = PgDatabase<
+  PgQueryResultHKT,
+  TFullSchema,
+  ExtractTablesWithRelations<TFullSchema>
+>;
+/** A transaction handle bound to a full schema and its relations, on any drizzle Postgres driver. */
 export type Transaction<TFullSchema extends Record<string, unknown> = Record<string, unknown>> = PgTransaction<
-  PostgresJsQueryResultHKT,
+  PgQueryResultHKT,
   TFullSchema,
   ExtractTablesWithRelations<TFullSchema>
 >;
 /** Whatever runs a given query: a standalone database connection, or an open transaction. */
 export type Executor<TFullSchema extends Record<string, unknown> = Record<string, unknown>> =
-  | PostgresJsDatabase<TFullSchema>
+  | Database<TFullSchema>
   | Transaction<TFullSchema>;
 
 /** A read of one row: what it loads, whether marked rows match, and the instant a `virtual` name is decided at. */
@@ -160,7 +177,7 @@ export abstract class BaseRepository<
    * @param reads - the context's `READS`: each table's order as a relation, and its `virtual` names
    */
   constructor(
-    protected db: PostgresJsDatabase<TSchema>,
+    protected db: Database<TSchema>,
     protected table: TTable,
     protected queryKey?: Extract<TTableName, string>,
     protected reads: Reads<TSchema> = {},
@@ -364,8 +381,14 @@ export abstract class BaseRepository<
     data: InferUpdateModel<TTable>,
     options?: UpdateOptions<TSchema>,
   ): Promise<InferSelectModel<TTable> | null> {
-    const rows = await this.getExecutor(options?.tx).update(this.table).set(data).where(where).returning();
-    return (rows[0] as InferSelectModel<TTable> | undefined) ?? null;
+    // Over a table type still generic here, drizzle types `returning()` as the driver's raw result, which the generic
+    // driver leaves `unknown`; what it resolves to is the returned rows.
+    const rows = (await this.getExecutor(options?.tx)
+      .update(this.table)
+      .set(data)
+      .where(where)
+      .returning()) as InferSelectModel<TTable>[];
+    return rows[0] ?? null;
   }
 
   /** Removes the rows matching `where`. */
@@ -453,7 +476,7 @@ export abstract class BaseViewRepository<
 > implements IBaseViewRepository<ViewTable, TSchema> {
   /** @param key - the columns of the view's unique index, appended to every order as a table's primary key is */
   constructor(
-    protected db: PostgresJsDatabase<TSchema>,
+    protected db: Database<TSchema>,
     protected viewTable: ViewTable,
     protected key: readonly ViewColumnName<ViewTable>[],
   ) {}
