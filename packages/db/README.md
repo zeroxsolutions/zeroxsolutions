@@ -1,6 +1,6 @@
 # @zeroxsolutions/db
 
-A shared database library providing base entities, repository patterns, and query utilities built on top of [Drizzle ORM](https://orm.drizzle.team/). Supports both **PostgreSQL** (via `postgres-js`) and **Cloudflare D1** (SQLite).
+A shared database library providing base entities, repository patterns, and query utilities built on top of [Drizzle ORM](https://orm.drizzle.team/). Supports both **PostgreSQL**, on any drizzle Postgres driver (`postgres-js`, `node-postgres`, ...), and **Cloudflare D1** (SQLite).
 
 ## Features
 
@@ -83,13 +83,12 @@ Extend `BaseRepository`; a read or a write keyed by anything but the id is a fin
 
 ```ts
 import { eq } from 'drizzle-orm';
-import { BaseRepository, type FindAllOptions } from '@zeroxsolutions/db/postgres';
-import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { BaseRepository, type Database, type FindAllOptions } from '@zeroxsolutions/db/postgres';
 import * as schema from './schema';
 import { READS, usersTable } from './schema';
 
 export class UserRepository extends BaseRepository<typeof usersTable, typeof schema, 'usersTable'> {
-  constructor(db: PostgresJsDatabase<typeof schema>) {
+  constructor(db: Database<typeof schema>) {
     super(db, usersTable, 'usersTable', READS); // the export name, and the context's READS
   }
 
@@ -241,12 +240,12 @@ await db.transaction(async (tx) => {
 ### BaseViewRepository (Materialized Views)
 
 ```ts
-import { BaseViewRepository } from '@zeroxsolutions/db/postgres';
+import { BaseViewRepository, type Database } from '@zeroxsolutions/db/postgres';
 import { userSummaryView } from './views';
 
 // The same schema-typed client the service's table repositories take.
 export class UserSummaryViewRepository extends BaseViewRepository<typeof userSummaryView, typeof schema> {
-  constructor(db: PostgresJsDatabase<typeof schema>) {
+  constructor(db: Database<typeof schema>) {
     super(db, userSummaryView, ['tenantId']); // the columns of the view's unique index
   }
 }
