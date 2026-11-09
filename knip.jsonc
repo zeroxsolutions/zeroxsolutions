@@ -13,7 +13,7 @@
       "project": ["src/**/*.ts!"],
       // Optional peers that only the `./testing` entry imports, so a consumer that never starts a
       // disposable Postgres does not install them. `--strict` counts only required peers as declared.
-      "ignoreDependencies": ["tslib", "@testcontainers/postgresql", "drizzle-kit", "postgres"],
+      "ignoreDependencies": ["tslib", "@testcontainers/postgresql", "drizzle-kit", "pg"],
     },
     "packages/media": {
       "project": ["src/**/*.ts!"],
