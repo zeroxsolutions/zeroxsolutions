@@ -176,13 +176,15 @@ describe('a declaration the standard does not allow', () => {
   });
 
   it.each(['a.b', '-a', 'a-', '', 'a/b'])('throws on the member name %p at any depth', (name) => {
-    expect(() => jsonApiResource('things', z.object({ outer: z.object({ [name]: z.string() }) }))).toThrow();
+    expect(() => jsonApiResource('things', z.object({ outer: z.object({ [name]: z.string() }) }))).toThrow(
+      `"${name}" is not a legal JSON:API member name on "things".`,
+    );
   });
 
   it('throws on a nested member name behind a transform', () => {
     expect(() =>
       jsonApiResource('things', z.object({ outer: z.object({ 'a.b': z.string() }).transform((x) => x) })),
-    ).toThrow();
+    ).toThrow('"a.b" is not a legal JSON:API member name on "things".');
   });
 
   it('throws on a type that is not a member name', () => {
