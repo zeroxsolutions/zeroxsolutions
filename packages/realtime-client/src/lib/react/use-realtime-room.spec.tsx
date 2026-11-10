@@ -73,7 +73,12 @@ const sockets: FakeWebSocket[] = [];
 
 /** A local media track with the two members the hook touches - the enabled flag it toggles and the stop it calls on teardown. */
 function fakeTrack(kind: 'audio' | 'video'): MediaStreamTrack {
-  return { kind, id: `${kind}-track`, enabled: true, stop: vi.fn() } as unknown as MediaStreamTrack;
+  return {
+    kind,
+    id: `${kind}-track`,
+    enabled: true,
+    stop: vi.fn<MediaStreamTrack['stop']>(),
+  } as unknown as MediaStreamTrack;
 }
 
 /** The MediaStream half of the media API: the kind-filtered accessors the mute/camera toggles read, over a track list. */
@@ -226,7 +231,7 @@ let originalMediaDevices: MediaDevices | undefined;
 
 describe('useRealtimeRoom', () => {
   beforeEach(() => {
-    getUserMedia = vi.fn(async (): Promise<MediaStream> => fakeMediaStream());
+    getUserMedia = vi.fn<MediaDevices['getUserMedia']>(async (): Promise<MediaStream> => fakeMediaStream());
     originalMediaDevices = (navigator as { mediaDevices?: MediaDevices }).mediaDevices;
     Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
     vi.stubGlobal('RTCPeerConnection', FakeRTCPeerConnection);
