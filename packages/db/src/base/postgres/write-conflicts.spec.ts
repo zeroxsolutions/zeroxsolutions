@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import postgres from 'postgres';
 import { runOnBackend, waitUntilBlockedBy } from '../../testing/blocking-backend.js';
 import { startDisposablePostgres, type DisposablePostgres } from '../../testing/disposable-postgres.js';
+import type { Database, Executor, Transaction } from './repository.js';
 import { POSTGRES_IMAGE } from '../../testing/postgres-image.js';
 import {
   deleteAtVersion,
@@ -14,7 +15,7 @@ import {
   isUniqueViolation,
   StaleRootWrite,
   updateAtVersion,
-  type PgExecutor,
+  type VersionedTable,
 } from './write-conflicts.js';
 
 const articlesTable = pgTable('articles', {
@@ -102,7 +103,7 @@ beforeEach(async () => {
   );
 });
 
-const drivers: { name: string; open: () => PgExecutor; openRepeatableRead: () => PgExecutor }[] = [
+const drivers: { name: string; open: () => Executor; openRepeatableRead: () => Executor }[] = [
   {
     name: 'node-postgres',
     open: () => drizzleNodePostgres(nodePostgresPool),
@@ -116,7 +117,7 @@ const drivers: { name: string; open: () => PgExecutor; openRepeatableRead: () =>
 ];
 
 /** Runs `work` in a transaction on `db` and returns the error it fails with, or `null`. */
-async function failureOf(db: PgExecutor, work: (tx: PgExecutor) => Promise<unknown>): Promise<unknown> {
+async function failureOf(db: Executor, work: (tx: Executor) => Promise<unknown>): Promise<unknown> {
   try {
     await db.transaction(work);
     return null;
@@ -139,6 +140,35 @@ describe('a cyclic cause chain', () => {
     expect(isStaleRootWrite(first, articlesTable)).toBe(false);
     expect(isSerializationFailure(first)).toBe(false);
     expect(isUniqueViolation(first, articlesTable, articlesTable.slugEn)).toBe(false);
+  });
+});
+
+const root = { id: 'a1', version: 1, set: { title: 't' } };
+
+describe('the executor a versioned write takes', () => {
+  const schema = { articlesTable };
+
+  it('accepts a database or a transaction of any driver and schema, and nothing else', () => {
+    const typed = {
+      nodePostgres: (db: ReturnType<typeof drizzleNodePostgres<typeof schema>>): Promise<void> =>
+        updateAtVersion(db, articlesTable, root),
+      postgresJs: (db: ReturnType<typeof drizzlePostgresJs<typeof schema>>): Promise<void> =>
+        updateAtVersion(db, articlesTable, root),
+      database: (db: Database<typeof schema>): Promise<void> => deleteAtVersion(db, articlesTable, root),
+      transaction: (tx: Transaction<typeof schema>): Promise<void> => deleteAtVersion(tx, articlesTable, root),
+      // @ts-expect-error a value that is no database or transaction runs no write
+      notADatabase: (): Promise<void> => updateAtVersion({}, articlesTable, root),
+    };
+
+    expect(Object.keys(typed)).toHaveLength(5);
+  });
+
+  it('types a table that carries an id and a version, and refuses one without', () => {
+    const named: VersionedTable = articlesTable;
+    // @ts-expect-error a table with no version column cannot be saved at a version
+    const refused: VersionedTable = pgTable('plain', { id: text('id').primaryKey() });
+
+    expect([named, refused]).toHaveLength(2);
   });
 });
 
@@ -166,7 +196,7 @@ describe('a constraint name longer than 63 bytes', () => {
 });
 
 describe.each(drivers)('write conflicts over $name', ({ open, openRepeatableRead }) => {
-  let db: PgExecutor;
+  let db: Executor;
 
   beforeEach(() => {
     db = open();

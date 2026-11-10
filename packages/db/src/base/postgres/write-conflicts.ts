@@ -8,13 +8,11 @@
  */
 import { and, eq, getTableName, sql } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
-import type { PgColumn, PgDatabase, PgQueryResultHKT, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import type { PgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import type { Executor } from './repository.js';
 
 /** An aggregate root's table: it carries the id the root is saved by and the version a save checks. */
-export type PgVersionedTable = PgTable & { id: PgColumn; version: PgColumn };
-
-/** Whatever runs a versioned write: a node-postgres or postgres-js database, or a transaction of either. */
-export type PgExecutor = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
+export type VersionedTable = PgTable & { id: PgColumn; version: PgColumn };
 
 /** The error {@link updateAtVersion} and {@link deleteAtVersion} throw when no row held the id at the version. */
 export class StaleRootWrite extends Error {
@@ -35,15 +33,15 @@ export class StaleRootWrite extends Error {
  * Saves an existing root: updates it only where the store still holds `version`, moving the version on, and throws
  * {@link StaleRootWrite} when no row matched, whether another write moved the version or deleted the row.
  *
- * @param tx - the database or transaction the write runs on; a transaction rolls the events beside it back
+ * @param tx - a database or transaction of any schema and driver; a transaction rolls the events beside it back
  * @param table - the root's table
  * @param root - the root's id, the version it was loaded at and the columns it owns
  * @param root.version - the version the root was loaded at
  * @param root.set - the columns the root owns; a `version` in it is overridden by the move to the next version
  * @throws StaleRootWrite when the store no longer holds the root at `version`
  */
-export async function updateAtVersion<T extends PgVersionedTable>(
-  tx: PgExecutor,
+export async function updateAtVersion<T extends VersionedTable>(
+  tx: Executor,
   table: T,
   root: { id: string; version: number; set: PgUpdateSetSource<T> },
 ): Promise<void> {
@@ -65,8 +63,8 @@ export async function updateAtVersion<T extends PgVersionedTable>(
  * @param root.version - the version the root was loaded at
  * @throws StaleRootWrite when the store no longer holds the root at `version`
  */
-export async function deleteAtVersion<T extends PgVersionedTable>(
-  tx: PgExecutor,
+export async function deleteAtVersion<T extends VersionedTable>(
+  tx: Executor,
   table: T,
   root: { id: string; version: number },
 ): Promise<void> {
@@ -96,7 +94,7 @@ function fieldOf(error: unknown, name: string): string | undefined {
 }
 
 /** Whether `error` is a {@link StaleRootWrite} for `table`, wrapped or not. */
-export function isStaleRootWrite(error: unknown, table: PgVersionedTable): boolean {
+export function isStaleRootWrite(error: unknown, table: VersionedTable): boolean {
   const name = getTableName(table);
   return causesOf(error).some((cause) => cause instanceof StaleRootWrite && cause.table === name);
 }
