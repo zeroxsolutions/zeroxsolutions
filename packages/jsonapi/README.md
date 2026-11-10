@@ -24,10 +24,10 @@ what keeps `hono` out of the package an SPA also loads.
 
 ## Entry points
 
-| Import                           | Use in                  | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@zeroxsolutions/jsonapi`        | services, gateway       | `negotiateJsonApi` - the whole decision, from `Content-Type`, `Accept` and the `ext` URIs this surface supports (`supportedExtensions`), to the `JsonApiError` to reject with or `null`: 415 where `Content-Type` is the JSON:API media type carrying a parameter beyond `ext`/`profile` or an `ext` outside `supportedExtensions`; 406 where `Accept` holds JSON:API instances and every one carries such a parameter or `ext`; nothing else. `findOptionsOf` - a guarded query to the options `@zeroxsolutions/db`'s finders take |
-| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; `toRequestDocument`, the JSON:API request document a write sends, each relationship wrapped in its relationship object; `ResponseError`, the non-2xx a caller throws once a response has come back, and `errorOf`, which reads one off that response                                                            |
+| Import                           | Use in                  | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@zeroxsolutions/jsonapi`        | services, gateway       | `negotiateJsonApi` - the whole decision, from `Content-Type`, `Accept` and the `ext` URIs this surface supports (`supportedExtensions`), to the `JsonApiError` to reject with or `null`: 415 where `Content-Type` is the JSON:API media type carrying a parameter beyond `ext`/`profile` or an `ext` outside `supportedExtensions`; 406 where `Accept` holds JSON:API instances and every one carries such a parameter or `ext`; nothing else. `findOptionsOf` - a guarded query to the options `@zeroxsolutions/db`'s finders take                                                                |
+| `@zeroxsolutions/jsonapi/client` | SPA, external consumers | `deserializeDocument` (jsona), `readResource` / `readCollection` over it - the same flattening, typed off the route's own document - `readRelated` for what an `include` resolved, which no document type can name; `toRequestDocument`, the JSON:API request document a write sends, each relationship wrapped in its relationship object; `ResponseError`, the non-2xx a caller throws once a response has come back, and `errorOf`, which reads one off that response; `refusalsOf`, every error object of a refusal with its pointer, and `refusalsByField`, the field each one is drawn under |
 
 A transport mounts the decision rather than calling it: `jsonApiContentNegotiation` is the Hono adapter
 over it, and it lives with the other framework wiring. `negotiateJsonApi` itself takes the surface's
@@ -93,7 +93,21 @@ const unavailable = new Response(null, { status: 503, headers: { 'Retry-After': 
 ```
 
 The body is read once, so a caller that reads it too hands `errorOf` a `clone()`. What a screen draws for each
-code, and which field a pointer names, is the screen's, so neither is here.
+code, and which field a pointer names, is the screen's, so neither is here. Placing them is:
+
+```ts
+import { refusalsByField, refusalsOf } from '@zeroxsolutions/jsonapi/client';
+
+const FIELD_OF_POINTER = { '/data/attributes/name': 'name' } as const;
+
+// what the write threw: each error object with its pointer, or one `failed` for a failure that is no refusal
+const refused = refusalsOf(error, ({ code }) => keyOf(code), 'errors.failed');
+// each refusal under the field its pointer names, the first of two on one field; the rest above, in order
+const { fields, above } = refusalsByField(refused, FIELD_OF_POINTER, ({ view }) => view);
+```
+
+A pointer names a value in the request document the form built from its fields (JSON:API 1.1, Error Objects),
+so a pointer the map does not hold, `/data/attributes` among them, is drawn above the fields.
 
 Only `data` is flattened. `links` and `meta` keep the names the standard gives them, and `meta` stays
 free-form - the standard puts no member in it, so a row count there is one surface's own convention.
