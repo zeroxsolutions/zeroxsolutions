@@ -89,7 +89,7 @@ describe('createRealtime onFrame', () => {
 
   it('refuses a publish that would take the connection past the advertised-track cap', async () => {
     const advertised = Array.from({ length: 8 }, (_, index) => trackOf('alice', `cam-${index}`));
-    const push = vi.fn(async () => ({ answerSdp: 'answer-sdp', trackNames: [] }));
+    const push = vi.fn<IRealtimeProvider['publishTracks']>(async () => ({ answerSdp: 'answer-sdp', trackNames: [] }));
 
     const result = await realtime(provider({ publishTracks: push })).onFrame(
       { type: 'publish', sdp: 'offer', tracks: [{ mid: '0', trackName: 'one-too-many', kind: 'video' }] },
@@ -121,7 +121,10 @@ describe('createRealtime onFrame', () => {
   });
 
   it('refuses a subscribe for a track the room never advertised', async () => {
-    const pull = vi.fn(async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }));
+    const pull = vi.fn<IRealtimeProvider['subscribeTrack']>(async () => ({
+      offerSdp: 'sfu-offer',
+      requiresImmediateRenegotiation: false,
+    }));
     const result = await realtime(provider({ subscribeTrack: pull })).onFrame(
       { type: 'subscribe', track: pullOf(trackOf('bob', 'cam')) },
       connection('alice', true),
@@ -151,7 +154,10 @@ describe('createRealtime onFrame', () => {
 
   it('refuses a subscribe from a caller that has not joined', async () => {
     const track = trackOf('bob', 'cam');
-    const pull = vi.fn(async () => ({ offerSdp: 'sfu-offer', requiresImmediateRenegotiation: false }));
+    const pull = vi.fn<IRealtimeProvider['subscribeTrack']>(async () => ({
+      offerSdp: 'sfu-offer',
+      requiresImmediateRenegotiation: false,
+    }));
 
     const result = await realtime(provider({ subscribeTrack: pull })).onFrame(
       { type: 'subscribe', track: pullOf(track) },
@@ -168,7 +174,7 @@ describe('createRealtime onFrame', () => {
   });
 
   it('refuses a publish from a caller that has not joined, advertising nothing', async () => {
-    const push = vi.fn(async () => ({ answerSdp: 'answer-sdp', trackNames: [] }));
+    const push = vi.fn<IRealtimeProvider['publishTracks']>(async () => ({ answerSdp: 'answer-sdp', trackNames: [] }));
 
     const result = await realtime(provider({ publishTracks: push })).onFrame(
       { type: 'publish', sdp: 'offer', tracks: [{ mid: '0', trackName: 'cam', kind: 'video' }] },
@@ -187,7 +193,7 @@ describe('createRealtime onFrame', () => {
   });
 
   it('refuses a renegotiate from a caller that has not joined', async () => {
-    const renegotiate = vi.fn(async () => undefined);
+    const renegotiate = vi.fn<IRealtimeProvider['renegotiate']>(async () => undefined);
 
     const result = await realtime(provider({ renegotiate })).onFrame(
       { type: 'renegotiate', sdp: 'answer' },
