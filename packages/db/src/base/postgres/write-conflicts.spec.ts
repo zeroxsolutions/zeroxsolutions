@@ -1,0 +1,293 @@
+import { sql } from 'drizzle-orm';
+import { drizzle as drizzleNodePostgres } from 'drizzle-orm/node-postgres';
+import { integer, pgTable, primaryKey, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
+import { drizzle as drizzlePostgresJs } from 'drizzle-orm/postgres-js';
+import { Pool } from 'pg';
+import postgres from 'postgres';
+import { runOnBackend, waitUntilBlockedBy } from '../../testing/blocking-backend.js';
+import { startDisposablePostgres, type DisposablePostgres } from '../../testing/disposable-postgres.js';
+import { POSTGRES_IMAGE } from '../../testing/postgres-image.js';
+import {
+  deleteAtVersion,
+  isSerializationFailure,
+  isStaleRootWrite,
+  isUniqueViolation,
+  StaleRootWrite,
+  updateAtVersion,
+  type PgExecutor,
+} from './write-conflicts.js';
+
+const articlesTable = pgTable('articles', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  slug: text('slug').unique(),
+  slugEn: text('slug_en').unique(),
+  version: integer('version').notNull(),
+});
+
+const tenantArticlesTable = pgTable('tenant_articles', {
+  tenantId: text('tenant_id').notNull(),
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  version: integer('version').notNull(),
+});
+
+const labelsTable = pgTable(
+  'labels',
+  {
+    articleId: text('article_id').notNull(),
+    locale: text('locale').notNull(),
+    caption: text('caption'),
+  },
+  (t) => [unique('labels_article_locale').on(t.articleId, t.locale)],
+);
+
+const handlesTable = pgTable(
+  'handles',
+  { id: text('id').primaryKey(), handle: text('handle').notNull(), handleAlt: text('handle_alt') },
+  (t) => [uniqueIndex('handles_handle_idx').on(t.handle)],
+);
+
+const notesTable = pgTable('notes', { id: text('id').primaryKey(), noteKey: text('note_key').notNull() });
+
+const pairsTable = pgTable('pairs', { a: text('a').notNull(), b: text('b').notNull() }, (t) => [
+  primaryKey({ columns: [t.a, t.b] }),
+]);
+
+const schema = { articlesTable, tenantArticlesTable, labelsTable, handlesTable, notesTable, pairsTable };
+
+let postgresServer: DisposablePostgres<typeof schema>;
+let nodePostgresPool: Pool;
+let postgresJsClient: ReturnType<typeof postgres>;
+let repeatableReadPool: Pool;
+
+beforeAll(async () => {
+  postgresServer = await startDisposablePostgres(schema, POSTGRES_IMAGE);
+  nodePostgresPool = new Pool({ connectionString: postgresServer.connectionString });
+  postgresJsClient = postgres(postgresServer.connectionString);
+  repeatableReadPool = new Pool({
+    connectionString: postgresServer.connectionString,
+    options: '-c default_transaction_isolation=repeatable\\ read',
+  });
+});
+
+afterAll(async () => {
+  await repeatableReadPool?.end();
+  await nodePostgresPool?.end();
+  await postgresJsClient?.end();
+  await postgresServer?.stop();
+});
+
+beforeEach(async () => {
+  await postgresServer.db.execute(
+    sql`truncate articles, tenant_articles, labels, handles, notes, pairs restart identity`,
+  );
+});
+
+const drivers: { name: string; open: () => PgExecutor }[] = [
+  { name: 'node-postgres', open: () => drizzleNodePostgres(nodePostgresPool) },
+  { name: 'postgres-js', open: () => drizzlePostgresJs(postgresJsClient) },
+];
+
+/** Runs `work` in a transaction on `db` and returns the error it fails with, or `null`. */
+async function failureOf(db: PgExecutor, work: (tx: PgExecutor) => Promise<unknown>): Promise<unknown> {
+  try {
+    await db.transaction(work);
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+async function rows(table: string): Promise<Record<string, unknown>[]> {
+  const result = await postgresServer.db.execute(sql.raw(`select * from ${table} order by 1`));
+  return result.rows;
+}
+
+describe.each(drivers)('write conflicts over $name', ({ open }) => {
+  let db: PgExecutor;
+
+  beforeEach(() => {
+    db = open();
+  });
+
+  describe('updateAtVersion', () => {
+    beforeEach(async () => {
+      await postgresServer.db.insert(articlesTable).values({ id: 'a1', title: 'old', version: 3 });
+    });
+
+    it('moves the version on and commits the writes beside it when the version still matches', async () => {
+      await db.transaction(async (tx) => {
+        await updateAtVersion(tx, articlesTable, { id: 'a1', version: 3, set: { title: 'new' } });
+        await tx.insert(notesTable).values({ id: 'n1', noteKey: 'k' });
+      });
+
+      expect(await rows('articles')).toMatchObject([{ id: 'a1', title: 'new', version: 3 + 1 }]);
+      expect(await rows('notes')).toHaveLength(1);
+    });
+
+    it('throws a stale write, rolling back the writes beside it, when the version moved on', async () => {
+      const error = await failureOf(db, async (tx) => {
+        await tx.insert(notesTable).values({ id: 'n1', noteKey: 'k' });
+        await updateAtVersion(tx, articlesTable, { id: 'a1', version: 2, set: { title: 'new' } });
+      });
+
+      expect(isStaleRootWrite(error, articlesTable)).toBe(true);
+      expect(await rows('articles')).toMatchObject([{ title: 'old', version: 3 }]);
+      expect(await rows('notes')).toHaveLength(0);
+    });
+
+    it('throws a stale write when the row was deleted meanwhile', async () => {
+      await postgresServer.db.execute(sql`delete from articles where id = 'a1'`);
+
+      const error = await failureOf(db, (tx) =>
+        updateAtVersion(tx, articlesTable, { id: 'a1', version: 3, set: { title: 'new' } }),
+      );
+
+      expect(isStaleRootWrite(error, articlesTable)).toBe(true);
+    });
+
+    it('names the table and the id as properties of a fixed message', async () => {
+      const error = await failureOf(db, (tx) =>
+        updateAtVersion(tx, articlesTable, { id: 'a1', version: 2, set: { title: 'new' } }),
+      );
+
+      const cause = error instanceof Error ? error.cause : undefined;
+      const stale = error instanceof StaleRootWrite ? error : cause;
+      expect(stale).toBeInstanceOf(StaleRootWrite);
+      expect(stale).toMatchObject({
+        message: 'The root was saved at another version since it was loaded',
+        table: 'articles',
+        id: 'a1',
+      });
+    });
+
+    it('is not recognised as stale on another table or for another error', async () => {
+      const error = await failureOf(db, (tx) =>
+        updateAtVersion(tx, articlesTable, { id: 'a1', version: 2, set: { title: 'new' } }),
+      );
+
+      expect(isStaleRootWrite(error, tenantArticlesTable)).toBe(false);
+      expect(isStaleRootWrite(new Error('boom'), articlesTable)).toBe(false);
+      expect(isStaleRootWrite('boom', articlesTable)).toBe(false);
+    });
+  });
+
+  describe('deleteAtVersion', () => {
+    beforeEach(async () => {
+      await postgresServer.db.insert(articlesTable).values({ id: 'a1', title: 'old', version: 3 });
+    });
+
+    it('deletes the root and commits the writes beside it when the version still matches', async () => {
+      await db.transaction(async (tx) => {
+        await deleteAtVersion(tx, articlesTable, { id: 'a1', version: 3 });
+        await tx.insert(notesTable).values({ id: 'n1', noteKey: 'k' });
+      });
+
+      expect(await rows('articles')).toHaveLength(0);
+      expect(await rows('notes')).toHaveLength(1);
+    });
+
+    it('throws a stale write and keeps the root when the version moved on', async () => {
+      const error = await failureOf(db, (tx) => deleteAtVersion(tx, articlesTable, { id: 'a1', version: 2 }));
+
+      expect(isStaleRootWrite(error, articlesTable)).toBe(true);
+      expect(await rows('articles')).toHaveLength(1);
+    });
+  });
+
+  describe('isUniqueViolation', () => {
+    it('names the column that holds the duplicate, not one whose name it prefixes', async () => {
+      await postgresServer.db.insert(articlesTable).values({ id: 'a1', title: 't', slugEn: 'x', version: 1 });
+
+      const error = await failureOf(db, (tx) =>
+        tx.insert(articlesTable).values({ id: 'a2', title: 't', slugEn: 'x', version: 1 }),
+      );
+
+      expect(isUniqueViolation(error, articlesTable, articlesTable.slug)).toBe(false);
+      expect(isUniqueViolation(error, articlesTable, articlesTable.slugEn)).toBe(true);
+    });
+
+    it('is true for each member of a composite unique constraint, and false for a column outside it', async () => {
+      await postgresServer.db.insert(labelsTable).values({ articleId: 'a1', locale: 'en' });
+
+      const error = await failureOf(db, (tx) => tx.insert(labelsTable).values({ articleId: 'a1', locale: 'en' }));
+
+      expect(isUniqueViolation(error, labelsTable, labelsTable.articleId)).toBe(true);
+      expect(isUniqueViolation(error, labelsTable, labelsTable.locale)).toBe(true);
+      expect(isUniqueViolation(error, labelsTable, labelsTable.caption)).toBe(false);
+    });
+
+    it('is true for each member of a composite primary key', async () => {
+      await postgresServer.db.insert(pairsTable).values({ a: 'x', b: 'y' });
+
+      const error = await failureOf(db, (tx) => tx.insert(pairsTable).values({ a: 'x', b: 'y' }));
+
+      expect(isUniqueViolation(error, pairsTable, pairsTable.a)).toBe(true);
+      expect(isUniqueViolation(error, pairsTable, pairsTable.b)).toBe(true);
+    });
+
+    it('is true for the column of a single primary key', async () => {
+      await postgresServer.db.insert(notesTable).values({ id: 'n1', noteKey: 'k' });
+
+      const error = await failureOf(db, (tx) => tx.insert(notesTable).values({ id: 'n1', noteKey: 'j' }));
+
+      expect(isUniqueViolation(error, notesTable, notesTable.id)).toBe(true);
+      expect(isUniqueViolation(error, notesTable, notesTable.noteKey)).toBe(false);
+    });
+
+    it('is true for the column of a unique index, not for one its name prefixes', async () => {
+      await postgresServer.db.insert(handlesTable).values({ id: 'h1', handle: 'x' });
+
+      const error = await failureOf(db, (tx) => tx.insert(handlesTable).values({ id: 'h2', handle: 'x' }));
+
+      expect(isUniqueViolation(error, handlesTable, handlesTable.handle)).toBe(true);
+      expect(isUniqueViolation(error, handlesTable, handlesTable.handleAlt)).toBe(false);
+    });
+
+    it('is false for another table and for an error that is not a unique violation', async () => {
+      await postgresServer.db.insert(articlesTable).values({ id: 'a1', title: 't', slugEn: 'x', version: 1 });
+      const error = await failureOf(db, (tx) =>
+        tx.insert(articlesTable).values({ id: 'a2', title: 't', slugEn: 'x', version: 1 }),
+      );
+
+      expect(isUniqueViolation(error, notesTable, notesTable.noteKey)).toBe(false);
+      expect(isUniqueViolation(new Error('boom'), articlesTable, articlesTable.slugEn)).toBe(false);
+      expect(isUniqueViolation('boom', articlesTable, articlesTable.slugEn)).toBe(false);
+    });
+  });
+
+  describe('isSerializationFailure', () => {
+    it('is true for the second of two REPEATABLE READ writers of one row, and false for other errors', async () => {
+      await postgresServer.db.insert(articlesTable).values({ id: 'a1', title: 'old', version: 1 });
+      const repeatableRead = drizzleNodePostgres(repeatableReadPool);
+      let release = (): void => undefined;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      let markUpdated = (): void => undefined;
+      const updated = new Promise<void>((resolve) => (markUpdated = resolve));
+
+      const first = runOnBackend(repeatableRead, async (tx) => {
+        await updateAtVersion(tx, articlesTable, { id: 'a1', version: 1, set: { title: 'first' } });
+        markUpdated();
+        await released;
+      });
+      await updated;
+      const second = runOnBackend(repeatableRead, (tx) =>
+        updateAtVersion(tx, articlesTable, { id: 'a1', version: 1, set: { title: 'second' } }),
+      );
+      await waitUntilBlockedBy(postgresServer.db, second, first);
+      release();
+      await first.result;
+
+      const error = await second.result.then(
+        () => null,
+        (failure: unknown) => failure,
+      );
+
+      expect(isSerializationFailure(error)).toBe(true);
+      expect(isStaleRootWrite(error, articlesTable)).toBe(false);
+      expect(isSerializationFailure(new Error('boom'))).toBe(false);
+      expect(await rows('articles')).toMatchObject([{ title: 'first', version: 2 }]);
+    });
+  });
+});
