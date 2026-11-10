@@ -1,6 +1,6 @@
 {
   "name": "@zeroxsolutions/db",
-  "version": "10.6.0",
+  "version": "10.7.0",
   "description": "Generic Drizzle toolkit - the id column and audit timestamps a table takes, a base repository, the unit-of-work and transactional outbox impls, and the filter/sort/pagination query helpers, for PostgreSQL (any drizzle Postgres driver) and Cloudflare D1; ships no domain schema. Shared across ZeroXSolutions services.",
   "private": false,
   "type": "module",
