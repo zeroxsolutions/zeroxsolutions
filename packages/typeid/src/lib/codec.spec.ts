@@ -27,11 +27,7 @@ describe('typeid codec', () => {
   });
 
   it('tryDecode returns a typed error, never a throw, on a suffix whose bits spell no uuid', () => {
-    const result = tryDecode('user', NOT_A_UUID);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(TypeIdMalformed);
-    }
+    expect(tryDecode('user', NOT_A_UUID)).toEqual({ ok: false, error: expect.any(TypeIdMalformed) });
   });
 
   it('tryDecode returns a discriminated ok result', () => {
@@ -39,10 +35,6 @@ describe('typeid codec', () => {
   });
 
   it('tryDecode returns a typed error on a cross-type id', () => {
-    const result = tryDecode('user', encode('wksp', UUID));
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toBeInstanceOf(TypeIdPrefixMismatch);
-    }
+    expect(tryDecode('user', encode('wksp', UUID))).toEqual({ ok: false, error: expect.any(TypeIdPrefixMismatch) });
   });
 });
