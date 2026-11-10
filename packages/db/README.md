@@ -299,6 +299,46 @@ Two indexes hold the unsent rows alone, so the published ones never slow a relay
 `idx_outbox_unpublished_type_occurred_at` on `(type, occurredAt)`, for one that sends only some. Both
 answer in `occurredAt` order without a sort.
 
+#### Saving at a version
+
+A root loaded and then saved can race another write of the same row. `updateAtVersion` and `deleteAtVersion`
+take the transaction the unit of work hands the handler, the root's table (`id` and `version` columns) and the
+id and the version the root was loaded at. The write matches only a row still at that version, moves the
+version on, and throws `StaleRootWrite` when no row matched, which rolls the transaction back with the staged
+events. Under `REPEATABLE READ` or `SERIALIZABLE` the same race fails the statement with SQLSTATE `40001`
+instead. The conflict readers take the error the unit of work threw, wrapped or not:
+
+- `isStaleRootWrite(error, table)` - a `StaleRootWrite` for `table`.
+- `isSerializationFailure(error)` - SQLSTATE `40001`; run the unit of work again.
+- `isUniqueViolation(error, table, column)` - SQLSTATE `23505` on a unique index, unique constraint or key of
+  `table` that covers `column`.
+
+```ts
+import {
+  isSerializationFailure,
+  isStaleRootWrite,
+  isUniqueViolation,
+  updateAtVersion,
+} from '@zeroxsolutions/db/postgres';
+
+// in the aggregate repository's save, bound to the unit of work's transaction
+await updateAtVersion(tx, articlesTable, { id, version: loaded.version, set: { title } });
+
+// in the handler that ran the unit of work
+try {
+  await uow.run(work);
+} catch (error) {
+  if (isStaleRootWrite(error, articlesTable) || isSerializationFailure(error)) throw new Conflict();
+  if (isUniqueViolation(error, articlesTable, articlesTable.slug)) throw new SlugTaken();
+  throw error;
+}
+```
+
+`isUniqueViolation` matches the constraint name the error carries to the unique constraints, unique indexes and
+keys the table definition declares, so an index created outside the definition is not recognised. An unnamed
+unique index is matched under the name drizzle-kit gives it, and an unnamed one with an expression member is not
+recognised; name it.
+
 ---
 
 ## Cloudflare D1 (SQLite)
@@ -376,9 +416,7 @@ await uow.run(async (tx) => {
 
 A consuming context's D1 aggregate repository takes both the `db` (for immediate `load` reads) and
 the per-run `collector` (for writes). Reads inside `work` execute immediately against current data
-and are NOT isolated (no transaction snapshot). Load-then-write race protection is the consumer's
-job - optimistic locking with a `version` column and `UPDATE ... WHERE id = ? AND version = ?`
-(zero rows updated = conflict, so retry). Nothing here implements it.
+and are NOT isolated (no transaction snapshot). The load-then-write race is closed by saving at a version, below.
 
 `DrizzleD1UnitOfWork.run` hands `makeRepositories` a `{ db, collector }` context. The collector is
 an array-backed sink (`{ push(statement) }`) the UoW owns per run; do not capture it across runs.
@@ -389,9 +427,41 @@ use). `outboxTable` columns: `id` (uuid v7), `type` (event discriminator), `payl
 has no `jsonb`, so the relay `JSON.parse`s), `occurredAt`, and `publishedAt` (NULL until the relay
 sends it), with the same two indexes over the unsent rows as the Postgres table.
 
+#### Saving at a version
+
+`versionedRootUpdate(db, table, { id, version, set })` and `versionedRootDelete(db, table, { id, version })`
+return the two statements that save an existing root: the write, only where the row still holds `version`
+(an update moves the version on), and a guard that makes the batch fail when that write changed no row. Put them
+first in the batch, so the child writes after them roll back with a refused root. The root's `id` must be a text
+column; an `INTEGER PRIMARY KEY` is refused by the type, because the guard's NULL would become a fresh rowid.
+The readers take the error the batch threw, wrapped or not:
+
+- `isStaleRootWrite(error, table)` - the guard refused a stale root of `table`.
+- `isUniqueViolation(error, table, column)` - a unique index or key refused a value in `column`.
+- `toStoredInstant(date)` - the stored text form of a timestamp column (ISO-8601 UTC with milliseconds and `Z`), which
+  SQLite orders as instants only while every value has it; write every declared timestamp through it.
+
+```ts
+import { isStaleRootWrite, isUniqueViolation, versionedRootUpdate } from '@zeroxsolutions/db/d1';
+
+// in the aggregate repository's save, on the unit of work's collector
+collector.push(...versionedRootUpdate(db, linksTable, { id, version: loaded.version, set: { title } }));
+
+// in the handler that ran the unit of work
+try {
+  await uow.run(work);
+} catch (error) {
+  if (isStaleRootWrite(error, linksTable)) throw new Conflict();
+  if (isUniqueViolation(error, linksTable, linksTable.slug)) throw new SlugTaken();
+  throw error;
+}
+```
+
+The guard is proven on SQLite through the D1 fake, not on D1 itself.
+
 > **Limitation.** D1's `batch()` is atomic but non-interactive, so the D1 UoW gives all-or-nothing
 > write atomicity without a transaction-scoped read snapshot. A handler that loads, decides, then
-> writes is subject to lost-update unless the consumer adds optimistic locking.
+> writes is subject to lost-update unless its save goes through `versionedRootUpdate` or `versionedRootDelete`.
 
 ---
 
