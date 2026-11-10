@@ -69,7 +69,11 @@ export function versionedRootDelete<T extends VersionedTable>(
 /** Every message on `error` and the causes under it, since drizzle wraps the driver's error. */
 function messagesOf(error: unknown): string[] {
   const messages: string[] = [];
-  for (let at = error; at instanceof Error; at = at.cause) messages.push(at.message);
+  const seen = new Set<unknown>();
+  for (let at = error; at instanceof Error && !seen.has(at); at = at.cause) {
+    seen.add(at);
+    messages.push(at.message);
+  }
   return messages;
 }
 

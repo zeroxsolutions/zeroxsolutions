@@ -220,6 +220,17 @@ describe('isUniqueViolation', () => {
   });
 });
 
+describe('a cyclic cause chain', () => {
+  it('is read once and answers false instead of looping', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+
+    expect(isStaleRootWrite(first, articlesTable)).toBe(false);
+    expect(isUniqueViolation(first, articlesTable, articlesTable.slugEn)).toBe(false);
+  });
+});
+
 describe('VersionedTable', () => {
   it('refuses a table whose id is an integer rowid', () => {
     const rowidTable = sqliteTable('rowids', { id: integer('id').primaryKey(), version: integer('version').notNull() });
