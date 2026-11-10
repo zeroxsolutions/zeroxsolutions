@@ -8,7 +8,9 @@ describe('FakeImageStore', () => {
     const store = new FakeImageStore();
     store.failNextPut();
 
-    await expect(store.put('a', { bytes: Uint8Array.of(1), format: 'image/webp' })).rejects.toThrow();
+    await expect(store.put('a', { bytes: Uint8Array.of(1), format: 'image/webp' })).rejects.toThrow(
+      'FakeImageStore refused the put',
+    );
     expect(store.objects.size).toBe(0);
     await store.put('a', { bytes: Uint8Array.of(1), format: 'image/webp' });
     expect(store.objects.get('a')).toEqual({ bytes: Uint8Array.of(1), format: 'image/webp' });
@@ -19,7 +21,7 @@ describe('FakeImageStore', () => {
     await store.put('a', { bytes: Uint8Array.of(1), format: 'image/webp' });
     store.failNextDelete();
 
-    await expect(store.delete(['a'])).rejects.toThrow();
+    await expect(store.delete(['a'])).rejects.toThrow('FakeImageStore refused the delete');
     expect(store.objects.has('a')).toBe(true);
   });
 
