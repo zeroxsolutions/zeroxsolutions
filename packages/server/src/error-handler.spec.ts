@@ -429,6 +429,42 @@ describe('createErrorHandler', () => {
     expect(captured[0].properties).toMatchObject({ status: 404, claimedBy: 'resolve' });
   });
 
+  it('writes the fields the resolved entry logs', () => {
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer',
+      resolve: () => ({
+        status: 422,
+        errors: [{ status: '422', code: 'test.invalid', title: 'Unprocessable Entity' }],
+        logged: { value: 'Hello World' },
+      }),
+    });
+    const { c } = fakeContext();
+
+    void handler(new Error('invalid'), c);
+
+    expect(captured[0].properties).toMatchObject({ value: 'Hello World' });
+  });
+
+  it('keeps its own fields over a logged key of the same name', () => {
+    const handler = createErrorHandler({
+      namespace: 'test',
+      category: CATEGORY,
+      authenticationChallenge: 'Bearer',
+      resolve: () => ({
+        status: 422,
+        errors: [{ status: '422', code: 'test.invalid', title: 'Unprocessable Entity' }],
+        logged: { status: 999, type: 'x' },
+      }),
+    });
+    const { c } = fakeContext();
+
+    void handler(new Error('invalid'), c);
+
+    expect(captured[0].properties).toMatchObject({ status: 422, type: 'Error' });
+  });
+
   it('logs a request the validation hook rejected at warn level', () => {
     const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
     const { c } = fakeContext();

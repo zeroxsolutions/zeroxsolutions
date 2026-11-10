@@ -102,7 +102,7 @@ function claimError(err: Error, c: Context, options: ErrorHandlerOptions): Claim
   }
   const resolved = options.resolve?.(err, c);
   if (resolved) {
-    return { claimedBy: 'resolve', resolved };
+    return { claimedBy: 'resolve', resolved, logged: resolved.logged };
   }
   if (err instanceof Unauthenticated) {
     const error = { status: '401', code: `${options.namespace}.unauthenticated`, title: 'Unauthenticated' };
