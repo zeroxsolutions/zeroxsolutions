@@ -47,6 +47,36 @@ describe('traceRequest', () => {
     expect(calls[0]).toEqual(['updateName', 'GET /v1/games/:gameId']);
   });
 
+  it('names the route a middleware refused before it answered', async () => {
+    const { span, calls } = recordingSpan();
+    const app = new Hono();
+    app.use('*', traceRequest({ activeSpan: () => span }));
+    app.use('/v1/*', async (c) => c.text('unauthenticated', 401));
+    app.get('/v1/private/:id', (c) => c.text('private'));
+    const res = await app.request('/v1/private/p_1');
+    expect(res.status).toBe(401);
+    expect(calls).toEqual([
+      ['updateName', 'GET /v1/private/:id'],
+      ['setAttribute', 'http.route', '/v1/private/:id'],
+    ]);
+  });
+
+  it('names the route a middleware threw before, as a 500', async () => {
+    const { span, calls } = recordingSpan();
+    const app = new Hono();
+    app.use('*', traceRequest({ activeSpan: () => span }));
+    app.use('/v1/*', async () => {
+      throw new Error('boom');
+    });
+    app.get('/v1/private/:id', (c) => c.text('private'));
+    app.onError((_error, c) => c.text('failed', 500));
+    const res = await app.request('/v1/private/p_1');
+    expect(res.status).toBe(500);
+    expect(calls).toContainEqual(['updateName', 'GET /v1/private/:id']);
+    expect(calls).toContainEqual(['setAttribute', 'http.route', '/v1/private/:id']);
+    expect(calls).toContainEqual(['setAttribute', 'error.type', '500']);
+  });
+
   it('marks a 5xx answer as an error with its status as error.type', async () => {
     const { span, calls } = recordingSpan();
     await appTraced(span).request('/v1/boom');
