@@ -1,3 +1,14 @@
+## 0.14.8 (2026-11-10)
+
+### 🚀 Features
+
+- **response:** let an error map entry name the fields its line logs ([1d44f11](https://github.com/zeroxsolutions/zeroxsolutions/commit/1d44f11))
+- **response:** type a linkage and a request by the id it points at ([3a2a169](https://github.com/zeroxsolutions/zeroxsolutions/commit/3a2a169))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.14.7 (2026-10-21)
 
 ### 🚀 Features

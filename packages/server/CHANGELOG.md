@@ -1,3 +1,23 @@
+## 0.7.0 (2026-11-10)
+
+### 🚀 Features
+
+- ⚠️ **server:** name the request's span by its route template ([e6b922d](https://github.com/zeroxsolutions/zeroxsolutions/commit/e6b922d))
+- **server:** write the fields a resolved error logs ([6a53f5d](https://github.com/zeroxsolutions/zeroxsolutions/commit/6a53f5d))
+
+### 🩹 Fixes
+
+- **server:** name the span's route where a middleware answered ([f3cc2ed](https://github.com/zeroxsolutions/zeroxsolutions/commit/f3cc2ed))
+
+### ⚠️ Breaking Changes
+
+- **server:** name the request's span by its route template ([e6b922d](https://github.com/zeroxsolutions/zeroxsolutions/commit/e6b922d))
+  hono peer floor is now ^4.8.0 (hono/route)
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.6.8 (2026-10-23)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.

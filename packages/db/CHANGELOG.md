@@ -1,3 +1,26 @@
+## 10.7.0 (2026-11-10)
+
+### 🚀 Features
+
+- **db:** add postgres versioned writes and their conflict readers ([b17548d](https://github.com/zeroxsolutions/zeroxsolutions/commit/b17548d))
+- **db:** add d1 versioned writes and their conflict readers ([e75d0a5](https://github.com/zeroxsolutions/zeroxsolutions/commit/e75d0a5))
+
+### 🩹 Fixes
+
+- **db:** clip a stored constraint name at a character boundary ([d4d8b69](https://github.com/zeroxsolutions/zeroxsolutions/commit/d4d8b69))
+- **db:** recognise a stale D1 write on an id with a SQL default ([07cdc61](https://github.com/zeroxsolutions/zeroxsolutions/commit/07cdc61))
+- **db:** tighten the postgres conflict readers ([2026785](https://github.com/zeroxsolutions/zeroxsolutions/commit/2026785))
+- **db:** stop the d1 conflict readers looping on a cyclic cause ([00cb565](https://github.com/zeroxsolutions/zeroxsolutions/commit/00cb565))
+- **db:** anchor the stale guard's column name ([235b7ae](https://github.com/zeroxsolutions/zeroxsolutions/commit/235b7ae))
+
+### 💅 Refactors
+
+- **db:** share VersionedTable and Executor across subpaths ([4620ad2](https://github.com/zeroxsolutions/zeroxsolutions/commit/4620ad2))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 10.6.0 (2026-11-09)
 
 ### 🚀 Features
