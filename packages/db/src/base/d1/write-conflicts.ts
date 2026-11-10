@@ -30,6 +30,7 @@ function failUnlessChanged(db: DrizzleD1Database<Record<string, unknown>>, table
  * version on, and the guard that fails the batch when that update matched no row. They go first in the batch, so the
  * child sets written after them roll back with a refused root.
  *
+ * @param root - the root's id, the version it was loaded at and the columns it owns
  * @param root.version - the version the root was loaded at
  * @param root.set - the columns the root owns; a `version` in it is overridden by the move to the next version
  */
@@ -51,6 +52,7 @@ export function versionedRootUpdate<T extends VersionedTable>(
  * The statements that delete an existing root: its delete, only where the store still holds `version`, and the guard
  * that fails the batch when that delete matched no row, so a root another write moved past is never deleted unseen.
  *
+ * @param root - the root's id and the version it was loaded at
  * @param root.version - the version the root was loaded at
  */
 export function versionedRootDelete<T extends VersionedTable>(
@@ -81,8 +83,13 @@ function messagesOf(error: unknown): string[] {
 export function isStaleRootWrite(error: unknown, table: VersionedTable): boolean {
   const first = getTableConfig(table).columns.find((column) => column.notNull && column.default === undefined);
   if (!first) return false;
-  const refusal = `NOT NULL constraint failed: ${getTableName(table)}.${first.name}`;
-  return messagesOf(error).some((message) => message.includes(refusal));
+  const marker = 'NOT NULL constraint failed: ';
+  const entry = `${getTableName(table)}.${first.name}`;
+  return messagesOf(error).some((message) => {
+    const at = message.indexOf(marker);
+    if (at < 0) return false;
+    return /^[^,:\s]+/.exec(message.slice(at + marker.length))?.[0] === entry;
+  });
 }
 
 /**

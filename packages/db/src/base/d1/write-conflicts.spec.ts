@@ -1,5 +1,6 @@
 import { generateSQLiteDrizzleJson, generateSQLiteMigration } from 'drizzle-kit/api';
 import { drizzle } from 'drizzle-orm/d1';
+import { sql } from 'drizzle-orm';
 import { integer, primaryKey, sqliteTable, text, unique } from 'drizzle-orm/sqlite-core';
 import { DatabaseSync } from 'node:sqlite';
 import { FakeD1Database } from './d1.testing.js';
@@ -31,16 +32,23 @@ const labelsTable = sqliteTable(
   {
     articleId: text('article_id').notNull(),
     locale: text('locale').notNull(),
+    caption: text('caption'),
   },
   (t) => [unique('labels_article_locale').on(t.articleId, t.locale)],
 );
+
+const recordsTable = sqliteTable('records', {
+  id: text('id').primaryKey(),
+  identifier: text('identifier').notNull(),
+  version: integer('version').notNull(),
+});
 
 const notesTable = sqliteTable('notes', {
   id: text('id').primaryKey(),
   noteKey: text('note_key').notNull(),
 });
 
-// Not a composite primary key table: a second composite shape to prove each member is recognised.
+// A table keyed by a composite primary key, a second composite shape to prove each member is recognised.
 const pairsTable = sqliteTable('pairs', { a: text('a').notNull(), b: text('b').notNull() }, (t) => [
   primaryKey({ columns: [t.a, t.b] }),
 ]);
@@ -58,6 +66,7 @@ beforeEach(async () => {
       labelsTable,
       notesTable,
       pairsTable,
+      recordsTable,
     }),
   )) {
     underlying.exec(statement);
@@ -142,6 +151,14 @@ describe('versionedRootUpdate', () => {
   });
 });
 
+describe('isStaleRootWrite on a later NOT NULL column', () => {
+  it('is false for a genuine NULL in a column whose name the id prefixes', async () => {
+    const error = await failureOf([db.run(sql`insert into records (id, identifier, version) values ('r1', null, 1)`)]);
+
+    expect(isStaleRootWrite(error, recordsTable)).toBe(false);
+  });
+});
+
 describe('versionedRootDelete', () => {
   beforeEach(() => {
     underlying.exec("INSERT INTO articles (id, title, version) VALUES ('a1', 'old', 3)");
@@ -182,6 +199,7 @@ describe('isUniqueViolation', () => {
 
     expect(isUniqueViolation(error, labelsTable, labelsTable.articleId)).toBe(true);
     expect(isUniqueViolation(error, labelsTable, labelsTable.locale)).toBe(true);
+    expect(isUniqueViolation(error, labelsTable, labelsTable.caption)).toBe(false);
   });
 
   it('is true for each member of a composite primary key', async () => {
