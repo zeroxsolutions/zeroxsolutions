@@ -1,3 +1,13 @@
+## 0.14.2 (2026-11-10)
+
+### 🚀 Features
+
+- **jsonapi:** place a refused write's error objects by their pointers ([c33c74e](https://github.com/zeroxsolutions/zeroxsolutions/commit/c33c74e))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.14.1 (2026-11-10)
 
 This was a version bump only for @zeroxsolutions/jsonapi to align it with other projects, there were no code changes.
