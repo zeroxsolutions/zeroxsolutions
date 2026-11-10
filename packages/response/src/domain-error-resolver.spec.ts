@@ -20,6 +20,13 @@ class ThingStillHeld extends Error {
   }
 }
 
+/** Carries the value it refused, the way a slug parser's error carries the input it read. */
+class SlugInvalid extends Error {
+  constructor(readonly value: string) {
+    super(`The slug "${value}" is invalid.`);
+  }
+}
+
 /** A subclass of a mapped class. */
 class ThingNotFoundAgain extends ThingNotFound {}
 
@@ -41,6 +48,12 @@ const resolve = createDomainErrorResolver(
       code: 'thing.still_held',
       links: { type: 'https://example.com/problems/still-held' },
       meta: ({ holders }) => ({ holders: [...holders] }),
+    }),
+    errorEntry(SlugInvalid, {
+      status: 422,
+      title: 'Slug Invalid',
+      code: 'x.slug_invalid',
+      logged: (e) => ({ value: e.value }),
     }),
   ]),
 );
@@ -72,6 +85,17 @@ describe('createDomainErrorResolver', () => {
       detail: 'The thing is still held.',
       meta: { holders: ['a', 'b'] },
     });
+  });
+
+  it('carries the fields an entry logs, read off the error', () => {
+    const result = resolve(new SlugInvalid('Hello World'));
+
+    expect(result?.logged).toStrictEqual({ value: 'Hello World' });
+    expect(result?.errors[0]?.detail).toBe('The slug "Hello World" is invalid.');
+  });
+
+  it('carries no logged member for an entry without the hook', () => {
+    expect('logged' in (resolve(new ThingNotFound()) ?? {})).toBe(false);
   });
 
   it('answers undefined for a class the map does not name, so the handler renders a 500', () => {
