@@ -35,6 +35,8 @@ export class StaleRootWrite extends Error {
  * Saves an existing root: updates it only where the store still holds `version`, moving the version on, and throws
  * {@link StaleRootWrite} when no row matched, whether another write moved the version or deleted the row.
  *
+ * @param tx - the database or transaction the write runs on; a transaction rolls the events beside it back
+ * @param table - the root's table
  * @param root - the root's id, the version it was loaded at and the columns it owns
  * @param root.version - the version the root was loaded at
  * @param root.set - the columns the root owns; a `version` in it is overridden by the move to the next version
@@ -57,6 +59,8 @@ export async function updateAtVersion<T extends PgVersionedTable>(
  * Deletes an existing root only where the store still holds `version`, and throws {@link StaleRootWrite} when no row
  * matched, so a root another write moved past is never deleted unseen.
  *
+ * @param tx - the database or transaction the write runs on
+ * @param table - the root's table
  * @param root - the root's id and the version it was loaded at
  * @param root.version - the version the root was loaded at
  * @throws StaleRootWrite when the store no longer holds the root at `version`
@@ -76,13 +80,18 @@ export async function deleteAtVersion<T extends PgVersionedTable>(
 /** `error` and every cause under it, since drizzle wraps the driver's error. */
 function causesOf(error: unknown): unknown[] {
   const causes: unknown[] = [];
-  for (let at = error; at instanceof Error; at = at.cause) causes.push(at);
+  const seen = new Set<unknown>();
+  for (let at = error; at instanceof Error && !seen.has(at); at = at.cause) {
+    seen.add(at);
+    causes.push(at);
+  }
   return causes;
 }
 
 /** The field `name` of `error` when it is a string. */
 function fieldOf(error: unknown, name: string): string | undefined {
-  const value = (error as Record<string, unknown>)[name];
+  if (typeof error !== 'object' || error === null || !(name in error)) return undefined;
+  const value: unknown = Reflect.get(error, name);
   return typeof value === 'string' ? value : undefined;
 }
 
@@ -123,8 +132,12 @@ function uniqueNamesCovering(table: PgTable, column: PgColumn): string[] {
   }
   for (const index of config.indexes) {
     const { name, unique, columns } = index.config;
-    if (!unique || name === undefined) continue;
-    if (columns.some((member) => 'name' in member && member.name === column.name)) names.push(name);
+    if (!unique) continue;
+    const members = columns.flatMap((member) => ('name' in member && member.name !== undefined ? [member.name] : []));
+    if (!members.includes(column.name)) continue;
+    // drizzle-kit names an unnamed index this way, and only when every member is a column.
+    if (name !== undefined) names.push(name);
+    else if (members.length === columns.length) names.push(`${config.name}_${members.join('_')}_index`);
   }
   return names.map(storedName);
 }
@@ -136,7 +149,8 @@ function uniqueNamesCovering(table: PgTable, column: PgColumn): string[] {
  *
  * The constraint's name is read from `constraint` (node-postgres) or `constraint_name` (postgres-js) and matched to
  * the unique constraints, unique indexes and keys `table` declares, so an index created outside the table
- * definition is not recognised.
+ * definition is not recognised. An unnamed unique index is matched under the name drizzle-kit gives it, and one with
+ * an expression member is not recognised unless it is named.
  */
 export function isUniqueViolation(error: unknown, table: PgTable, column: PgColumn): boolean {
   const names = uniqueNamesCovering(table, column);
@@ -144,6 +158,7 @@ export function isUniqueViolation(error: unknown, table: PgTable, column: PgColu
     if (fieldOf(cause, 'code') !== '23505') return false;
     const raised = fieldOf(cause, 'table') ?? fieldOf(cause, 'table_name');
     if (raised !== undefined && raised !== getTableName(table)) return false;
+
     const constraint = fieldOf(cause, 'constraint') ?? fieldOf(cause, 'constraint_name');
     return constraint !== undefined && names.includes(constraint);
   });

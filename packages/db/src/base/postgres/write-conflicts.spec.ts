@@ -48,18 +48,32 @@ const handlesTable = pgTable(
   (t) => [uniqueIndex('handles_handle_idx').on(t.handle)],
 );
 
+const tokensTable = pgTable(
+  'tokens',
+  { id: text('id').primaryKey(), token: text('token').notNull(), tokenAlt: text('token_alt') },
+  (t) => [uniqueIndex().on(t.token)],
+);
+
+// Never created: it carries the constraint name of `labels` on another table, so only the table check can tell them apart.
+const decoyLabelsTable = pgTable(
+  'decoy_labels',
+  { articleId: text('article_id').notNull(), locale: text('locale').notNull() },
+  (t) => [unique('labels_article_locale').on(t.articleId, t.locale)],
+);
+
 const notesTable = pgTable('notes', { id: text('id').primaryKey(), noteKey: text('note_key').notNull() });
 
 const pairsTable = pgTable('pairs', { a: text('a').notNull(), b: text('b').notNull() }, (t) => [
   primaryKey({ columns: [t.a, t.b] }),
 ]);
 
-const schema = { articlesTable, tenantArticlesTable, labelsTable, handlesTable, notesTable, pairsTable };
+const schema = { articlesTable, tenantArticlesTable, labelsTable, handlesTable, tokensTable, notesTable, pairsTable };
 
 let postgresServer: DisposablePostgres<typeof schema>;
 let nodePostgresPool: Pool;
 let postgresJsClient: ReturnType<typeof postgres>;
 let repeatableReadPool: Pool;
+let repeatableReadClient: ReturnType<typeof postgres>;
 
 beforeAll(async () => {
   postgresServer = await startDisposablePostgres(schema, POSTGRES_IMAGE);
@@ -69,10 +83,14 @@ beforeAll(async () => {
     connectionString: postgresServer.connectionString,
     options: '-c default_transaction_isolation=repeatable\\ read',
   });
+  repeatableReadClient = postgres(postgresServer.connectionString, {
+    connection: { default_transaction_isolation: 'repeatable read' },
+  });
 });
 
 afterAll(async () => {
   await repeatableReadPool?.end();
+  await repeatableReadClient?.end();
   await nodePostgresPool?.end();
   await postgresJsClient?.end();
   await postgresServer?.stop();
@@ -80,13 +98,21 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await postgresServer.db.execute(
-    sql`truncate articles, tenant_articles, labels, handles, notes, pairs restart identity`,
+    sql`truncate articles, tenant_articles, labels, handles, tokens, notes, pairs restart identity`,
   );
 });
 
-const drivers: { name: string; open: () => PgExecutor }[] = [
-  { name: 'node-postgres', open: () => drizzleNodePostgres(nodePostgresPool) },
-  { name: 'postgres-js', open: () => drizzlePostgresJs(postgresJsClient) },
+const drivers: { name: string; open: () => PgExecutor; openRepeatableRead: () => PgExecutor }[] = [
+  {
+    name: 'node-postgres',
+    open: () => drizzleNodePostgres(nodePostgresPool),
+    openRepeatableRead: () => drizzleNodePostgres(repeatableReadPool),
+  },
+  {
+    name: 'postgres-js',
+    open: () => drizzlePostgresJs(postgresJsClient),
+    openRepeatableRead: () => drizzlePostgresJs(repeatableReadClient),
+  },
 ];
 
 /** Runs `work` in a transaction on `db` and returns the error it fails with, or `null`. */
@@ -104,7 +130,19 @@ async function rows(table: string): Promise<Record<string, unknown>[]> {
   return result.rows;
 }
 
-describe.each(drivers)('write conflicts over $name', ({ open }) => {
+describe('a cyclic cause chain', () => {
+  it('is read once and answers false instead of looping', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+
+    expect(isStaleRootWrite(first, articlesTable)).toBe(false);
+    expect(isSerializationFailure(first)).toBe(false);
+    expect(isUniqueViolation(first, articlesTable, articlesTable.slugEn)).toBe(false);
+  });
+});
+
+describe.each(drivers)('write conflicts over $name', ({ open, openRepeatableRead }) => {
   let db: PgExecutor;
 
   beforeEach(() => {
@@ -245,6 +283,22 @@ describe.each(drivers)('write conflicts over $name', ({ open }) => {
       expect(isUniqueViolation(error, handlesTable, handlesTable.handleAlt)).toBe(false);
     });
 
+    it('is true for the column of an unnamed unique index, named the way the migration names it', async () => {
+      await postgresServer.db.insert(tokensTable).values({ id: 't1', token: 'x' });
+
+      const error = await failureOf(db, (tx) => tx.insert(tokensTable).values({ id: 't2', token: 'x' }));
+
+      expect(isUniqueViolation(error, tokensTable, tokensTable.token)).toBe(true);
+      expect(isUniqueViolation(error, tokensTable, tokensTable.tokenAlt)).toBe(false);
+    });
+
+    it('is false for another table that declares the same constraint name', async () => {
+      await postgresServer.db.insert(labelsTable).values({ articleId: 'a1', locale: 'en' });
+      const error = await failureOf(db, (tx) => tx.insert(labelsTable).values({ articleId: 'a1', locale: 'en' }));
+
+      expect(isUniqueViolation(error, decoyLabelsTable, decoyLabelsTable.articleId)).toBe(false);
+    });
+
     it('is false for another table and for an error that is not a unique violation', async () => {
       await postgresServer.db.insert(articlesTable).values({ id: 'a1', title: 't', slugEn: 'x', version: 1 });
       const error = await failureOf(db, (tx) =>
@@ -260,7 +314,7 @@ describe.each(drivers)('write conflicts over $name', ({ open }) => {
   describe('isSerializationFailure', () => {
     it('is true for the second of two REPEATABLE READ writers of one row, and false for other errors', async () => {
       await postgresServer.db.insert(articlesTable).values({ id: 'a1', title: 'old', version: 1 });
-      const repeatableRead = drizzleNodePostgres(repeatableReadPool);
+      const repeatableRead = openRepeatableRead();
       let release = (): void => undefined;
       const released = new Promise<void>((resolve) => (release = resolve));
       let markUpdated = (): void => undefined;
