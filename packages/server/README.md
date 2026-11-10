@@ -8,6 +8,7 @@ this one holds the handler that calls it. That split is what leaves the concern 
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | `createEnvironment`                                                       | the worker's own `bindingsSchema` - no package owns a worker's bindings |
 | `createErrorHandler`, `createValidationHook`, `jsonApiContentNegotiation` | `@zeroxsolutions/response`, `@zeroxsolutions/jsonapi`                   |
+| `traceRequest`                                                            | the runtime's own span, passed as `activeSpan`                          |
 
 ## What the split bought
 
@@ -96,7 +97,8 @@ Whichever step answers, the handler writes one `http.error.answered` line under 
 document goes out, at the level the answered status class decides: a 5xx at error, anything else at
 warn. The line carries the request id, the method, the path, the answered status, the step that claimed
 the failure (`query`, `request`, `resolve`, `auth`, `validation`, `jsonapi`, `status`) and the error's type
-and message. Without it a mapped 500 or a guard's 403 reaches the client with nothing in the log for an
+and message, then the `logged` fields of the error map entry that answered, if it names any; where a
+field name appears in both, the handler's own wins. Without it a mapped 500 or a guard's 403 reaches the client with nothing in the log for an
 operator to join it to.
 
 The `requestId` option's value becomes the `id` of each error object that carries none, so a client
@@ -136,6 +138,18 @@ does not serve stays a 404.
 ```ts
 // entrypoints/http/app.ts, after app.onError(createErrorHandler(...))
 app.notFound(jsonApiNotFound({ namespace: 'api', routes: app.routes }));
+```
+
+## The request's span
+
+`traceRequest({ activeSpan })` names the request's server span after the answer exists:
+`<METHOD> <route template>`, with `http.route` set to the template. A 5xx answer sets `error.type` to its
+status and the span's status to error; a 4xx answer leaves the status unset. Where no route matched, the
+name is the method alone. `activeSpan` returns the runtime's span, or nothing, and then nothing is
+written. It needs hono 4.8.0 or later for `hono/route`.
+
+```ts
+app.use('*', traceRequest({ activeSpan: () => tracing.getActiveSpan() }));
 ```
 
 ## Why a binder rather than a ready middleware

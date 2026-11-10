@@ -19,6 +19,8 @@ export interface DomainErrorAnswer<E extends Error = Error> extends ErrorStatus 
   source?: (error: E) => ErrorSource;
   /** The data a client acts on, read off the raised error - omit to render no `meta` member. */
   meta?: (error: E) => Meta;
+  /** The fields of the handler's log line for this error, read off the raised error - never sent to the client. */
+  logged?: (error: E) => Record<string, unknown>;
 }
 
 /** One entry of a domain error map: the class it answers for, and that answer. */
@@ -27,7 +29,7 @@ export interface DomainErrorEntry {
   readonly answer: DomainErrorAnswer;
 }
 
-/** One entry of that map, inferring the error type so its `source` and `meta` read the members that class has. */
+/** One entry of that map, inferring the error type so its `source`, `meta` and `logged` read the members that class has. */
 export function errorEntry<E extends Error>(type: ErrorClass<E>, answer: DomainErrorAnswer<E>): DomainErrorEntry {
   // The map is keyed by constructor identity and only ever read back through that key, so the answer declared here is
   // only ever handed an instance of `type`.
@@ -52,6 +54,7 @@ export function createDomainErrorResolver(map: DomainErrorMap): (error: Error) =
     }
     const source = answer.source?.(error);
     const meta = answer.meta?.(error);
+    const logged = answer.logged?.(error);
     return {
       status: answer.status,
       errors: [
@@ -65,6 +68,7 @@ export function createDomainErrorResolver(map: DomainErrorMap): (error: Error) =
           ...(meta !== undefined ? { meta } : {}),
         },
       ],
+      ...(logged !== undefined ? { logged } : {}),
     };
   };
 }
