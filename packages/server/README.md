@@ -138,6 +138,18 @@ does not serve stays a 404.
 app.notFound(jsonApiNotFound({ namespace: 'api', routes: app.routes }));
 ```
 
+## The request's span
+
+`traceRequest({ activeSpan })` names the request's server span after the answer exists:
+`<METHOD> <route template>`, with `http.route` set to the template. A 5xx answer sets `error.type` to its
+status and the span's status to error; a 4xx answer leaves the status unset. Where no route matched, the
+name is the method alone. `activeSpan` returns the runtime's span, or nothing, and then nothing is
+written. It needs hono 4.8.0 or later for `hono/route`.
+
+```ts
+app.use('*', traceRequest({ activeSpan: () => tracing.getActiveSpan() }));
+```
+
 ## Why a binder rather than a ready middleware
 
 The schema and the log category are the package's, not the library's: the schema is what the transport

@@ -9,3 +9,4 @@ export { jsonApiNotFound, type NotFoundOptions } from './not-found.js';
 export { PermissionRefused } from './permission-refused.js';
 export { Unauthenticated } from './unauthenticated.js';
 export { createValidationHook } from './validation-hook.js';
+export { traceRequest, type RequestSpan, type TraceRequestOptions } from './trace-request.js';
