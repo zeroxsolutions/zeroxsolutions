@@ -81,11 +81,14 @@ function messagesOf(error: unknown): string[] {
  * Whether `error` is the guard of {@link versionedRootUpdate} or {@link versionedRootDelete} on `table` refusing a
  * root saved from a stale snapshot.
  *
- * SQLite names the first column, in declared order, that the guard's insert leaves NULL, so the message names the
- * table's first NOT NULL column without a default, which is the id only while nothing like that is declared before it.
+ * SQLite names the first column, in declared order, that the guard's insert leaves NULL. The insert names only the id,
+ * so that is the first NOT NULL column that has no default or is the id, which gets the guard's NULL whatever default
+ * it declares. The message names the id only while no other NOT NULL column without a default is declared before it.
  */
 export function isStaleRootWrite(error: unknown, table: VersionedTable): boolean {
-  const first = getTableConfig(table).columns.find((column) => column.notNull && column.default === undefined);
+  const first = getTableConfig(table).columns.find(
+    (column) => column.notNull && (column.default === undefined || column.name === table.id.name),
+  );
   if (!first) return false;
   const marker = 'NOT NULL constraint failed: ';
   const entry = `${getTableName(table)}.${first.name}`;

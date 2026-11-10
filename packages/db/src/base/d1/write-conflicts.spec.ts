@@ -43,6 +43,14 @@ const recordsTable = sqliteTable('records', {
   version: integer('version').notNull(),
 });
 
+const defaultedIdTable = sqliteTable('defaulted_ids', {
+  id: text('id')
+    .primaryKey()
+    .default(sql`'unset'`),
+  title: text('title').notNull(),
+  version: integer('version').notNull(),
+});
+
 const notesTable = sqliteTable('notes', {
   id: text('id').primaryKey(),
   noteKey: text('note_key').notNull(),
@@ -67,6 +75,7 @@ beforeEach(async () => {
       notesTable,
       pairsTable,
       recordsTable,
+      defaultedIdTable,
     }),
   )) {
     underlying.exec(statement);
@@ -156,6 +165,18 @@ describe('isStaleRootWrite on a later NOT NULL column', () => {
     const error = await failureOf([db.run(sql`insert into records (id, identifier, version) values ('r1', null, 1)`)]);
 
     expect(isStaleRootWrite(error, recordsTable)).toBe(false);
+  });
+});
+
+describe('isStaleRootWrite on an id with a SQL default', () => {
+  it('is recognised, because the guard names the id explicitly and the default does not apply', async () => {
+    underlying.exec("INSERT INTO defaulted_ids (id, title, version) VALUES ('d1', 'old', 1)");
+
+    const error = await failureOf(
+      versionedRootUpdate(db, defaultedIdTable, { id: 'd1', version: 9, set: { title: 'new' } }),
+    );
+
+    expect(isStaleRootWrite(error, defaultedIdTable)).toBe(true);
   });
 });
 
