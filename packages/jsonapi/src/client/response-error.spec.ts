@@ -22,13 +22,12 @@ describe('ResponseError', () => {
 
   it('survives a throw as itself, so a catch can narrow on it', () => {
     // `extends Error` only narrows under a modern target - down-levelled, the prototype chain is lost.
-    try {
+    const raise = (): never => {
       throw new ResponseError(404, null, null);
-    } catch (caught) {
-      expect(caught).toBeInstanceOf(ResponseError);
-      expect(caught).toBeInstanceOf(Error);
-      expect((caught as ResponseError).name).toBe('ResponseError');
-    }
+    };
+    expect(raise).toThrow(ResponseError);
+    expect(raise).toThrow(Error);
+    expect(raise).toThrow(expect.objectContaining({ name: 'ResponseError' }));
   });
 
   it('holds a null body, which is what a failing tier that emitted no document leaves', () => {
