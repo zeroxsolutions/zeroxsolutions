@@ -207,7 +207,9 @@ describe('whereOf', () => {
     });
 
     it('refuses a notBetween missing a bound, which is just the opposite comparison', () => {
-      expect(() => filterValueSchema.parse({ field: 'price', operator: 'notBetween', value: { from: 10 } })).toThrow();
+      expect(() => filterValueSchema.parse({ field: 'price', operator: 'notBetween', value: { from: 10 } })).toThrow(
+        expect.objectContaining({ issues: [expect.objectContaining({ path: ['value', 'to'] })] }),
+      );
     });
   });
 

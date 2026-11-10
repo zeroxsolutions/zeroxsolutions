@@ -130,7 +130,7 @@ describe('DrizzleD1UnitOfWork', () => {
         await repos.links.save('link-b', 'https://example.com/same'); // UNIQUE violation
         await repos.outbox.stage([new LinkCreated('link-a')]);
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('UNIQUE constraint failed: links.url');
 
     expect(underlying.prepare('SELECT id FROM links').all()).toEqual([]);
     expect(underlying.prepare('SELECT id FROM outbox').all()).toEqual([]);
