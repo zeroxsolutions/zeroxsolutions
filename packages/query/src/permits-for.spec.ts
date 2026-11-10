@@ -130,7 +130,7 @@ describe('a relationship filter', () => {
     expect(schema.parse({ 'filter[region]': 'region_7' }).filter).toEqual([
       { field: 'region', operator: 'equals', value: '7' },
     ]);
-    expect(() => schema.parse({ 'filter[region]': 'tag_7' })).toThrow();
+    expect(() => schema.parse({ 'filter[region]': 'tag_7' })).toThrow('"tag_7" is not a valid value for "region".');
   });
 
   it('throws at declaration on a name the resource does not relate', () => {
