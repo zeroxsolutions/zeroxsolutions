@@ -1,6 +1,7 @@
 import type { ClientMessage, RemoteTrack, ServerMessage } from '@zeroxsolutions/realtime';
 
 import { SignalingClient } from './signaling-client.js';
+import type { SignalingHandlers } from './types.js';
 
 /**
  * The half of the WebSocket API the adapter uses, refusing what a real socket refuses: `send` on a socket
@@ -84,13 +85,13 @@ describe('SignalingClient', () => {
   });
 
   it('opens a socket at the url it is given', () => {
-    new SignalingClient('wss://room/ws?token=t', { onMessage: vi.fn() });
+    new SignalingClient('wss://room/ws?token=t', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
 
     expect(sockets.map((socket) => socket.url)).toEqual(['wss://room/ws?token=t']);
   });
 
   it('sends a frame as JSON once the socket is open', () => {
-    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
     latest().open();
 
     client.send({ type: 'join' });
@@ -99,7 +100,7 @@ describe('SignalingClient', () => {
   });
 
   it('sends nothing while the socket is still connecting', () => {
-    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
 
     // A real socket throws InvalidStateError here, and the hook sends on paths that can race the handshake.
     expect(() => client.send({ type: 'join' })).not.toThrow();
@@ -107,7 +108,7 @@ describe('SignalingClient', () => {
   });
 
   it('sends nothing after the socket has closed', () => {
-    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
     latest().open();
     client.close();
 
@@ -116,7 +117,7 @@ describe('SignalingClient', () => {
   });
 
   it('keeps a frame the room would refuse off the wire, and says so', () => {
-    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
     latest().open();
 
     // The advertisement a client is handed, echoed back whole. `subscribedTrackSchema` is strict and the
@@ -129,7 +130,7 @@ describe('SignalingClient', () => {
   });
 
   it('reports what it did with every frame it was handed', () => {
-    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
 
     const beforeOpen = client.send({ type: 'join' });
     latest().open();
@@ -143,7 +144,7 @@ describe('SignalingClient', () => {
   });
 
   it('closes the underlying socket', () => {
-    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    const client = new SignalingClient('wss://room/ws', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
     latest().open();
 
     client.close();
@@ -152,7 +153,7 @@ describe('SignalingClient', () => {
   });
 
   it('hands a valid frame to the caller as a parsed message', () => {
-    const onMessage = vi.fn();
+    const onMessage = vi.fn<SignalingHandlers['onMessage']>();
     new SignalingClient('wss://room/ws', { onMessage });
 
     latest().deliver(JSON.stringify(roster));
@@ -161,7 +162,7 @@ describe('SignalingClient', () => {
   });
 
   it('drops a frame the wire contract does not recognize', () => {
-    const onMessage = vi.fn();
+    const onMessage = vi.fn<SignalingHandlers['onMessage']>();
     new SignalingClient('wss://room/ws', { onMessage });
 
     latest().deliver('not json');
@@ -173,7 +174,12 @@ describe('SignalingClient', () => {
   });
 
   it('reports the lifecycle events the caller subscribed to', () => {
-    const handlers = { onOpen: vi.fn(), onMessage: vi.fn(), onClose: vi.fn(), onError: vi.fn() };
+    const handlers = {
+      onOpen: vi.fn<NonNullable<SignalingHandlers['onOpen']>>(),
+      onMessage: vi.fn<SignalingHandlers['onMessage']>(),
+      onClose: vi.fn<NonNullable<SignalingHandlers['onClose']>>(),
+      onError: vi.fn<NonNullable<SignalingHandlers['onError']>>(),
+    };
     new SignalingClient('wss://room/ws', handlers);
 
     latest().open();
@@ -188,7 +194,7 @@ describe('SignalingClient', () => {
   });
 
   it('needs no lifecycle handler at all', () => {
-    new SignalingClient('wss://room/ws', { onMessage: vi.fn() });
+    new SignalingClient('wss://room/ws', { onMessage: vi.fn<SignalingHandlers['onMessage']>() });
 
     expect(() => {
       latest().open();

@@ -17,9 +17,8 @@ describe('pathSegment', () => {
 
   it("keeps the segment's type, so a typed path param takes it", () => {
     const id: TripId = 'trip_01h455vb4pex5vsknk084sn02q';
-    const segment: TripId = pathSegment(id);
-    // @ts-expect-error - a plain string is no trip id, before or after escaping
-    const word: TripId = pathSegment('new' as string);
-    void [segment, word];
+    expectTypeOf(pathSegment(id)).toEqualTypeOf<TripId>();
+    // a plain string is no trip id, before or after escaping
+    expectTypeOf(pathSegment('new' as string)).not.toExtend<TripId>();
   });
 });

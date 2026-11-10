@@ -86,8 +86,8 @@ describe('createDomainErrorResolver', () => {
 describe('defineErrorMap', () => {
   it('takes an entry only as errorEntry builds it, and an answer only with a code', () => {
     // @ts-expect-error - a tuple is not an entry
-    defineErrorMap([[ThingNotFound, { status: 404, title: 'Not Found', code: 'thing.not_found' }]]);
+    assertType(defineErrorMap([[ThingNotFound, { status: 404, title: 'Not Found', code: 'thing.not_found' }]]));
     // @ts-expect-error - an answer without a code publishes a failure a client cannot switch on
-    errorEntry(ThingNotFound, { status: 404, title: 'Not Found' });
+    assertType(errorEntry(ThingNotFound, { status: 404, title: 'Not Found' }));
   });
 });

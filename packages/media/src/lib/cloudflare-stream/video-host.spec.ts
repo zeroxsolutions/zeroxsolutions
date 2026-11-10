@@ -128,7 +128,7 @@ describe('the Cloudflare Stream video host', () => {
 
   it('calls the global fetch as a plain function when handed none, as workerd requires', async () => {
     // workerd refuses a fetch called with any receiver but the global scope: "Illegal invocation".
-    const fetcher = vi.fn(function (this: unknown) {
+    const fetcher = vi.fn<typeof fetch>(function (this: unknown) {
       if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
       return Promise.resolve(envelope({ uid: 'uid-1', uploadURL: 'https://upload.videodelivery.net/x' }));
     });

@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { QueryNotPermitted } from '@zeroxsolutions/query';
 import { JsonApiError, RequestConflict, RequestForbidden } from '@zeroxsolutions/response';
-import { createErrorHandler } from './error-handler.js';
+import { createErrorHandler, type ErrorHandlerOptions } from './error-handler.js';
 import { PermissionRefused } from './permission-refused.js';
 import { RequestInvalid } from './request-invalid.js';
 import { Unauthenticated } from './unauthenticated.js';
@@ -71,7 +71,10 @@ describe('createErrorHandler', () => {
   });
 
   it('answers a refused query 400, naming the parameter, before resolve sees it', () => {
-    const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
+    const resolve = vi.fn<NonNullable<ErrorHandlerOptions['resolve']>>(() => ({
+      status: 500,
+      errors: [{ code: 'mapped' }],
+    }));
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,
@@ -94,7 +97,10 @@ describe('createErrorHandler', () => {
   });
 
   it('answers a request document naming another type or id 409, naming the pointer, before resolve sees it', () => {
-    const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
+    const resolve = vi.fn<NonNullable<ErrorHandlerOptions['resolve']>>(() => ({
+      status: 500,
+      errors: [{ code: 'mapped' }],
+    }));
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,
@@ -118,7 +124,10 @@ describe('createErrorHandler', () => {
   });
 
   it('answers a request document asking an unsupported write 403, naming the pointer, before resolve sees it', () => {
-    const resolve = vi.fn(() => ({ status: 500, errors: [{ code: 'mapped' }] }));
+    const resolve = vi.fn<NonNullable<ErrorHandlerOptions['resolve']>>(() => ({
+      status: 500,
+      errors: [{ code: 'mapped' }],
+    }));
     const handler = createErrorHandler({
       namespace: 'test',
       category: CATEGORY,

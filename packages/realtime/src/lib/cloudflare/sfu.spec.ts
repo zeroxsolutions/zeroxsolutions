@@ -10,7 +10,7 @@ const realFetch = globalThis.fetch;
 
 /** Replace `fetch` with a stub answering `response` as JSON; `afterEach` puts the real one back. */
 function stubFetch(response: unknown, ok = true): Mock {
-  const fetchMock = vi.fn(
+  const fetchMock = vi.fn<typeof fetch>(
     async (): Promise<Response> =>
       new Response(JSON.stringify(response), {
         status: ok ? 200 : 502,

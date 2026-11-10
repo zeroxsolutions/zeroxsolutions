@@ -1,8 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["unicorn"],
+  "plugins": ["unicorn", "oxc", "import", "vitest"],
   "categories": {
-    "correctness": "off",
+    "correctness": "error",
   },
   "env": {
     "builtin": true,

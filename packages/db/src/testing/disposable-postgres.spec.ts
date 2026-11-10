@@ -112,7 +112,7 @@ describe('stopping the container', () => {
       await own.stop();
 
       const client = new Client({ connectionString: own.connectionString, connectionTimeoutMillis: 5_000 });
-      await expect(client.connect()).rejects.toThrow();
+      await expect(client.connect()).rejects.toThrow(expect.objectContaining({ code: 'ECONNREFUSED' }));
     },
     CONTAINER_TIMEOUT_MS,
   );

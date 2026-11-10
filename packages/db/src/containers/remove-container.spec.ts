@@ -21,7 +21,7 @@ describe('removeContainer', () => {
 
       await removeContainer(container);
 
-      await expect(inspect(container.getId())).rejects.toThrow();
+      await expect(inspect(container.getId())).rejects.toThrow('no such container');
     },
     CONTAINER_TIMEOUT_MS,
   );
@@ -32,7 +32,7 @@ describe('removeContainer', () => {
       const container = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
       await removeContainer(container);
 
-      await expect(removeContainer(container)).rejects.toThrow();
+      await expect(removeContainer(container)).rejects.toThrow('no such container');
     },
     CONTAINER_TIMEOUT_MS,
   );
