@@ -39,6 +39,6 @@ describe('pathOf', () => {
   it('takes every param the route declares', () => {
     const photo = paths.api.v1.posts[':postId'].photos[':photoId'];
     // @ts-expect-error - the photo route declares `photoId` as well, so a path without it does not compile
-    void ((): string => pathOf(photo, { param: { postId: 'post_1' } }));
+    assertType<() => string>(() => pathOf(photo, { param: { postId: 'post_1' } }));
   });
 });
