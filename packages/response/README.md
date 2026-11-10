@@ -157,7 +157,8 @@ an answer's optional members read what that class carries:
 - `meta` renders the error's own data a client acts on, in the member the standard gives it, rather than
   a `detail` a client would have to parse;
 - `source` names the request slot to blame;
-- `links` points at a page about the problem.
+- `links` points at a page about the problem;
+- `logged` returns, from the error, the fields its log line carries besides its own.
 
 The rendered error object carries the error's `message` as `detail`.
 
