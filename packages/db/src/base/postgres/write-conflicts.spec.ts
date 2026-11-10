@@ -142,6 +142,29 @@ describe('a cyclic cause chain', () => {
   });
 });
 
+describe('a constraint name longer than 63 bytes', () => {
+  const longName = `${'a'.repeat(62)}\u00e9tail`;
+  const wideTable = pgTable('wide', { id: text('id').primaryKey(), code: text('code') }, (t) => [
+    unique(longName).on(t.code),
+  ]);
+
+  it('is matched by the name cut at the last whole character within 63 bytes', () => {
+    const raised = Object.assign(new Error('duplicate'), { code: '23505', table: 'wide', constraint: 'a'.repeat(62) });
+
+    expect(isUniqueViolation(raised, wideTable, wideTable.code)).toBe(true);
+  });
+
+  it('is not matched by a name cut inside a character', () => {
+    const raised = Object.assign(new Error('duplicate'), {
+      code: '23505',
+      table: 'wide',
+      constraint: `${'a'.repeat(62)}\ufffd`,
+    });
+
+    expect(isUniqueViolation(raised, wideTable, wideTable.code)).toBe(false);
+  });
+});
+
 describe.each(drivers)('write conflicts over $name', ({ open, openRepeatableRead }) => {
   let db: PgExecutor;
 

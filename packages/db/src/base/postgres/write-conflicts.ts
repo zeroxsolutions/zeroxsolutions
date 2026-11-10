@@ -109,9 +109,13 @@ export function isSerializationFailure(error: unknown): boolean {
   return causesOf(error).some((cause) => fieldOf(cause, 'code') === '40001');
 }
 
-/** Postgres cuts an identifier to its first 63 bytes, so a constraint name longer than that is stored cut. */
+/** Postgres cuts an identifier to at most 63 bytes, at a character boundary, so a longer constraint name is stored cut. */
 function storedName(name: string): string {
-  return Buffer.from(name).subarray(0, 63).toString();
+  const bytes = new TextEncoder().encode(name);
+  if (bytes.length <= 63) return name;
+  let end = 63;
+  while (end > 0 && ((bytes[end] ?? 0) & 0b1100_0000) === 0b1000_0000) end--;
+  return new TextDecoder().decode(bytes.subarray(0, end));
 }
 
 /** The names Postgres gives the unique constraints and unique indexes of `table` that cover `column`. */
