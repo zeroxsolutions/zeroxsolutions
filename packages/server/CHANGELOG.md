@@ -1,3 +1,23 @@
+## 0.8.0 (2026-11-11)
+
+### 🚀 Features
+
+- ⚠️ **server:** move the hono handlers to a subpath ([fcada56](https://github.com/zeroxsolutions/zeroxsolutions/commit/fcada56))
+
+### ⚠️ Breaking Changes
+
+- **server:** move the hono handlers to a subpath ([fcada56](https://github.com/zeroxsolutions/zeroxsolutions/commit/fcada56))
+  the Hono handlers and their option types moved to @zeroxsolutions/server/hono.
+  - import { traceRequest, createErrorHandler, createEnvironment, jsonApiContentNegotiation, NEGOTIATION_RESPONSES, jsonApiNotFound, createValidationHook } from '@zeroxsolutions/server';
+  * import { traceRequest, createErrorHandler, createEnvironment, jsonApiContentNegotiation, NEGOTIATION_RESPONSES, jsonApiNotFound, createValidationHook } from '@zeroxsolutions/server/hono';
+  - import type { TraceRequestOptions, ErrorHandlerOptions, EnvironmentOptions, NotFoundOptions } from '@zeroxsolutions/server';
+  * import type { TraceRequestOptions, ErrorHandlerOptions, EnvironmentOptions, NotFoundOptions } from '@zeroxsolutions/server/hono';
+    PermissionRefused, Unauthenticated, SurfaceVocabulary and RequestSpan stay at the root, beside the new recordHttpServerSpan.
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.7.1 (2026-11-10)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.

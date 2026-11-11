@@ -1,3 +1,7 @@
+## 0.0.3 (2026-11-11)
+
+This was a version bump only for @zeroxsolutions/media to align it with other projects, there were no code changes.
+
 ## 0.0.2 (2026-10-20)
 
 ### 🚀 Features

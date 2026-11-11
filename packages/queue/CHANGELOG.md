@@ -1,3 +1,13 @@
+## 0.1.1 (2026-11-11)
+
+### 🚀 Features
+
+- **queue:** open a span for each message sent or processed ([fcca893](https://github.com/zeroxsolutions/zeroxsolutions/commit/fcca893))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.1.0 (2026-09-13)
 
 ### 🚀 Features

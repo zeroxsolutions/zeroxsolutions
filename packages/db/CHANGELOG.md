@@ -1,3 +1,7 @@
+## 10.7.1 (2026-11-11)
+
+This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
+
 ## 10.7.0 (2026-11-10)
 
 ### 🚀 Features

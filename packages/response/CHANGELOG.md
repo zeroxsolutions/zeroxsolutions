@@ -1,3 +1,13 @@
+## 0.14.9 (2026-11-11)
+
+### 🚀 Features
+
+- **response:** carry a declared meta on each resource object ([3b8722a](https://github.com/zeroxsolutions/zeroxsolutions/commit/3b8722a))
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.14.8 (2026-11-10)
 
 ### 🚀 Features

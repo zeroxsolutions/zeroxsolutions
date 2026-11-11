@@ -1,3 +1,19 @@
+## 0.15.0 (2026-11-11)
+
+### 🚀 Features
+
+- ⚠️ **jsonapi:** keep each resource meta on the model a client reads ([0a14f18](https://github.com/zeroxsolutions/zeroxsolutions/commit/0a14f18))
+
+### ⚠️ Breaking Changes
+
+- **jsonapi:** keep each resource meta on the model a client reads ([0a14f18](https://github.com/zeroxsolutions/zeroxsolutions/commit/0a14f18))
+  readResource and readCollection infer from the document; a caller passing an explicit <A> passes the document type instead:
+  `readResource<Game>(doc)` becomes `readResource<ResourceDocument<Game>>(doc)`, and `readCollection<Game>(doc)` becomes `readCollection<CollectionDocument<Game>>(doc)`.
+
+### ❤️ Thank You
+
+- luongvantuit
+
 ## 0.14.2 (2026-11-10)
 
 ### 🚀 Features
