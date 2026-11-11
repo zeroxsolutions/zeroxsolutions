@@ -3,7 +3,7 @@ import type { NotFoundHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { METHOD_NAME_ALL } from 'hono/router';
 import { TrieRouter } from 'hono/router/trie-router';
-import type { SurfaceVocabulary } from './surface-vocabulary.js';
+import type { SurfaceVocabulary } from '../surface-vocabulary.js';
 
 /** What {@link jsonApiNotFound} is told about the surface it answers for. */
 export interface NotFoundOptions extends SurfaceVocabulary {

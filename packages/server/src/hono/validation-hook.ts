@@ -2,7 +2,7 @@ import type { Hook } from '@hono/zod-openapi';
 import type { Env } from 'hono';
 import { BASE_ERROR_CODES, type ErrorObject } from '@zeroxsolutions/response';
 import { RequestInvalid } from './request-invalid.js';
-import type { SurfaceVocabulary } from './surface-vocabulary.js';
+import type { SurfaceVocabulary } from '../surface-vocabulary.js';
 
 /** The validator target a rejected parse came from, as `@hono/zod-validator` names it. */
 type ValidationTarget = 'json' | 'form' | 'query' | 'header' | 'param' | 'cookie';

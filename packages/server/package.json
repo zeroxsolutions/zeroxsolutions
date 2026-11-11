@@ -4,7 +4,7 @@
   "private": false,
   "type": "module",
   "sideEffects": false,
-  "description": "Every Hono handler the ZeroXSolutions house ships: the environment gate bound to a worker's own bindings schema, the central onError, the OpenAPIHono defaultHook and the JSON:API content-negotiation middleware - kept out of the packages that decide what they do, so those carry no framework peer.",
+  "description": "What the ZeroXSolutions house holds on any stack - the guards' errors, the surface vocabulary and the HTTP server span rule - and, under @zeroxsolutions/server/hono, every Hono handler it ships: the environment gate bound to a worker's own bindings schema, the central onError, the OpenAPIHono defaultHook and the JSON:API content-negotiation middleware - kept out of the packages that decide what they do, so those carry no framework peer.",
   "files": [
     "dist",
     "README.md",
@@ -17,6 +17,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./hono": {
+      "types": "./dist/hono/index.d.ts",
+      "import": "./dist/hono/index.js",
+      "default": "./dist/hono/index.js"
     }
   },
   "dependencies": {

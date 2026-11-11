@@ -14,10 +14,10 @@ import {
   type ErrorObject,
   type ResolvedError,
 } from '@zeroxsolutions/response';
-import { PermissionRefused } from './permission-refused.js';
+import { PermissionRefused } from '../permission-refused.js';
 import { RequestInvalid } from './request-invalid.js';
-import type { SurfaceVocabulary } from './surface-vocabulary.js';
-import { Unauthenticated } from './unauthenticated.js';
+import type { SurfaceVocabulary } from '../surface-vocabulary.js';
+import { Unauthenticated } from '../unauthenticated.js';
 
 // The `code` and `title` each HTTP status is answered with, from the first entry the base registry gives it.
 const META_BY_STATUS = new Map<number, { code: string; title: string }>();
