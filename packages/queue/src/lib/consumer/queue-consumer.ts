@@ -1,3 +1,4 @@
+import { recordMessageProcessSpan, type EnterSpan, type MessagingTarget } from '../tracing/message-span.js';
 import type { IQueueDecoder, IQueueHandler, QueueDecoding, QueueMessage } from './port.js';
 
 /**
@@ -6,11 +7,15 @@ import type { IQueueDecoder, IQueueHandler, QueueDecoding, QueueMessage } from '
  *
  * A message that fails is settled on its own rather than failing the batch, so the messages behind it
  * are still handled. Messages are handled one at a time, in batch order.
+ *
+ * Given `tracing`, each message is settled inside a `process <queue>` span of its own carrying the
+ * message's id, marked Error when the message is retried. Without it, no span is opened.
  */
 export class QueueConsumer<Body> {
   constructor(
     private readonly decoder: IQueueDecoder<Body>,
     private readonly handler: IQueueHandler<Body>,
+    private readonly tracing?: { readonly target: MessagingTarget; readonly enterSpan: EnterSpan },
   ) {}
 
   /**
@@ -19,27 +24,43 @@ export class QueueConsumer<Body> {
    */
   async consume(messages: readonly QueueMessage[]): Promise<void> {
     for (const message of messages) {
-      let decoding: QueueDecoding<Body>;
-      try {
-        decoding = this.decoder.decode(message.body);
-      } catch (error) {
-        message.retry();
-        this.handler.failed(message, { stage: 'decoding', error });
+      if (this.tracing === undefined) {
+        await this.settle(message, () => undefined);
         continue;
       }
-      if (decoding.outcome !== 'decoded') {
-        message.ack();
-        this.handler.rejected(message, decoding);
-        continue;
-      }
-      try {
-        await this.handler.handle(decoding.body, message);
-      } catch (error) {
-        message.retry();
-        this.handler.failed(message, { stage: 'handling', body: decoding.body, error });
-        continue;
-      }
-      message.ack();
+      const { target, enterSpan } = this.tracing;
+      await enterSpan(`process ${target.queue}`, (span) =>
+        this.settle(message, (error?: unknown) => recordMessageProcessSpan(span, target, message.id, error)),
+      );
     }
+  }
+
+  /** `settled` runs after the ack or retry and before the hook, so a throwing hook leaves the span written. */
+  private async settle(message: QueueMessage, settled: (error?: unknown) => void): Promise<void> {
+    let decoding: QueueDecoding<Body>;
+    try {
+      decoding = this.decoder.decode(message.body);
+    } catch (error) {
+      message.retry();
+      settled(error);
+      this.handler.failed(message, { stage: 'decoding', error });
+      return;
+    }
+    if (decoding.outcome !== 'decoded') {
+      message.ack();
+      settled();
+      this.handler.rejected(message, decoding);
+      return;
+    }
+    try {
+      await this.handler.handle(decoding.body, message);
+    } catch (error) {
+      message.retry();
+      settled(error);
+      this.handler.failed(message, { stage: 'handling', body: decoding.body, error });
+      return;
+    }
+    message.ack();
+    settled();
   }
 }

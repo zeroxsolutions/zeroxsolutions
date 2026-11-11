@@ -1,3 +1,4 @@
+import type { EnterSpan, MessageSpan } from '../tracing/message-span.js';
 import type {
   IQueueDecoder,
   IQueueHandler,
@@ -63,6 +64,29 @@ class RecordingHandler implements IQueueHandler<string> {
     this.failures.push({ id: message.id, failure });
   }
 }
+
+interface RecordedSpan {
+  name: string;
+  attributes: Record<string, string | number | boolean>;
+  status: { code: 'error' } | undefined;
+}
+
+/** An `enterSpan` that keeps each span it opened, in the order it opened them. */
+function recordingTracer(): { enterSpan: EnterSpan; spans: RecordedSpan[] } {
+  const spans: RecordedSpan[] = [];
+  const enterSpan: EnterSpan = (name, callback) => {
+    const recorded: RecordedSpan = { name, attributes: {}, status: undefined };
+    spans.push(recorded);
+    const span: MessageSpan = {
+      setAttribute: (key, value) => (recorded.attributes[key] = value),
+      setStatus: (status) => (recorded.status = status),
+    };
+    return callback(span);
+  };
+  return { enterSpan, spans };
+}
+
+const target = { system: 'cloudflare_queues', queue: 'translation' };
 
 describe('QueueConsumer', () => {
   it('acks a message once its handler resolves', async () => {
@@ -182,5 +206,79 @@ describe('QueueConsumer', () => {
     releaseFirst();
     await consuming;
     expect(events).toEqual(['start:first', 'end:first', 'start:second', 'end:second']);
+  });
+
+  describe('with tracing', () => {
+    it('opens one process <queue> span per message, carrying its id', async () => {
+      const { enterSpan, spans } = recordingTracer();
+
+      await new QueueConsumer(textDecoder, new RecordingHandler(), { target, enterSpan }).consume([
+        new FakeMessage('m1', { text: 'hello' }),
+        new FakeMessage('m2', { text: 'again' }),
+      ]);
+
+      expect(spans.map((span) => [span.name, span.attributes['messaging.message.id']])).toEqual([
+        ['process translation', 'm1'],
+        ['process translation', 'm2'],
+      ]);
+      expect(spans[0]?.attributes).toEqual({
+        'messaging.system.name': 'cloudflare_queues',
+        'messaging.operation.name': 'process',
+        'messaging.operation.type': 'process',
+        'messaging.destination.name': 'translation',
+        'messaging.message.id': 'm1',
+      });
+      expect(spans[0]?.status).toBeUndefined();
+    });
+
+    it('marks a retried message as an error with the class of what it threw', async () => {
+      const { enterSpan, spans } = recordingTracer();
+      const handler = new RecordingHandler();
+      handler.handle = async (): Promise<void> => {
+        throw new TypeError('handler broke');
+      };
+      const message = new FakeMessage('m1', { text: 'hello' });
+
+      await new QueueConsumer(textDecoder, handler, { target, enterSpan }).consume([message]);
+
+      expect(message.settlement).toBe('retry');
+      expect(spans[0]).toMatchObject({ status: { code: 'error' }, attributes: { 'error.type': 'TypeError' } });
+    });
+
+    it('marks a message whose decoder threw as an error', async () => {
+      const { enterSpan, spans } = recordingTracer();
+
+      await new QueueConsumer(textDecoder, new RecordingHandler(), { target, enterSpan }).consume([
+        new FakeMessage('m1', 'explode'),
+      ]);
+
+      expect(spans[0]).toMatchObject({ status: { code: 'error' }, attributes: { 'error.type': 'Error' } });
+    });
+
+    it('leaves a rejected message span unset and acks it', async () => {
+      const { enterSpan, spans } = recordingTracer();
+      const message = new FakeMessage('m1', { text: 42 });
+
+      await new QueueConsumer(textDecoder, new RecordingHandler(), { target, enterSpan }).consume([message]);
+
+      expect(message.settlement).toBe('ack');
+      expect(spans[0]?.status).toBeUndefined();
+      expect(spans[0]?.attributes).not.toHaveProperty('error.type');
+    });
+
+    it('marks the span before a throwing hook rejects consume', async () => {
+      const { enterSpan, spans } = recordingTracer();
+      const handler = new RecordingHandler();
+      handler.failed = (): void => {
+        throw new Error('logger broke');
+      };
+      const message = new FakeMessage('m1', { text: 'fail' });
+
+      await expect(new QueueConsumer(textDecoder, handler, { target, enterSpan }).consume([message])).rejects.toThrow(
+        'logger broke',
+      );
+      expect(message.settlement).toBe('retry');
+      expect(spans[0]?.status).toEqual({ code: 'error' });
+    });
   });
 });
