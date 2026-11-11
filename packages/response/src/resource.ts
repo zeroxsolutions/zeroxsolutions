@@ -40,17 +40,34 @@ interface ResourceNode<T, R, I extends string> {
  * The single-resource document a resource answers: its attributes, its id and its linkage. A conditional, so a route's
  * emitted declaration spells the resolved document and never the relationship graph `R`.
  */
-export type ResourceDocumentOf<A extends ZodObject, T, R, I extends string> = R extends unknown
-  ? ResourceDocument<output<A>, I, LinkagesOf<ResourceNode<T, R, I>>>
+export type ResourceDocumentOf<A extends ZodObject, T, R, I extends string, O = never> = R extends unknown
+  ? ResourceDocument<output<A>, I, LinkagesOf<ResourceNode<T, R, I>>, O>
   : never;
 
-/** The collection document a resource answers, with the `meta` and `links` a route declared. */
-export type CollectionDocumentOf<A extends ZodObject, T, R, I extends string, M = never, L = never> = R extends unknown
-  ? CollectionDocument<output<A>, M, L, I, LinkagesOf<ResourceNode<T, R, I>>>
-  : never;
+/**
+ * The collection document a resource answers, with the `meta` and `links` a route declared and the `meta` (`O`) each
+ * of its resource objects carries.
+ */
+export type CollectionDocumentOf<
+  A extends ZodObject,
+  T,
+  R,
+  I extends string,
+  M = never,
+  L = never,
+  O = never,
+> = R extends unknown ? CollectionDocument<output<A>, M, L, I, LinkagesOf<ResourceNode<T, R, I>>, O> : never;
+
+/** The `meta` each resource object of a type carries, read off the row it is serialized from. */
+export interface ResourceMeta<I extends string, M extends Record<string, unknown>> {
+  /** What the documents advertise and parse the member against. */
+  readonly schema: ZodType<M>;
+  /** Called once per resource object, primary or included; a linkage pointing at the type carries no meta. */
+  readonly of: (row: Row<I>) => M;
+}
 
 /** Per-entity overrides for a resource declaration. */
-export interface ResourceOptions<R, I extends string = string> {
+export interface ResourceOptions<R, I extends string = string, M extends Record<string, unknown> = never> {
   /** Relationships this resource declares, keyed by the member name they take in `relationships`. */
   relationships?: R;
   /**
@@ -59,6 +76,8 @@ export interface ResourceOptions<R, I extends string = string> {
    * it was sent. Omitted, the id is any text.
    */
   id?: ZodType<I, I>;
+  /** The meta every resource object of this type carries, read off its row. */
+  meta?: ResourceMeta<I, M>;
 }
 
 /**
@@ -70,7 +89,8 @@ export interface ResourceOptions<R, I extends string = string> {
  * and the graph is only walkable once every module has evaluated.
  *
  * `C` is the context its loaders are called with, inferred from the relationships it declares and from
- * the resources they point at, so every resource in one document's graph loads under one context.
+ * the resources they point at, so every resource in one document's graph loads under one context. `O` is the `meta`
+ * each of its resource objects carries, `never` where it declares none.
  */
 export interface JsonApiResource<
   A extends ZodObject,
@@ -79,6 +99,7 @@ export interface JsonApiResource<
   /* eslint-disable-next-line @typescript-eslint/no-explicit-any -- R and C are independent parameters here; never/unknown fail to satisfy RelatedResource<C> for an unresolved C. */
   R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, RelationshipDef<C>>>,
   I extends string = string,
+  O = never,
 > extends RelatedResource<C> {
   readonly type: T;
   readonly attributes: A;
@@ -86,9 +107,9 @@ export interface JsonApiResource<
   /** The id as the wire carries it: the declared one, or any text. */
   readonly id: ZodType<I, I>;
   /** The single-resource document schema - `{ data, included?, links?, meta?, jsonapi? }`. */
-  readonly document: ZodType<ResourceDocumentOf<A, T, R, I>>;
+  readonly document: ZodType<ResourceDocumentOf<A, T, R, I, O>>;
   /** The collection document schema - the same members with `data` an array. */
-  readonly collectionDocument: ZodType<CollectionDocumentOf<A, T, R, I>>;
+  readonly collectionDocument: ZodType<CollectionDocumentOf<A, T, R, I, never, never, O>>;
   /**
    * Serializes one row into a single-resource document.
    *
@@ -100,7 +121,7 @@ export interface JsonApiResource<
     row: Row<I>,
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
-  ): Promise<ResourceDocumentOf<A, T, R, I>>;
+  ): Promise<ResourceDocumentOf<A, T, R, I, O>>;
   /**
    * Serializes rows into a collection document, merging in pagination `links` and `meta`.
    *
@@ -113,7 +134,7 @@ export interface JsonApiResource<
     extras?: X & Record<Exclude<keyof X, keyof CollectionExtras>, never>,
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
-  ): Promise<CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>>>;
+  ): Promise<CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>, O>>;
 }
 
 /**
@@ -210,7 +231,12 @@ export function jsonApiResource<
   const R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, never>>,
   C = ContextOfRelationships<R>,
   const I extends string = string,
->(type: T, attributes: A & FieldNamespace<A, R>, options: ResourceOptions<R, I> = {}): JsonApiResource<A, C, T, R, I> {
+  M extends Record<string, unknown> = never,
+>(
+  type: T,
+  attributes: A & FieldNamespace<A, R>,
+  options: ResourceOptions<R, I, M> = {},
+): JsonApiResource<A, C, T, R, I, M> {
   // Safe: when `relationships` is omitted, R is inferred as its own empty-relationships default above,
   // which `{}` already satisfies.
   const relationships = (options.relationships ?? {}) as R;
@@ -220,24 +246,28 @@ export function jsonApiResource<
   const serializers = new Map<string, ResourceSerializer>();
   // Safe: omitted, `I` is its `string` default, which any text satisfies.
   const id = (options.id ?? z.string()) as ZodType<I, I>;
+  // Safe: a serializer is handed only rows of this type, whose id `assertRowId` has already checked.
+  const meta = options.meta?.of as ((row: Row) => M) | undefined;
   let object: ZodType | undefined;
-  let one: ZodType<ResourceDocumentOf<A, T, R, I>> | undefined;
-  let many: ZodType<CollectionDocumentOf<A, T, R, I>> | undefined;
+  let one: ZodType<ResourceDocumentOf<A, T, R, I, M>> | undefined;
+  let many: ZodType<CollectionDocumentOf<A, T, R, I, never, never, M>> | undefined;
 
-  const resource: JsonApiResource<A, C, T, R, I> = {
+  const resource: JsonApiResource<A, C, T, R, I, M> = {
     type,
     attributes,
     relationships,
     id,
     get resourceObject(): ZodType {
-      return (object ??= resourceObjectSchema(type, attributes, relationships, id));
+      return (object ??= resourceObjectSchema(type, attributes, relationships, id, options.meta?.schema));
     },
-    get document(): ZodType<ResourceDocumentOf<A, T, R, I>> {
+    get document(): ZodType<ResourceDocumentOf<A, T, R, I, M>> {
       // The schema is assembled through thunks, so nothing static carries the document; the declaration is its type.
-      return (one ??= resourceDocumentSchema(resource) as unknown as ZodType<ResourceDocumentOf<A, T, R, I>>);
+      return (one ??= resourceDocumentSchema(resource) as unknown as ZodType<ResourceDocumentOf<A, T, R, I, M>>);
     },
-    get collectionDocument(): ZodType<CollectionDocumentOf<A, T, R, I>> {
-      return (many ??= collectionDocumentSchema(resource) as unknown as ZodType<CollectionDocumentOf<A, T, R, I>>);
+    get collectionDocument(): ZodType<CollectionDocumentOf<A, T, R, I, never, never, M>> {
+      return (many ??= collectionDocumentSchema(resource) as unknown as ZodType<
+        CollectionDocumentOf<A, T, R, I, never, never, M>
+      >);
     },
     serializerFor(requested?: RequestedDocumentShape, loaded?: LoadedRows): ResourceSerializer {
       const key = shapeKey(requested);
@@ -262,7 +292,7 @@ export function jsonApiResource<
           ),
         ]),
       );
-      const serializer = createSerializer(type, { projection, relators }, requested);
+      const serializer = createSerializer(type, { projection, relators }, requested, meta);
       // A serializer holding one document's loaded rows would answer the next request with them.
       if (loaded === undefined && serializers.size < MAX_KEPT_SERIALIZERS) serializers.set(key, serializer);
       return serializer;
@@ -271,12 +301,12 @@ export function jsonApiResource<
       row: Row<I>,
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
-    ): Promise<ResourceDocumentOf<A, T, R, I>> {
+    ): Promise<ResourceDocumentOf<A, T, R, I, M>> {
       assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, [row], requested, loadContext(context));
       // ts-japi hands back an untyped object; the declared attributes are this resource's own schema.
       return serializeResource(resource.serializerFor(requested, loaded), row, loaded) as unknown as Promise<
-        ResourceDocumentOf<A, T, R, I>
+        ResourceDocumentOf<A, T, R, I, M>
       >;
     },
     async serializeMany<X extends CollectionExtras = Record<never, never>>(
@@ -284,11 +314,11 @@ export function jsonApiResource<
       extras?: X & Record<Exclude<keyof X, keyof CollectionExtras>, never>,
       requested?: RequestedDocumentShape,
       ...context: LoadContextArguments<C>
-    ): Promise<CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>>> {
+    ): Promise<CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>, M>> {
       for (const row of rows) assertRowId(type, row);
       const loaded = await loadIncludedRows(resource, rows, requested, loadContext(context));
       return serializeCollection(resource.serializerFor(requested, loaded), rows, extras, loaded) as unknown as Promise<
-        CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>>
+        CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>, M>
       >;
     },
   };

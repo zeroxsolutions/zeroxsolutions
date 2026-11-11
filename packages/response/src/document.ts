@@ -23,11 +23,15 @@ export interface Relationship {
   meta?: Meta;
 }
 
+/** A resource object's `meta`: required and typed where its resource declared one, else the standard's free-form one. */
+type ResourceObjectMeta<O> = [O] extends [never] ? { meta?: Meta } : { meta: O };
+
 /**
- * A resource object, with `attributes` carrying the declared attribute type, `id` the declared id type, and
- * `relationships` each declared relationship's linkage.
+ * A resource object, with `attributes` carrying the declared attribute type, `id` the declared id type,
+ * `relationships` each declared relationship's linkage, and `meta` the meta its resource declared (`O`, `never` where
+ * it declared none).
  */
-export interface ResourceObject<A, I extends string = string, L = Record<string, Relationship>> {
+export type ResourceObject<A, I extends string = string, L = Record<string, Relationship>, O = never> = {
   type: string;
   id: I;
   // Required here though {@link resourceObjectSchema} parses it absent: every document THIS house
@@ -35,20 +39,23 @@ export interface ResourceObject<A, I extends string = string, L = Record<string,
   attributes: A;
   relationships?: L;
   links?: ResourceLinks;
-  meta?: Meta;
-}
+} & ResourceObjectMeta<O>;
 
 /**
  * A single-resource document. `included` holds other resource types, so its attributes stay unknown; each object is
  * parsed against its own type's declared id.
  */
-export interface ResourceDocument<A, I extends string = string, L = Record<string, Relationship>> {
-  data: ResourceObject<A, I, L>;
+// An intersection, not an interface: tsc relates two instantiations of an interface by the variance it measured for
+// `O`, which reads a declared meta against the undeclared `never` and refuses this document where a
+// `ResourceDocument<A>` is asked for.
+export type ResourceDocument<A, I extends string = string, L = Record<string, Relationship>, O = never> = {
+  data: ResourceObject<A, I, L, O>;
+} & {
   included?: ResourceObject<unknown>[];
   links?: TopLevelLinks;
   meta?: Meta;
   jsonapi?: JsonApiObject;
-}
+};
 
 /**
  * One top-level member of a collection document. A route that declared it sends it every time, so it is
@@ -61,10 +68,18 @@ type CollectionMember<K extends 'links' | 'meta', Declared, Loose> = [Declared] 
 /**
  * A collection document - the same members with `data` an array and paginated `links`.
  *
- * `M` and `L` are the `meta` and `links` a route declared, `never` where it declared none.
+ * `M` and `L` are the `meta` and `links` a route declared, `never` where it declared none; `O` is the `meta` each
+ * resource object carries, `never` where its resource declared none.
  */
-export type CollectionDocument<A, M = never, L = never, I extends string = string, R = Record<string, Relationship>> = {
-  data: ResourceObject<A, I, R>[];
+export type CollectionDocument<
+  A,
+  M = never,
+  L = never,
+  I extends string = string,
+  R = Record<string, Relationship>,
+  O = never,
+> = {
+  data: ResourceObject<A, I, R, O>[];
   included?: ResourceObject<unknown>[];
   jsonapi?: JsonApiObject;
 } & CollectionMember<'links', L, PaginationLinks> &
@@ -82,12 +97,14 @@ export type CollectionDocumentFor<
   X,
   I extends string = string,
   R = Record<string, Relationship>,
+  O = never,
 > = CollectionDocument<
   A,
   [X] extends [{ meta: infer M }] ? M : never,
   [X] extends [{ links: infer L }] ? L : never,
   I,
-  R
+  R,
+  O
 >;
 
 /**
@@ -95,12 +112,16 @@ export type CollectionDocumentFor<
  *
  * `attributes` parses as absent here, unlike {@link ResourceObject}'s own required member: this schema
  * also validates a document read off another server, which may publish a resource with none.
+ *
+ * @param meta - the `meta` every object of this type carries, required as declared; omitted, it is the standard's
+ *   optional, free-form member
  */
 export function resourceObjectSchema<C>(
   type: string,
   attributes: ZodObject,
   relationships: Readonly<Record<string, RelationshipDef<C>>> = {},
   id: ZodType<string, string> = z.string(),
+  meta?: ZodType,
 ): ZodType {
   const linkage = relationshipsSchema(relationships);
   return z.object({
@@ -109,7 +130,7 @@ export function resourceObjectSchema<C>(
     attributes: attributes.optional(),
     ...(linkage ? { relationships: linkage.optional() } : {}),
     links: resourceLinksSchema.optional(),
-    meta: metaSchema.optional(),
+    meta: meta ?? metaSchema.optional(),
   });
 }
 

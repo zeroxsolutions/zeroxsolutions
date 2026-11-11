@@ -82,6 +82,26 @@ stopped publishing, with both halves compiling and both suites green.
 const { fields, include } = declaredDocumentShape(classes); // feeds `@zeroxsolutions/query`'s permits
 ```
 
+## A resource's meta
+
+A resource declares the `meta` each of its resource objects carries with `meta`: the schema the documents
+advertise, and how to read it off a row. A collection read hands a writer each item's concurrency version this way,
+in the item itself rather than in a column the attributes would have to publish.
+
+```ts
+export const games = jsonApiResource('games', gameAttributesSchema, {
+  meta: { schema: z.object({ version: z.int() }), of: (row) => ({ version: row.version as number }) },
+});
+
+const doc = await games.serializeMany(rows); // doc.data[i].meta is { version: number }
+```
+
+Every object of the type carries it, primary or under `included`, and a sparse fieldset does not drop it, since the
+standard's fieldsets name fields and `meta` is none. The schema makes the member required and typed in `document`,
+`collectionDocument` and the `okResponse` and `listResponse` built from them, so a route advertises the meta its
+handler sends. A linkage pointing at the type carries no meta: its related row may be only the id its parent held. A
+resource that declares no `meta` publishes none, and its documents keep the standard's optional, free-form member.
+
 ## A relationship another service holds
 
 Where the related rows are not on the row this handler loaded, the relationship declares how to load

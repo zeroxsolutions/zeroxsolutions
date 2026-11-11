@@ -73,6 +73,7 @@ export {
   type CollectionDocumentOf,
   type JsonApiResource,
   type ResourceDocumentOf,
+  type ResourceMeta,
   type ResourceOptions,
 } from './resource.js';
 export type { CollectionExtras, LoadedRows, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
