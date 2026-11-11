@@ -1,4 +1,6 @@
-import { readCollection, readRelated, readResource } from './read-document.js';
+import { jsonApiResource } from '@zeroxsolutions/response';
+import { z } from 'zod';
+import { readCollection, readRelated, readResource, type ResourceOf } from './read-document.js';
 
 const subject = { type: 'subjects', id: 'subj_1', attributes: { name: 'Maths', gradeLevels: [6] } };
 
@@ -74,5 +76,29 @@ describe('readRelated', () => {
 
   it('answers null for a name the resource declares no relationship under', () => {
     expect(readRelated(readResource(classDocument), 'teacher', 'teachers')).toBeNull();
+  });
+});
+
+describe('the meta a resource declares for each of its objects', () => {
+  const versioned = jsonApiResource('games', z.object({ title: z.string() }), {
+    meta: { schema: z.object({ version: z.int() }), of: (row) => ({ version: row['version'] as number }) },
+  });
+  const plain = jsonApiResource('games', z.object({ title: z.string() }));
+  const game = { type: 'games', id: 'g1', attributes: { title: 'A' }, meta: { version: 3 } };
+
+  it('keeps each item meta on the model it reads', () => {
+    const read = readCollection(versioned.collectionDocument.parse({ data: [game] }));
+    expect(read.data[0].meta).toEqual({ version: 3 });
+    expectTypeOf(read.data[0].meta).toEqualTypeOf<{ version: number }>();
+  });
+
+  it('keeps a single resource meta', () => {
+    const read = readResource(versioned.document.parse({ data: game }));
+    expect(read.meta).toEqual({ version: 3 });
+    expectTypeOf(read.meta).toEqualTypeOf<{ version: number }>();
+  });
+
+  it('adds no meta member to the type of a resource that declares none', () => {
+    expectTypeOf<ResourceOf<typeof plain.document._output>>().not.toHaveProperty('meta');
   });
 });

@@ -112,6 +112,21 @@ so a pointer the map does not hold, `/data/attributes` among them, is drawn abov
 Only `data` is flattened. `links` and `meta` keep the names the standard gives them, and `meta` stays
 free-form - the standard puts no member in it, so a row count there is one surface's own convention.
 
+A resource's own `meta` stays on its model. Where the route's resource declares one (`jsonApiResource`'s `meta`
+option), `ResourceOf` and `CollectionOf` type it, so a writer reads each item's version off the list it already
+holds:
+
+```ts
+// games declares meta: { schema: z.object({ version: z.int() }), of: (row) => ({ version: row.version as number }) }
+const { data } = readCollection(games.collectionDocument.parse(await res.json()));
+data[0].meta.version; // number
+```
+
+The type comes off the document handed in, so a body typed `any` (`res.json()` unparsed) reads as items with no
+`meta`; parse it against the resource's document, or read it through a route-typed client.
+
+A resource that declares none gets no `meta` member in its model's type.
+
 Negotiation raises `JsonApiError` from `@zeroxsolutions/response`, so the refusal renders
 through the same central `onError` as every other failure rather than a shape of its own. It names the
 offending header in `source` and, in `detail`, what the surface reads or answers in - never the value the
