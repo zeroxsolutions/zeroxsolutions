@@ -77,6 +77,33 @@ function narrowRelators(
   return Object.fromEntries(Object.entries(relators).filter(([name]) => permitted.has(name)));
 }
 
+/** Reads the `meta` one resource object carries off the row it is serialized from. */
+export type ResourceMetaOf = (row: Row) => Record<string, unknown>;
+
+/**
+ * A serializer that puts a `meta` on each resource object it builds, primary or included, and none on a linkage.
+ *
+ * Not ts-japi 1.12.3's own `metaizers.resource`: that one also runs for every linkage pointing at the type, on a
+ * related row that may be only the id its parent carried, so it would change the documents of resources that declare
+ * no meta.
+ */
+class MetaSerializer extends Serializer<Row> {
+  readonly #meta: ResourceMetaOf;
+
+  constructor(type: string, options: SerializerConfig, meta: ResourceMetaOf) {
+    super(type, options);
+    this.#meta = meta;
+  }
+
+  override async createResource(
+    ...args: Parameters<Serializer<Row>['createResource']>
+  ): ReturnType<Serializer<Row>['createResource']> {
+    const resource = await super.createResource(...args);
+    resource.meta = this.#meta(args[0]);
+    return resource;
+  }
+}
+
 /**
  * A ts-japi serializer for a resource `type`, narrowed to the request's sparse fieldset and traversing
  * the relationship paths it asked to include - both halves of a resource's fields, since the standard
@@ -85,16 +112,19 @@ function narrowRelators(
  * The shape is applied by CONSTRUCTING the serializer, never by handing options to `serialize()`: in
  * ts-japi 1.12.3 a narrower projection passed there leaves the constructed one in force and narrows
  * nothing.
+ *
+ * @param meta - reads each resource object's `meta` off its row; omitted, a resource object carries none
  */
 export function createSerializer(
   type: string,
   options?: SerializerConfig,
   requested?: RequestedDocumentShape,
+  meta?: ResourceMetaOf,
 ): ResourceSerializer {
   const fields = requested?.fields?.[type];
   const include = requested?.include;
 
-  return new Serializer<Row>(type, {
+  const shaped: SerializerConfig = {
     ...options,
     ...(include === undefined ? {} : { include: [...include] }),
     ...(fields === undefined
@@ -105,7 +135,8 @@ export function createSerializer(
           ),
           relators: narrowRelators(options?.relators, new Set(fields)),
         }),
-  });
+  };
+  return meta === undefined ? new Serializer<Row>(type, shaped) : new MetaSerializer(type, shaped, meta);
 }
 
 /** Request-derived top-level members merged into a collection document. */

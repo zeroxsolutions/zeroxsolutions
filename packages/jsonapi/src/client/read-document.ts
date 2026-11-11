@@ -1,25 +1,35 @@
 import type { CollectionDocument, Meta, PaginationLinks, ResourceDocument } from '@zeroxsolutions/response';
 import { deserializeDocument } from './deserialize.js';
 
-/** One resource as a client holds it - the attributes, with the resource's own `id` and `type` beside them. */
-export type Resource<A> = A & { id: string; type: string };
+/**
+ * One resource as a client holds it - the attributes, with the resource's own `id` and `type` beside them, and the
+ * `meta` its route declares (`M`), present exactly where the route declares one.
+ */
+export type Resource<A, M = never> = A & { id: string; type: string } & ([M] extends [never] ? unknown : { meta: M });
 
 /** A collection document with its `data` flattened; every other member keeps the name the standard gives it. */
-export interface Collection<A> {
-  data: Resource<A>[];
+export interface Collection<A, M = never> {
+  data: Resource<A, M>[];
   links?: PaginationLinks;
   meta?: Meta;
 }
 
+/** The `meta` a resource object's route declared: a required member, where the standard's own one is optional. */
+type DeclaredMeta<O> = O extends { meta: infer M } ? M : never;
+
 /** The client shape of a single-resource route body, derived from the document that route declares. */
-export type ResourceOf<D> = D extends { data: { attributes: infer A } } ? Resource<A> : never;
+export type ResourceOf<D> = D extends { data: infer O extends { attributes: unknown } }
+  ? Resource<O['attributes'], DeclaredMeta<O>>
+  : never;
 
 /** The client shape of a collection route body, derived from the document that route declares. */
-export type CollectionOf<D> = D extends { data: readonly { attributes: infer A }[] } ? Collection<A> : never;
+export type CollectionOf<D> = D extends { data: readonly (infer O extends { attributes: unknown })[] }
+  ? Collection<O['attributes'], DeclaredMeta<O>>
+  : never;
 
-/** Reads a single-resource document into the model a client holds. */
-export function readResource<A>(document: ResourceDocument<A>): Resource<A> {
-  return deserializeDocument<Resource<A>>(document);
+/** Reads a single-resource document into the model a client holds, typed off the document the route declares. */
+export function readResource<D extends ResourceDocument<unknown>>(document: D): ResourceOf<D> {
+  return deserializeDocument<ResourceOf<D>>(document);
 }
 
 /**
@@ -29,12 +39,14 @@ export function readResource<A>(document: ResourceDocument<A>): Resource<A> {
  * {@link deserializeDocument} returns. `meta` stays free-form: the standard puts no member in it, and a
  * count there is one surface's own convention, not a shape this package can promise.
  */
-export function readCollection<A>(document: CollectionDocument<A>): Collection<A> {
-  return {
-    data: deserializeDocument<Resource<A>[]>(document),
+export function readCollection<D extends CollectionDocument<unknown>>(document: D): CollectionOf<D> {
+  const read: Collection<unknown> = {
+    data: deserializeDocument<Resource<unknown>[]>(document),
     ...(document.links ? { links: document.links } : {}),
     ...(document.meta ? { meta: document.meta } : {}),
   };
+  // `CollectionOf<D>` is that same object, typed off the document's own attributes and meta.
+  return read as CollectionOf<D>;
 }
 
 /**

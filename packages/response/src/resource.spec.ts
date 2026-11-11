@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { CollectionDocument, ResourceDocument } from './document.js';
 import { toMany, toOne } from './relationship.js';
 import { jsonApiResource, type JsonApiResource } from './resource.js';
 
@@ -209,5 +210,86 @@ describe('a declaration the standard does not allow', () => {
     expect(() =>
       jsonApiResource('things', z.object({ 'a b': z.string(), 'a-b': z.string(), a_b: z.string() })),
     ).not.toThrow();
+  });
+});
+
+describe('the meta a resource declares for each of its objects', () => {
+  const versioned = jsonApiResource('games', z.object({ title: z.string() }), {
+    meta: { schema: z.object({ version: z.int() }), of: (row) => ({ version: row['version'] as number }) },
+  });
+
+  it('puts each row meta on its resource object and never in attributes', async () => {
+    const doc = await versioned.serializeMany([
+      { id: 'g1', title: 'A', version: 3 },
+      { id: 'g2', title: 'B', version: 7 },
+    ]);
+    expect(doc.data.map((item) => item.meta)).toEqual([{ version: 3 }, { version: 7 }]);
+    expect(doc.data[0]?.attributes).toEqual({ title: 'A' });
+    expect(versioned.collectionDocument.safeParse(doc).success).toBe(true);
+    expectTypeOf(doc.data[0].meta).toEqualTypeOf<{ version: number }>();
+  });
+
+  it('keeps the meta under a sparse fieldset', async () => {
+    const doc = await versioned.serialize({ id: 'g1', title: 'A', version: 3 }, { fields: { games: [] } });
+    expect(doc.data.meta).toEqual({ version: 3 });
+  });
+
+  it('answers a document that is still a document of its attributes, wherever one is asked for', async () => {
+    // The annotations ARE the assertion: a declared meta that narrowed the document out of these fails `typecheck`.
+    const one: ResourceDocument<{ title: string }> = await versioned.serialize({ id: 'g1', title: 'A', version: 3 });
+    const many: CollectionDocument<{ title: string }> = await versioned.serializeMany([]);
+    expect([one.data.id, many.data]).toEqual(['g1', []]);
+  });
+
+  describe('in a compound document', () => {
+    const authors = jsonApiResource('authors', z.object({ name: z.string() }));
+    const reviews = jsonApiResource('reviews', z.object({ body: z.string() }), {
+      relationships: {
+        game: toOne(
+          () => versioned,
+          (row) => row.gameId,
+          { load: () => Promise.resolve([{ id: 'g1', title: 'A', version: 3 }]) },
+        ),
+        author: toOne(
+          () => authors,
+          (row) => row.authorId,
+          { load: () => Promise.resolve([{ id: 'a1', name: 'Lan' }]) },
+        ),
+      },
+    });
+    const review = { id: 'r1', body: 'Fun', gameId: 'g1', authorId: 'a1' };
+
+    it('puts the meta on an included resource of a type that declares one, and none on one that does not', async () => {
+      const doc = await reviews.serialize(review, { include: ['game', 'author'] });
+      expect(doc.included?.find((r) => r.type === 'games')?.meta).toEqual({ version: 3 });
+      expect(wire(doc.included?.find((r) => r.type === 'authors'))).not.toHaveProperty('meta');
+    });
+
+    it('puts no meta on the linkage pointing at a resource that declares one', async () => {
+      // The linkage is built from whatever the relationship reads, which is only an id where nothing was included.
+      const doc = await reviews.serialize(review);
+      expect(wire(doc).data).toMatchObject({ relationships: { game: { data: { type: 'games', id: 'g1' } } } });
+      expect(wire(doc.data.relationships?.game?.data)).not.toHaveProperty('meta');
+    });
+  });
+
+  it('emits no meta member on a resource that declares none', async () => {
+    const plain = jsonApiResource('games', z.object({ title: z.string() }));
+    const doc = await plain.serialize({ id: 'g1', title: 'A', version: 3 });
+    expect(wire(doc).data).not.toHaveProperty('meta');
+  });
+
+  it('refuses a document whose meta does not match the declared schema', () => {
+    expect(
+      versioned.document.safeParse({
+        data: { type: 'games', id: 'g1', attributes: { title: 'A' }, meta: { version: 'x' } },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('refuses a document whose resource object carries no declared meta', () => {
+    expect(
+      versioned.document.safeParse({ data: { type: 'games', id: 'g1', attributes: { title: 'A' } } }).success,
+    ).toBe(false);
   });
 });

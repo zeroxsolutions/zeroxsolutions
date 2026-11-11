@@ -68,6 +68,27 @@ export async function undeclaredCallsKeepTheLooseDocument(extras: CollectionExtr
   void [bare, typed];
 }
 
+const versionedPlaces = jsonApiResource('places', z.object({ name: z.string() }), {
+  meta: { schema: z.object({ version: z.int() }), of: (row) => ({ version: row['version'] as number }) },
+});
+const versionedList = listResponse('Places', versionedPlaces, {
+  meta: countedCollectionMetaSchema,
+  links: offsetPaginationLinksSchema,
+});
+
+export async function eachItemMetaIsAdvertisedAsDeclared(loose: Loose): Promise<void> {
+  const answered: DocumentOf<typeof versionedList> = await versionedPlaces.serializeMany([], {
+    links,
+    meta: { total: 1 },
+  });
+  const version: number = answered.data[0].meta.version;
+  // @ts-expect-error - an item of a resource that declares no meta may carry none
+  const untyped: number = loose.data[0].meta.version;
+  // @ts-expect-error - a document whose items carry no meta is not the one a versioned route declared
+  const unversioned: DocumentOf<typeof versionedList> = await places.serializeMany([], { links, meta: { total: 1 } });
+  void [version, untyped, unversioned];
+}
+
 // @ts-expect-error - nextPage is no pagination link the standard defines
 listResponse('Places', places, { links: z.object({ nextPage: z.string() }) });
 

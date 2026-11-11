@@ -80,10 +80,11 @@ export function okResponse<
   I extends string = string,
   T extends string = string,
   R extends Relationships = Readonly<Record<string, RelationshipDef<C>>>,
+  O = never,
 >(
   description: string,
-  resource: JsonApiResource<A, C, T, R, I>,
-): JsonApiResponse<ZodType<ResourceDocumentOf<A, T, R, I>>> {
+  resource: JsonApiResource<A, C, T, R, I, O>,
+): JsonApiResponse<ZodType<ResourceDocumentOf<A, T, R, I, O>>> {
   return answers(description, resource.document);
 }
 
@@ -102,16 +103,18 @@ export function listResponse<
   I extends string = string,
   T extends string = string,
   R extends Relationships = Readonly<Record<string, RelationshipDef<C>>>,
+  O = never,
 >(
   description: string,
-  resource: JsonApiResource<A, C, T, R, I>,
+  resource: JsonApiResource<A, C, T, R, I, O>,
   members: { meta?: M; links?: L } = {},
-): JsonApiResponse<ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>>>> {
+): JsonApiResponse<ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>, O>>> {
+  type Declared = CollectionDocumentOf<A, T, R, I, output<M>, output<L>, O>;
   const declared = members.meta !== undefined || members.links !== undefined;
   return answers(
     description,
     declared
-      ? (collectionDocumentSchema(resource, members) as ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>>>)
-      : (resource.collectionDocument as ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>>>),
+      ? (collectionDocumentSchema(resource, members) as ZodType<Declared>)
+      : (resource.collectionDocument as ZodType<Declared>),
   );
 }
