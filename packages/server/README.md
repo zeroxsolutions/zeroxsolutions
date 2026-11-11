@@ -1,14 +1,22 @@
 # @zeroxsolutions/server
 
-Every Hono handler the house ships: the middlewares, the `onError` and the `defaultHook` a worker wires
-before its routes. A concern package holds the DECISION as a plain function over values;
-this one holds the handler that calls it. That split is what leaves the concern packages framework-free.
+What holds on any stack, and the Hono handlers built on it. The root holds the rules that hold whatever
+serves the request; `@zeroxsolutions/server/hono` holds Hono's adapters of them, as `queue` and
+`queue/cloudflare` do. A second framework imports the root and writes only its own adapter.
 
-| Holds                                                                     | Wires the decisions in                                                  |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `createEnvironment`                                                       | the worker's own `bindingsSchema` - no package owns a worker's bindings |
-| `createErrorHandler`, `createValidationHook`, `jsonApiContentNegotiation` | `@zeroxsolutions/response`, `@zeroxsolutions/jsonapi`                   |
-| `traceRequest`                                                            | the runtime's own span, passed as `activeSpan`                          |
+| Entry                         | Holds                                                                                              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------- |
+| `@zeroxsolutions/server`      | `recordHttpServerSpan`, `PermissionRefused`, `Unauthenticated`, `SurfaceVocabulary`, `RequestSpan` |
+| `@zeroxsolutions/server/hono` | every handler below; the root imports no `hono`                                                    |
+
+A concern package holds the DECISION as a plain function over values; the Hono entry holds the handler
+that calls it. That split is what leaves the concern packages framework-free.
+
+| Holds (`/hono`)                                                           | Wires the decisions in                                                     |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `createEnvironment`                                                       | the worker's own `bindingsSchema` - no package owns a worker's bindings    |
+| `createErrorHandler`, `createValidationHook`, `jsonApiContentNegotiation` | `@zeroxsolutions/response`, `@zeroxsolutions/jsonapi`                      |
+| `traceRequest`                                                            | `recordHttpServerSpan`, with the runtime's own span passed as `activeSpan` |
 
 ## What the split bought
 
@@ -39,12 +47,15 @@ transport declares its `Bindings` from:
 
 ```ts
 // packages/<context>/src/entrypoints/http/middlewares/environment.ts
-import { createEnvironment } from '@zeroxsolutions/server';
+import { createEnvironment } from '@zeroxsolutions/server/hono';
 import { LOG_CATEGORY } from '../../../lib/constants/index.js';
 import { bindingsSchema, type AppEnvironment } from '../env.js';
 
 /** Refuses a request whose environment does not match `bindingsSchema`, before any other middleware reads a field. */
-export const environment = createEnvironment<AppEnvironment>({ schema: bindingsSchema, category: LOG_CATEGORY });
+export const environment = createEnvironment<AppEnvironment>({
+  schema: bindingsSchema,
+  category: LOG_CATEGORY,
+});
 ```
 
 The mount site is unchanged, because the binder returns a factory rather than the middleware:
@@ -65,7 +76,7 @@ same reason the other two do: a refusal it mints is an error object like any oth
 
 ```ts
 // entrypoints/http/app.ts - one middleware, before the routes, never a per-handler check
-import { jsonApiContentNegotiation } from '@zeroxsolutions/server';
+import { jsonApiContentNegotiation } from '@zeroxsolutions/server/hono';
 
 app.use('*', jsonApiContentNegotiation({ namespace: 'api' }));
 ```
@@ -111,7 +122,9 @@ that same path. It is still passed to the `OpenAPIHono` constructor, because wit
 
 ```ts
 // entrypoints/http/app.ts
-const app = new OpenAPIHono<AppEnvironment>({ defaultHook: createValidationHook({ namespace: 'api' }) });
+const app = new OpenAPIHono<AppEnvironment>({
+  defaultHook: createValidationHook({ namespace: 'api' }),
+});
 app.onError(
   createErrorHandler({
     namespace: 'api',
@@ -142,13 +155,19 @@ app.notFound(jsonApiNotFound({ namespace: 'api', routes: app.routes }));
 
 ## The request's span
 
-`traceRequest({ activeSpan })` names the request's server span after the answer exists:
-`<METHOD> <route template>`, with `http.route` set to the template. A 5xx answer sets `error.type` to its
-status and the span's status to error; a 4xx answer leaves the status unset. Where no route matched, the
-name is the method alone. `activeSpan` returns the runtime's span, or nothing, and then nothing is
-written. It needs hono 4.8.0 or later for `hono/route`.
+`recordHttpServerSpan(span, { method, route, status })` is the rule, and it holds on any framework: it names
+the request's server span `<METHOD> <route template>` with `http.route` set to the template. A 5xx answer
+sets `error.type` to its status and the span's status to error; a 4xx answer leaves the status unset. Where
+`route` is omitted the name is the method alone. A framework's adapter reads those three from its own
+request and calls it.
+
+`traceRequest({ activeSpan })` is the Hono adapter: it reads the matched route after the answer exists and
+calls the rule. `activeSpan` returns the runtime's span, or nothing, and then nothing is written. It needs
+hono 4.8.0 or later for `hono/route`.
 
 ```ts
+import { traceRequest } from '@zeroxsolutions/server/hono';
+
 app.use('*', traceRequest({ activeSpan: () => tracing.getActiveSpan() }));
 ```
 

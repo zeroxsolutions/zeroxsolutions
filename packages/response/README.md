@@ -189,7 +189,7 @@ what leaves this one with no framework peer: `createErrorHandler` and `createVal
 ```ts
 // entrypoints/http/app.ts - one central onError per transport
 import { createDomainErrorResolver } from '@zeroxsolutions/response';
-import { createErrorHandler } from '@zeroxsolutions/server';
+import { createErrorHandler } from '@zeroxsolutions/server/hono';
 
 app.onError(
   createErrorHandler({
@@ -307,7 +307,7 @@ to render.
 
 ```ts
 // entrypoints/http/app.ts - the same shape for a request the route's own schema rejects
-import { createValidationHook } from '@zeroxsolutions/server';
+import { createValidationHook } from '@zeroxsolutions/server/hono';
 
 const app = new OpenAPIHono<AppEnvironment>({
   defaultHook: createValidationHook<AppEnvironment>({ namespace: 'academics' }),

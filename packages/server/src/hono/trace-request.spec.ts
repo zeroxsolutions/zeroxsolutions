@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
-import { traceRequest, type RequestSpan } from './trace-request.js';
+import { type RequestSpan } from '../http-server-span.js';
+import { traceRequest } from './trace-request.js';
 
 type Call = readonly [string, ...unknown[]];
 

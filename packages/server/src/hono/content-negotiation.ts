@@ -1,7 +1,7 @@
 import { negotiateJsonApi } from '@zeroxsolutions/jsonapi';
 import { errorResponse, JSON_API_MEDIA_TYPE } from '@zeroxsolutions/response';
 import type { MiddlewareHandler } from 'hono';
-import type { SurfaceVocabulary } from './surface-vocabulary.js';
+import type { SurfaceVocabulary } from '../surface-vocabulary.js';
 
 /**
  * Hono adapter over {@link negotiateJsonApi}: rejects with 415/406 per JSON:API v1.1 content

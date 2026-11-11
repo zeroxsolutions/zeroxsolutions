@@ -35,7 +35,7 @@ namespace, because the refusal it returns is an error object the surface publish
 
 ```ts
 // one middleware, before the routes - never a per-handler check
-import { jsonApiContentNegotiation } from '@zeroxsolutions/server';
+import { jsonApiContentNegotiation } from '@zeroxsolutions/server/hono';
 
 app.use('*', jsonApiContentNegotiation({ namespace: 'api' }));
 ```

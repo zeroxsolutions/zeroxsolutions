@@ -1,13 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { matchedRoutes } from 'hono/route';
-
-/** The part of a runtime's span {@link traceRequest} writes; Workers' span satisfies it. */
-export interface RequestSpan {
-  updateName(name: string): unknown;
-  setAttribute(key: string, value: string): unknown;
-  setStatus(status: { code: 'error' }): unknown;
-}
+import { recordHttpServerSpan, type RequestSpan } from '../http-server-span.js';
 
 /** What {@link traceRequest} is told about the runtime it traces for. */
 export interface TraceRequestOptions {
@@ -16,10 +10,10 @@ export interface TraceRequestOptions {
 }
 
 /**
- * Middleware that names the request's span `<METHOD> <route template>` once the answer exists, sets
- * `http.route` to the template, and marks a 5xx answer as an error with its status as `error.type`. A 4xx
- * answer leaves the span's status unset. The name is the method alone, and
- * `http.route` is not set, only where no route matched. It does nothing where `activeSpan` returns no span.
+ * Middleware that records the request on its span once the answer exists, by the rule
+ * {@link recordHttpServerSpan} holds: the name is `<METHOD> <route template>` with `http.route` set, a 5xx
+ * answer is an error with its status as `error.type`, and a 4xx answer leaves the status unset. The name is the
+ * method alone, and `http.route` is not set, only where no route matched. It does nothing where `activeSpan` returns no span.
  *
  * Mount it before the routes, with `app.use('*', ...)`, so a refusal rendered by `onError` is the answer it reads.
  * The template is the path in full, mount prefix included, of the route that answered, or of the route that
@@ -34,11 +28,6 @@ export function traceRequest(options: TraceRequestOptions): MiddlewareHandler {
     const route = matchedRoutes(c)
       .slice(c.req.routeIndex)
       .find((matched) => matched.method !== 'ALL')?.path;
-    span.updateName(route ? `${c.req.method} ${route}` : c.req.method);
-    if (route) span.setAttribute('http.route', route);
-    if (c.res.status >= 500) {
-      span.setAttribute('error.type', String(c.res.status));
-      span.setStatus({ code: 'error' });
-    }
+    recordHttpServerSpan(span, { method: c.req.method, route, status: c.res.status });
   });
 }

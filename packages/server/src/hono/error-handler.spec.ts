@@ -4,9 +4,9 @@ import { HTTPException } from 'hono/http-exception';
 import { QueryNotPermitted } from '@zeroxsolutions/query';
 import { JsonApiError, RequestConflict, RequestForbidden } from '@zeroxsolutions/response';
 import { createErrorHandler, type ErrorHandlerOptions } from './error-handler.js';
-import { PermissionRefused } from './permission-refused.js';
+import { PermissionRefused } from '../permission-refused.js';
 import { RequestInvalid } from './request-invalid.js';
-import { Unauthenticated } from './unauthenticated.js';
+import { Unauthenticated } from '../unauthenticated.js';
 
 const CATEGORY = ['<app>', 'http'];
 
