@@ -1,8 +1,8 @@
 # @zeroxsolutions/queue
 
 The queue seam: the port a producer sends one message through and its typed failure, the consumer
-that decodes and settles every message of a batch exactly once, and the Cloudflare Queues adapter
-behind the send port.
+that decodes and settles every message of a batch exactly once, the span over one message sent or
+processed, and the Cloudflare Queues adapter behind the send port.
 
 What a message means - its shape, what handling it does, which level a refusal is logged at - stays
 in the product. This package decides only how a message is settled.
@@ -105,3 +105,47 @@ the types it does not handle. That outcome is routine traffic there; log it belo
 
 An issue carries `path` and `code` only. zod's `message` renders the refused value into its text, so it
 is never copied across.
+
+## Tracing
+
+Each message sent or processed can get a span of its own, named and attributed by the OpenTelemetry
+messaging conventions. The runtime's own span over a queue invocation covers the whole batch, so it
+cannot carry one message's id or one message's failure; a consumer's log lines correlate by that id.
+
+```ts
+import { tracing } from 'cloudflare:workers';
+import { QueueConsumer, TracedQueueSender, type EnterSpan } from '@zeroxsolutions/queue';
+import { CLOUDFLARE_QUEUES_SYSTEM, CloudflareQueueSender } from '@zeroxsolutions/queue/cloudflare';
+
+const enterSpan: EnterSpan = (name, callback) => tracing.enterSpan(name, callback);
+
+const signUps = new TracedQueueSender(
+  new CloudflareQueueSender(env.SIGN_UPS),
+  { system: CLOUDFLARE_QUEUES_SYSTEM, queue: 'sign-ups' },
+  enterSpan,
+);
+
+await new QueueConsumer(decoder, handler, {
+  target: { system: CLOUDFLARE_QUEUES_SYSTEM, queue: batch.queue },
+  enterSpan,
+}).consume(batch.messages);
+```
+
+Pass `tracing.enterSpan` wrapped, as above. Handed over detached, it loses its `this`.
+
+| The span          | Opened around                             | Carries                                                                                                                   |
+| ----------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `send <queue>`    | one `send`                                | `messaging.system.name`, `messaging.operation.name` and `messaging.operation.type` (`send`), `messaging.destination.name` |
+| `process <queue>` | one message's decode, settlement and hook | the same with `process`, and `messaging.message.id`                                                                       |
+
+A send that throws, or a message that is retried, marks its span Error and sets `error.type` to the
+class name of what was thrown. A refused send still throws the same `QueueSendFailed`. A message acked
+unread - `ignored` or `malformed` - was handled correctly, so its span is left unset. No span records
+the exception as an event: the product's `failed` hook logs it, once.
+
+A Queues send returns no message id, so a send span carries none. Without the third argument,
+`QueueConsumer` opens no span, and settles exactly as it does with one.
+
+The root never imports `@cloudflare/workers-types`: any span with `setAttribute` and `setStatus`, and
+any `enterSpan` that closes the span when its callback settles, fits. `setStatus` is declared from
+`@cloudflare/workers-types` 5.20260925.1 on.
