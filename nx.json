@@ -3,9 +3,6 @@
   "defaultBase": "origin/master",
   "pluginsConfig": {
     "@nx/js": {
-      // nx's default, "all", marks every project affected by any lockfile change. "auto" marks the
-      // projects depending on the packages that moved, and still marks every project where a change
-      // names no package, such as a new workspace project.
       "projectsAffectedByDependencyUpdates": "auto"
     }
   },
@@ -58,22 +55,18 @@
   "neverConnectToCloud": true,
   "targetDefaults": {
     "lint": {
-      // oxlint does not read `package.json`, so a published package's manifest is checked by
-      // `lint-deps`. Projects that declare no `lint-deps` skip it.
       "dependsOn": ["lint-deps"]
     },
     "lint-deps": {
-      // Declared, as `"lint-deps": {}`, by every package `nx release` publishes. The first run finds
-      // what production code imports without declaring, and what the manifest declares that nothing
-      // imports; it reads type-only imports, which a package's emitted declarations still resolve. The
-      // second finds a devDependency production code imports, which only `--strict` counts as unlisted.
       "executor": "nx:run-commands",
       "cache": true,
       "inputs": [
         "{projectRoot}/package.json",
         "{projectRoot}/src/**/*",
         "{workspaceRoot}/knip.jsonc",
-        { "externalDependencies": ["knip"] }
+        {
+          "externalDependencies": ["knip"]
+        }
       ],
       "options": {
         "commands": [
