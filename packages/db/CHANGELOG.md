@@ -1,3 +1,9 @@
+## 10.8.0 (2026-11-12)
+
+### 🚀 Features
+
+- **db:** retry a container start that timed out binding its ports ([2bf5e18](https://github.com/zeroxsolutions/zeroxsolutions/commit/2bf5e18))
+
 ## 10.7.1 (2026-11-11)
 
 This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
