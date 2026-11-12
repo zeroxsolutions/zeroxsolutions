@@ -2,7 +2,7 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { removeContainer } from '../containers/index.js';
+import { removeContainer, startContainer } from '../containers/index.js';
 
 /** Pulling the image on a cold machine costs far more than vitest's 5s default timeout. */
 export const CONTAINER_TIMEOUT_MS = 180_000;
@@ -30,7 +30,7 @@ export async function startDisposablePostgres<TSchema extends Record<string, unk
   schema: TSchema,
   image: string,
 ): Promise<DisposablePostgres<TSchema>> {
-  const container = await new PostgreSqlContainer(image).start();
+  const container = await startContainer(new PostgreSqlContainer(image));
   const connectionString = container.getConnectionUri();
   const pool = new Pool({ connectionString });
   pool.on('connect', (client) => client.on('notice', reportNotice));
