@@ -1,8 +1,16 @@
 import { createRequire } from 'node:module';
 
+/** One container as testcontainers' runtime client hands it out, reduced to the forced remove. */
+interface RuntimeContainer {
+  remove(options: { force: boolean; v: boolean }): Promise<unknown>;
+}
+
 /** The part of testcontainers' runtime client a forced remove reaches. */
 interface ContainerRuntime {
-  container: { getById(id: string): { remove(options: { force: boolean; v: boolean }): Promise<unknown> } };
+  container: {
+    getById(id: string): RuntimeContainer;
+    fetchByLabel(name: string, value: string): Promise<RuntimeContainer | undefined>;
+  };
 }
 
 /**
@@ -17,6 +25,18 @@ interface ContainerRuntime {
 export async function removeContainer(container: { getId(): string }): Promise<void> {
   const runtime = await containerRuntime();
   await runtime.container.getById(container.getId()).remove({ force: true, v: true });
+}
+
+/**
+ * Removes, forced and with its volumes, the container carrying the label `name` set to `value`, and does
+ * nothing when the daemon knows none. It reaches a container whose `start()` threw, which hands back no
+ * id: the label is the only way left to name it.
+ * @param name - the label's key.
+ * @param value - a value only that one container carries; the first container found with it is removed.
+ */
+export async function removeContainerByLabel(name: string, value: string): Promise<void> {
+  const runtime = await containerRuntime();
+  await (await runtime.container.fetchByLabel(name, value))?.remove({ force: true, v: true });
 }
 
 /**

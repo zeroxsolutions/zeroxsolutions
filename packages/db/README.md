@@ -41,7 +41,7 @@ declares `"."`, but no `src/index.ts` exists for the build to emit it from, so
 | `@zeroxsolutions/db/d1`         | Cloudflare D1 (SQLite) entity, repository, unit of work, outbox, and types                                                                   |
 | `@zeroxsolutions/db/utils`      | `defineReads`, `relationsOf`, `withoutRelation`, the read and order types, the filter-value schema + operator enum, the refusals, omit masks |
 | `@zeroxsolutions/db/testing`    | A throwaway Postgres container carrying your schema, on the engine you name, the container timeout, a fake uuid v7, and a wait on a lock     |
-| `@zeroxsolutions/db/containers` | The forced remove that tears down a container you started yourself                                                                           |
+| `@zeroxsolutions/db/containers` | A start that retries testcontainers' port-bind timeout, and the forced remove that tears down a container you started yourself               |
 
 ---
 
@@ -628,9 +628,9 @@ A global setup that starts its own container, to migrate a template or several d
 with `removeContainer` from `@zeroxsolutions/db/containers`, not with the container's `stop()`:
 
 ```ts
-import { removeContainer } from '@zeroxsolutions/db/containers';
+import { removeContainer, startContainer } from '@zeroxsolutions/db/containers';
 
-const container = await new PostgreSqlContainer(image).start();
+const container = await startContainer(new PostgreSqlContainer(image));
 // ...
 return () => removeContainer(container);
 ```
@@ -640,6 +640,13 @@ with 409 "container is running", failing a suite whose every case passed. `remov
 remove, volumes included, and it is what `startDisposablePostgres`'s `stop()` calls. It rejects for a
 container the daemon no longer knows, so a teardown that runs twice shows. This subpath imports nothing
 but `@testcontainers/postgresql`, so an e2e project that installs no `drizzle-kit` can use it.
+
+`startContainer(builder, { attempts })` starts it through the builder you pass. testcontainers waits a
+fixed 10 seconds for the daemon to report the ports bound, and `withStartupTimeout` does not reach that
+wait, so a loaded CI host fails with "Timed out after 10000ms while waiting for container ports to be
+bound to the host". `startContainer` removes the half-started container and starts again, 3 times in all
+unless `attempts` says otherwise, and rethrows any other error at once. It labels each attempt's
+container to find it again, so a builder set to `withReuse()` never reuses one.
 
 ---
 
