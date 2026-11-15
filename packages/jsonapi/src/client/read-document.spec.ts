@@ -1,6 +1,6 @@
-import { jsonApiResource } from '@zeroxsolutions/response';
+import { jsonApiResource, type ResourceDocument } from '@zeroxsolutions/response';
 import { z } from 'zod';
-import { readCollection, readRelated, readResource, type ResourceOf } from './read-document.js';
+import { readCollection, readRelated, readRelatedList, readResource, type ResourceOf } from './read-document.js';
 
 const subject = { type: 'subjects', id: 'subj_1', attributes: { name: 'Maths', gradeLevels: [6] } };
 
@@ -76,6 +76,100 @@ describe('readRelated', () => {
 
   it('answers null for a name the resource declares no relationship under', () => {
     expect(readRelated(readResource(classDocument), 'teacher', 'teachers')).toBeNull();
+  });
+});
+
+describe('readRelatedList', () => {
+  type Place = { id: string; type: string; name: string };
+
+  const lake = { type: 'places', id: 'place_1', attributes: { name: 'Hoan Kiem Lake' } };
+  const temple = { type: 'places', id: 'place_2', attributes: { name: 'Temple of Literature' } };
+  const region = { type: 'regions', id: 'region_1', attributes: { name: 'Ha Noi' } };
+
+  function tripDocument(
+    places: { type: string; id: string }[],
+    included: ResourceDocument<unknown>['included'],
+  ): ResourceDocument<{ name: string }> {
+    return {
+      data: {
+        type: 'trips',
+        id: 'trip_1',
+        attributes: { name: 'Ha Noi in a day' },
+        relationships: {
+          places: { data: places },
+          region: { data: { type: 'regions', id: 'region_1' } },
+        },
+      },
+      included,
+    };
+  }
+
+  it('hands back the included members in the order the relationship lists them', () => {
+    const trip = readResource(
+      tripDocument(
+        [
+          { type: 'places', id: 'place_2' },
+          { type: 'places', id: 'place_1' },
+        ],
+        [lake, temple],
+      ),
+    );
+
+    expect(readRelatedList<Place>(trip, 'places', 'places')).toEqual([
+      { type: 'places', id: 'place_2', name: 'Temple of Literature' },
+      { type: 'places', id: 'place_1', name: 'Hoan Kiem Lake' },
+    ]);
+  });
+
+  it('skips a member the document named but did not include, and keeps its included neighbour', () => {
+    const trip = readResource(
+      tripDocument(
+        [
+          { type: 'places', id: 'place_1' },
+          { type: 'places', id: 'place_2' },
+        ],
+        [temple],
+      ),
+    );
+
+    expect(readRelatedList<Place>(trip, 'places', 'places')).toEqual([
+      { type: 'places', id: 'place_2', name: 'Temple of Literature' },
+    ]);
+  });
+
+  it('skips a member of another type', () => {
+    const trip = readResource(
+      tripDocument(
+        [
+          { type: 'regions', id: 'region_1' },
+          { type: 'places', id: 'place_1' },
+        ],
+        [region, lake],
+      ),
+    );
+
+    expect(readRelatedList<Place>(trip, 'places', 'places')).toEqual([
+      { type: 'places', id: 'place_1', name: 'Hoan Kiem Lake' },
+    ]);
+  });
+
+  it('answers no members for a relationship whose data is empty', () => {
+    expect(readRelatedList(readResource(tripDocument([], [lake])), 'places', 'places')).toEqual([]);
+  });
+
+  it('answers no members for a to-one relationship, as readRelated answers null for a to-many', () => {
+    const trip = readResource(tripDocument([{ type: 'places', id: 'place_1' }], [lake, region]));
+
+    expect(readRelatedList(trip, 'region', 'regions')).toEqual([]);
+    expect(readRelated(trip, 'places', 'places')).toBeNull();
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'trip_1'],
+    ['a model with no such relationship', { type: 'trips', id: 'trip_1', name: 'Ha Noi in a day' }],
+  ])('answers no members for %s', (_, model) => {
+    expect(readRelatedList(model, 'places', 'places')).toEqual([]);
   });
 });
 

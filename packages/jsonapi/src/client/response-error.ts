@@ -1,6 +1,8 @@
 import { errorDocumentSchema, type ErrorDocument } from '@zeroxsolutions/response';
 import { retryAfterSecondsOf } from './retry-after.js';
 
+const SYSTEM_CLOCK = { now: (): Date => new Date() };
+
 /**
  * A non-2xx response, as the client that made the request holds it.
  *
@@ -29,10 +31,11 @@ export class ResponseError extends Error {
  * else hands this a clone. `body` is null where the body is no JSON, such as a proxy's HTML page or an empty body,
  * and where it is JSON but no error document. It never rejects.
  *
- * @param clock - what a `Retry-After` HTTP-date is counted from; `retryAfterSeconds` is the whole seconds from
- * `clock.now()` until that date, rounded up and never below 0. Delay-seconds are taken as sent.
+ * @param clock - what a `Retry-After` HTTP-date is counted from, the system clock where omitted; a spec passes a
+ * fixed clock to pin an HTTP-date's wait. `retryAfterSeconds` is the whole seconds from `clock.now()` until that
+ * date, rounded up and never below 0. Delay-seconds are taken as sent.
  * @example
- * if (!response.ok) throw await errorOf(response, { now: () => new Date() });
+ * if (!response.ok) throw await errorOf(response);
  */
 export async function errorOf(
   response: {
@@ -40,7 +43,7 @@ export async function errorOf(
     readonly headers: { get(name: string): string | null };
     json(): Promise<unknown>;
   },
-  clock: { now(): Date },
+  clock: { now(): Date } = SYSTEM_CLOCK,
 ): Promise<ResponseError> {
   const document = errorDocumentSchema.safeParse(await response.json().catch(() => null));
   const retryAfterSeconds = retryAfterSecondsOf(response.headers.get('Retry-After'), clock.now());

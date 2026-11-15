@@ -9,6 +9,7 @@ export { deserializeDocument } from './deserialize.js';
 export {
   readCollection,
   readRelated,
+  readRelatedList,
   readResource,
   type Collection,
   type CollectionOf,
