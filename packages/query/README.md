@@ -58,6 +58,19 @@ import { collectionLinks } from '@zeroxsolutions/query';
 const links = collectionLinks(c.req.path, c.req.query(), { offset: query.offset, limit: query.limit }, total); // { self, first, prev, next, last }
 ```
 
+A client reads a link back with `pageOffsetOf`, the `page[offset]` it asks for. A path with no origin reads as an
+absolute URL does, and a null link, one naming no offset, or one naming anything but a non-negative integer answers
+`undefined`, which is what a paged query's next-page reader takes as no next page:
+
+```ts
+import { collectionLinks, pageOffsetOf } from '@zeroxsolutions/query';
+
+const { next, last } = collectionLinks('/v1/classes', { 'page[offset]': '20' }, { offset: 20, limit: 20 }, 65);
+pageOffsetOf(next); // 40
+pageOffsetOf(last); // 60
+pageOffsetOf(null); // undefined
+```
+
 A read-one has no page to walk and no ordering over one row, so `resourceQuerySchema` declares the
 two families that are left - the ones that shape the **document** rather than the page.
 `CollectionQueryPermits` extends `ResourceQueryPermits`, so a type gaining an attribute cannot become

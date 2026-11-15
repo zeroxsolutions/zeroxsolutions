@@ -45,6 +45,7 @@ readableRate({ from: 'VND', to: 'USD', rate: 0.00003855 });
 import { convertDistance, convertTemperature, convertWeight, heldUnit, DISTANCE_UNITS } from '@zeroxsolutions/units';
 
 convertDistance(1, 'mile', 'kilometer'); // 1.609344
+convertDistance(500, 'meter', 'foot'); // 1640.419...
 convertTemperature(0, 'celsius', 'fahrenheit'); // 32
 convertWeight(23, 'kilogram', 'pound'); // 50.706...
 heldUnit(storedPreference, DISTANCE_UNITS); // the stored unit if still offered, else 'kilometer'
@@ -53,3 +54,7 @@ heldUnit(storedPreference, DISTANCE_UNITS); // the stored unit if still offered,
 Each unit is its ECMA-402 unit identifier, so `Intl.NumberFormat(locale, { style: 'unit', unit })`
 formats a converted value under the same name. Nothing rounds; the caller decides how many digits it
 draws.
+
+`convertDistance` takes every `LENGTH_UNITS` member: the kilometer and the mile, and the meter and the foot a
+screen draws a short distance in. `DISTANCE_UNITS` stays the kilometer and the mile, the two a reader picks
+between, and each of them is a `LengthUnit`.

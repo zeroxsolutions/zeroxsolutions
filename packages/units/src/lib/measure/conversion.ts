@@ -1,8 +1,8 @@
 /**
  * Distance, temperature and weight, converted on the device.
  *
- * These ratios are definitions rather than measurements: the international mile and the international
- * pound are both exact. There is nothing to fetch and nothing to keep fresh, so a conversion works with
+ * These ratios are definitions rather than measurements: the international foot, mile and pound are
+ * all exact. There is nothing to fetch and nothing to keep fresh, so a conversion works with
  * no network.
  *
  * Nothing here rounds. A caller decides how many digits it draws, and a function that rounded first would
@@ -15,6 +15,12 @@
 /** The distance units, in the order a reader is offered them. */
 export const DISTANCE_UNITS = ['kilometer', 'mile'] as const;
 
+/**
+ * Every unit {@link convertDistance} takes, each system's units together: the two a reader picks between, and the
+ * metre and the foot a screen draws a short distance in.
+ */
+export const LENGTH_UNITS = ['kilometer', 'meter', 'mile', 'foot'] as const;
+
 /** The temperature scales, in the order a reader is offered them. */
 export const TEMPERATURE_UNITS = ['celsius', 'fahrenheit'] as const;
 
@@ -22,19 +28,23 @@ export const TEMPERATURE_UNITS = ['celsius', 'fahrenheit'] as const;
 export const WEIGHT_UNITS = ['kilogram', 'pound'] as const;
 
 export type DistanceUnit = (typeof DISTANCE_UNITS)[number];
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
 export type TemperatureUnit = (typeof TEMPERATURE_UNITS)[number];
 export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 
-/** Kilometres in one mile, exact by the 1959 international yard and pound agreement. */
-const KILOMETRES_PER_MILE = 1.609344;
+/** Metres in one of each length unit, the foot and the mile exact by the 1959 international agreement. */
+const METRES_PER = { kilometer: 1000, meter: 1, mile: 1609.344, foot: 0.3048 } as const satisfies Record<
+  LengthUnit,
+  number
+>;
 
 /** Kilograms in one pound, exact by the same agreement. */
 const KILOGRAMS_PER_POUND = 0.45359237;
 
 /** `value` in `from`, as a distance in `to`. */
-export function convertDistance(value: number, from: DistanceUnit, to: DistanceUnit): number {
+export function convertDistance(value: number, from: LengthUnit, to: LengthUnit): number {
   if (from === to) return value;
-  return from === 'mile' ? value * KILOMETRES_PER_MILE : value / KILOMETRES_PER_MILE;
+  return (value * METRES_PER[from]) / METRES_PER[to];
 }
 
 /**

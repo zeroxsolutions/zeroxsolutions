@@ -67,6 +67,33 @@ export function readRelated<M extends { id: string; type: string }>(
   type: string,
 ): M | null {
   const related = (model as Record<string, unknown> | null | undefined)?.[name];
+  return includedOf<M>(related, type);
+}
+
+/**
+ * The related models an `include` resolved onto `name`, a to-many relationship, in the order the
+ * relationship lists them. A member the document named but did not include, and a member of another
+ * `type`, is left out.
+ *
+ * Each member is judged as {@link readRelated} judges a to-one, so a related resource that declares no
+ * attributes of its own is left out with the linkage it cannot be told from. A to-one relationship, and a
+ * `model` that is no object or holds nothing under `name`, answer no members.
+ */
+export function readRelatedList<M extends { id: string; type: string }>(
+  model: unknown,
+  name: string,
+  type: string,
+): M[] {
+  const related = (model as Record<string, unknown> | null | undefined)?.[name];
+  if (!Array.isArray(related)) return [];
+  return related.flatMap((member: unknown) => {
+    const included = includedOf<M>(member, type);
+    return included === null ? [] : [included];
+  });
+}
+
+/** `related` as a model of `type` an include resolved, or null where it is linkage alone or anything else. */
+function includedOf<M extends { id: string; type: string }>(related: unknown, type: string): M | null {
   if (related === null || typeof related !== 'object') return null;
   const candidate = related as Record<string, unknown>;
   if (candidate['type'] !== type) return null;

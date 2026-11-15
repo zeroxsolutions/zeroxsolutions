@@ -68,3 +68,28 @@ export function collectionLinks(
     last: at(last),
   };
 }
+
+/** What a link with no origin is resolved against; a `.invalid` host (RFC 2606), since only its query is read. */
+const PATH_BASE = 'http://link.invalid';
+
+/**
+ * The `page[offset]` a pagination link that {@link collectionLinks} wrote asks for, or undefined where the
+ * link is null, names no offset, or names one that is not a non-negative integer. A link may be a path with
+ * no origin; only its query is read.
+ *
+ * A link naming no offset answers undefined rather than 0, though `collectionLinks` writes `first` and `self` that
+ * way at offset 0: a caller reading `next` takes undefined as no next page, and 0 would send it back to the first.
+ */
+export function pageOffsetOf(link: string | null): number | undefined {
+  if (link === null) return undefined;
+  let url: URL;
+  try {
+    url = new URL(link, PATH_BASE);
+  } catch {
+    return undefined;
+  }
+  const value = url.searchParams.get('page[offset]');
+  if (value === null || !/^\d+$/.test(value)) return undefined;
+  const offset = Number(value);
+  return Number.isSafeInteger(offset) ? offset : undefined;
+}

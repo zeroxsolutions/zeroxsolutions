@@ -68,6 +68,28 @@ read the id out of a URL. Both spellings reject the same input and emit the same
 `value`) are plain `Error` subclasses - no wire format, no HTTP status. A transport maps them to a
 400 by type. Both are thrown by `decode` and returned, rather than thrown, by `tryDecode`.
 
+## Fixture ids (`./testing`)
+
+A spec builds a fixture's id with `fixtureId`, which reads as the fixture it names in a diff and decodes as
+an id that came over the wire would. The entry is for specs and fixtures, so production code never loads it:
+
+```ts
+import { decode } from '@zeroxsolutions/typeid';
+import { fixtureId, relatedFixtureId } from '@zeroxsolutions/typeid/testing';
+
+fixtureId('place', 1); // 'place_01k6gz8100e008000000000001'
+fixtureId('place', 'lake'); // 'place_01k6gz8100e008000000001ake'
+relatedFixtureId('photo', fixtureId('trip', 'lake')); // 'photo_01k6gz8100e008000000001ake'
+decode('place', fixtureId('place', 1)); // '0199a1f4-0400-7000-8000-000000000001'
+```
+
+Every id shares the head `01k6gz8100e008`, a uuid v7 timestamp with its version and variant bits, and ends
+in a 12-character tail. A number's tail is its digits; a word's swaps `i` and `l` for `1`, `o` for `0` and
+`u` for `v`, the letters Crockford base32 leaves out, so `1`, `'i'` and `'l'` spell one id. A key that is
+not a non-negative integer below 10^12 or a word of 1 to 12 lowercase letters and digits throws `RangeError`,
+and an id that would not decode throws `TypeIdMalformed` where the fixture is built. A spec that needs
+another timestamp, to test ordering by creation, writes `encode(prefix, uuid)` with the uuid it means.
+
 ## Building & testing
 
 ```sh

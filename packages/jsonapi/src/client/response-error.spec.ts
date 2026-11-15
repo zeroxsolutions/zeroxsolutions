@@ -141,6 +141,21 @@ describe('errorOf', () => {
       expect(error.retryAfterSeconds).toBe(0);
     });
 
+    it('takes delay-seconds as sent when called without a clock', async () => {
+      const error = await errorOf(jsonResponse(429, refusal, { 'Retry-After': '120' }));
+
+      expect(error.retryAfterSeconds).toBe(120);
+    });
+
+    it('counts an HTTP-date from the real time when called without a clock', async () => {
+      const anHourAhead = new Date(Date.now() + 60 * 60 * 1000).toUTCString();
+
+      const error = await errorOf(jsonResponse(503, refusal, { 'Retry-After': anHourAhead }));
+
+      expect(error.retryAfterSeconds).toBeGreaterThanOrEqual(3599);
+      expect(error.retryAfterSeconds).toBeLessThanOrEqual(3600);
+    });
+
     it('reads the header whatever the status, since a redirect may name one too', async () => {
       const error = await errorOf(jsonResponse(301, refusal, { 'Retry-After': '5' }), clock);
 
