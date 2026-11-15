@@ -4,11 +4,12 @@ export { readableRate } from './lib/money/readable-rate.js';
 export type { ExchangeRate } from './lib/money/readable-rate.js';
 export {
   DISTANCE_UNITS,
+  LENGTH_UNITS,
   TEMPERATURE_UNITS,
   WEIGHT_UNITS,
   convertDistance,
   convertTemperature,
   convertWeight,
 } from './lib/measure/conversion.js';
-export type { DistanceUnit, TemperatureUnit, WeightUnit } from './lib/measure/conversion.js';
+export type { DistanceUnit, LengthUnit, TemperatureUnit, WeightUnit } from './lib/measure/conversion.js';
 export { heldUnit } from './lib/measure/held-unit.js';
