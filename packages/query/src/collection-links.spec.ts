@@ -1,4 +1,4 @@
-import { collectionLinks, pageOffsets } from './collection-links.js';
+import { collectionLinks, pageOffsetOf, pageOffsets } from './collection-links.js';
 
 describe('pageOffsets', () => {
   it('names the four pages around a middle page', () => {
@@ -74,4 +74,43 @@ describe('collectionLinks', () => {
     const links = collectionLinks('/v1/classes', { 'fields[classes]': 'name,rosterSize' }, { offset: 0, limit: 1 }, 2);
     expect(links.next).toContain('rosterSize');
   });
+});
+
+describe('pageOffsetOf', () => {
+  it('reads back the offset collectionLinks wrote into next, prev and last', () => {
+    const links = collectionLinks('/v1/classes', { 'page[offset]': '20' }, { offset: 20, limit: 20 }, 45);
+    const offsets = pageOffsets(20, 20, 45);
+
+    expect(pageOffsetOf(links.next)).toBe(offsets.next);
+    expect(pageOffsetOf(links.prev)).toBe(offsets.prev);
+    expect(pageOffsetOf(links.last)).toBe(offsets.last);
+  });
+
+  it('reads a path with no origin as it reads an absolute URL with the same query', () => {
+    expect(pageOffsetOf('/v1/classes?page%5Boffset%5D=40')).toBe(40);
+    expect(pageOffsetOf('https://app.example/v1/classes?page%5Boffset%5D=40')).toBe(40);
+  });
+
+  it('finds the offset among other parameters before and after it', () => {
+    expect(pageOffsetOf('/v1/classes?filter%5Bname%5D=a&page%5Boffset%5D=60&page%5Blimit%5D=20')).toBe(60);
+  });
+
+  it('answers undefined for a null link, which is a page the collection does not have', () => {
+    expect(pageOffsetOf(null)).toBeUndefined();
+  });
+
+  it('answers undefined for a link that names no offset, rather than sending a caller back to the first page', () => {
+    expect(pageOffsetOf('/v1/classes?page%5Blimit%5D=20')).toBeUndefined();
+  });
+
+  it('answers undefined for a link the URL parser refuses, rather than throwing', () => {
+    expect(pageOffsetOf('http://[/v1/classes?page%5Boffset%5D=20')).toBeUndefined();
+  });
+
+  it.each(['', '-1', '1.5', '1e3', 'abc', '9007199254740992'])(
+    'answers undefined for page[offset]=%s, which is no non-negative safe integer',
+    (value) => {
+      expect(pageOffsetOf(`/v1/classes?page%5Boffset%5D=${value}`)).toBeUndefined();
+    },
+  );
 });
