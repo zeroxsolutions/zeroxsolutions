@@ -1,3 +1,13 @@
+## 0.7.6 (2026-11-15)
+
+### 🚀 Features
+
+- **query:** read the page offset back off a pagination link ([82fa843](https://github.com/zeroxsolutions/zeroxsolutions/commit/82fa843))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.7.5 (2026-10-21)
 
 ### 🚀 Features

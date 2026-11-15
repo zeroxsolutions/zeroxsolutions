@@ -1,3 +1,13 @@
+## 0.15.1 (2026-11-15)
+
+### 🚀 Features
+
+- **jsonapi:** read a to-many include and default errorOf's clock ([67910bd](https://github.com/zeroxsolutions/zeroxsolutions/commit/67910bd))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.15.0 (2026-11-11)
 
 ### 🚀 Features

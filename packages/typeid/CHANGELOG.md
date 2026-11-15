@@ -1,3 +1,13 @@
+## 0.5.2 (2026-11-15)
+
+### 🚀 Features
+
+- **typeid:** build fixture ids a spec can decode ([12bfd95](https://github.com/zeroxsolutions/zeroxsolutions/commit/12bfd95))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.5.1 (2026-10-23)
 
 ### 🩹 Fixes

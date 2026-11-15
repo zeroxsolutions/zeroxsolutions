@@ -1,3 +1,7 @@
+## 10.8.1 (2026-11-15)
+
+This was a version bump only for @zeroxsolutions/db to align it with other projects, there were no code changes.
+
 ## 10.8.0 (2026-11-12)
 
 ### 🚀 Features
