@@ -27,6 +27,11 @@
       "types": "./dist/zod.d.ts",
       "import": "./dist/zod.js",
       "default": "./dist/zod.js"
+    },
+    "./testing": {
+      "types": "./dist/lib/testing/index.d.ts",
+      "import": "./dist/lib/testing/index.js",
+      "default": "./dist/lib/testing/index.js"
     }
   },
   "dependencies": {
