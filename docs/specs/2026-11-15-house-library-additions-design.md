@@ -7,13 +7,13 @@ Measured at zeroxsolutions `1b0e81f`, travel `f6f56d5d9` and agent-plugins `8631
 
 travel's frontends hold their own copies of five small readings the house packages almost ship:
 
-| Addition                                   | Package                   | travel copies                                                                                              |
-| ------------------------------------------ | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `readRelatedList`                          | `@zeroxsolutions/jsonapi` | `packages/trip-customer-react/src/lib/related-list.ts`, used by `place-media.ts` and `shared-trip-view.ts` |
-| `errorOf`'s default clock                  | `@zeroxsolutions/jsonapi` | nine `lib/clock.ts` files, eight of them byte for byte, passed to 307 `errorOf` calls in 109 files         |
-| `pageOffsetOf`                             | `@zeroxsolutions/query`   | three readers of `links.next`, each resolving it against a made-up origin                                  |
-| `fixtureId`, `relatedFixtureId`            | `@zeroxsolutions/typeid`  | five `test/fixture-ids.ts`, two of them without `relatedFixtureId`, imported by 42 files                   |
-| `'meter'` and `'foot'` in `DISTANCE_UNITS` | `@zeroxsolutions/units`   | `METRES_PER_FOOT = 0.3048` declared twice                                                                  |
+| Addition                           | Package                   | travel copies                                                                                              |
+| ---------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `readRelatedList`                  | `@zeroxsolutions/jsonapi` | `packages/trip-customer-react/src/lib/related-list.ts`, used by `place-media.ts` and `shared-trip-view.ts` |
+| `errorOf`'s default clock          | `@zeroxsolutions/jsonapi` | nine `lib/clock.ts` files, eight of them byte for byte, passed to 307 `errorOf` calls in 109 files         |
+| `pageOffsetOf`                     | `@zeroxsolutions/query`   | three readers of `links.next`, each resolving it against a made-up origin                                  |
+| `fixtureId`, `relatedFixtureId`    | `@zeroxsolutions/typeid`  | five `test/fixture-ids.ts`, two of them without `relatedFixtureId`, imported by 42 files                   |
+| `LengthUnit` for `convertDistance` | `@zeroxsolutions/units`   | `METRES_PER_FOOT = 0.3048` declared twice                                                                  |
 
 Each copy is a second answer to a question the package already answers once. The `next`-link readers
 already disagree: `trip-photos.ts` answers `Number('abc')`, which is `NaN`, for an offset that is not a
@@ -234,15 +234,23 @@ importers import from `@zeroxsolutions/typeid/testing`. Each package takes `@zer
 a development dependency where it does not already have it as a runtime one. A fixture whose key
 travel's copy accepted and this one refuses fails at the fixture; none is known.
 
-## 5. `'meter'` and `'foot'` in `@zeroxsolutions/units`
+## 5. `LengthUnit` in `@zeroxsolutions/units`
 
 ```ts
-export const DISTANCE_UNITS = ['kilometer', 'meter', 'mile', 'foot'] as const;
+export const LENGTH_UNITS = ['kilometer', 'meter', 'mile', 'foot'] as const;
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
+
+export function convertDistance(value: number, from: LengthUnit, to: LengthUnit): number;
 ```
 
-Both are ECMA-402 unit identifiers, so `Intl.NumberFormat`'s `unit` style formats them under the same
-names. The order groups each system and keeps `kilometer` first, so `heldUnit(undefined, DISTANCE_UNITS)`
-still opens on it.
+`DISTANCE_UNITS` and `DistanceUnit` stay `['kilometer', 'mile']`. That list is "the order a reader is
+offered them": the two units a traveller picks between, which `@zeroxsolutions/traveller` stores and
+the rates converter offers. A metre or a foot is a unit a screen draws a short distance in, not a
+preference, so it joins the units `convertDistance` takes and not the list a reader picks from.
+`DistanceUnit` is a subset of `LengthUnit`, so every existing call still typechecks.
+
+All four are ECMA-402 unit identifiers, so `Intl.NumberFormat`'s `unit` style formats them under the
+same names. The order groups each system.
 
 `convertDistance` converts between all four through metres:
 
@@ -257,24 +265,13 @@ still opens on it.
 call does no floating-point work. The 1959 agreement defines the foot and the mile exactly; the
 module's comment already says so of the mile.
 
-### This one is breaking
+Widening a parameter breaks no caller, and no exported list or union a consumer switches over grows,
+so this is a `feat`.
 
-`DistanceUnit` widens from two members to four. A consumer that switches over it, keys a `Record` by
-it, or offers `DISTANCE_UNITS` to a reader sees two new members. In travel:
-
-- `packages/rates-customer-web`'s converter offers `DISTANCE_UNITS` in its picker, so it gains a metre
-  and a foot row, and its `converter.units.distance` messages need `meter` and `foot` in each of its
-  five locales.
-- `packages/trip-customer-react/src/lib/distance-ahead.ts`, `trip-customer-web`'s `map-root.tsx`,
-  `today-root.tsx`, the two pages and `test/route-props.tsx` type the traveller's preference as the
-  package's `DistanceUnit`. `distanceAhead` would read `'foot'` as metric. They narrow to the
-  preference `@zeroxsolutions/traveller` stores, which stays `['kilometer', 'mile']`.
-
-So the commit is `feat(units)!` with a `BREAKING CHANGE:` footer, and the number comes off the dry run.
-
-Considered: a separate list of every convertible length, leaving `DISTANCE_UNITS` as the two a reader
-picks between. The brief adds both to `DISTANCE_UNITS`, and the converter offering metres and feet is
-what a traveller converting a sign wants.
+Considered: adding `'meter'` and `'foot'` to `DISTANCE_UNITS`. That widens `DistanceUnit`, so the
+rates converter would offer metres and feet, each of its five locales would need two new messages,
+and every place in trip that types the traveller's preference as `DistanceUnit` would have to narrow
+it again. Refused, because it changes what a traveller is offered to choose, which no one asked for.
 
 Spec cases, in `conversion.spec.ts`:
 
@@ -282,18 +279,19 @@ Spec cases, in `conversion.spec.ts`:
    `toBeCloseTo`'s default precision.
 2. 1 mile is 5280 feet, and 1 kilometer is 1000 meters.
 3. A same-unit call answers its input for each unit.
-4. `heldUnit(undefined, DISTANCE_UNITS)` still answers `'kilometer'`.
+4. `DISTANCE_UNITS` is still `['kilometer', 'mile']`, and every member of it is in `LENGTH_UNITS`.
 
 ### travel migration
 
 - `apps/web-app/.../place-safety.tsx` and `packages/trip-customer-react/src/lib/distance-ahead.ts`
   drop `METRES_PER_FOOT` and call `convertDistance(metres, 'meter', 'foot')`; `place-safety.tsx` also
   drops `METRES_PER_MILE`.
-- The narrowing and the converter's messages above.
+- `apps/web-app/.../place-facts.tsx` drops `KILOMETRES_PER_MILE` for `convertDistance`, which needs no
+  release.
 
 ## Releases
 
-On 0.x, nx turns a `feat` into a patch and a breaking change into a minor. One commit per package, so
+On 0.x, nx turns a `feat` into a patch and a breaking change into a minor; none of these is breaking. One commit per package, so
 no commit attributes a change to a package it does not touch. The numbers below are what those rules
 predict from the manifests; the released number is the one the dry run prints.
 
@@ -302,7 +300,7 @@ predict from the manifests; the released number is the one the dry run prints.
 | `jsonapi` | 0.15.0 | `feat(jsonapi)`, changes 1 and 2 | 0.15.1   |
 | `query`   | 0.7.5  | `feat(query)`                    | 0.7.6    |
 | `typeid`  | 0.5.1  | `feat(typeid)`                   | 0.5.2    |
-| `units`   | 0.0.2  | `feat(units)!`                   | 0.1.0    |
+| `units`   | 0.0.2  | `feat(units)`                    | 0.0.3    |
 
 The version run is scoped with `--projects` to these four. `query`'s dependents (`db`, `server`, and
 `routing` as a peer) and `jsonapi`'s (`server`) still take a dependency patch from it, and `server`
