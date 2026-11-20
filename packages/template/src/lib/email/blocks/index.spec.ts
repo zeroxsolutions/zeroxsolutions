@@ -260,3 +260,19 @@ describe('text in the footer region', () => {
     expect(html).toContain('class="zx-text"');
   });
 });
+
+describe('inline markup on write', () => {
+  const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
+
+  it('refuses malformed markup on write, in a paragraph, a callout and a list item', () => {
+    expect(renderer.contentOf('paragraph', { text: '**a' })).toBeNull();
+    expect(renderer.contentOf('callout', { text: '**a' })).toBeNull();
+    expect(renderer.contentOf('list', { items: ['fine', '**a'] })).toBeNull();
+    expect(renderer.contentOf('paragraph', { text: '{{a\\_b}}' })).toBeNull();
+    expect(renderer.contentOf('paragraph', { text: '**a**' })).not.toBeNull();
+  });
+
+  it('keeps a button label plain', () => {
+    expect(renderer.contentOf('button', { label: '**a', href: '{{u}}' })).not.toBeNull();
+  });
+});
