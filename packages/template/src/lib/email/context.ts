@@ -1,3 +1,4 @@
+import { parseInlineMarkup, type InlineText } from '../markup/inline-markup.js';
 import { escapeHtml, interpolate } from '../variables/interpolate.js';
 import type { VariableType } from '../variables/variable-type.js';
 import { variableTokens } from '../variables/variable-tokens.js';
@@ -49,7 +50,7 @@ export function createRenderContext(
       if (valueOf(name) === null) report('variable-missing', name);
     }
   };
-  return {
+  const context: RenderContext = {
     theme: state.theme,
     locale: state.locale,
     region: state.region,
@@ -82,6 +83,37 @@ export function createRenderContext(
       }
       return { html: escapeHtml(value), text: value };
     },
+    inline(template): RenderedBlock {
+      reportMissing(template);
+      const parsed = parseInlineMarkup(template);
+      if (!parsed.ok) {
+        return {
+          html: escapeHtml(interpolate(template, state.variables, 'text')),
+          text: interpolate(template, state.variables, 'text'),
+        };
+      }
+      const fill = (text: string): string => interpolate(text, state.variables, 'text');
+      const drawText = (run: InlineText): RenderedBlock => {
+        let html = escapeHtml(fill(run.text));
+        if (run.italic) html = `<em>${html}</em>`;
+        if (run.bold) html = `<strong>${html}</strong>`;
+        return { html, text: fill(run.text) };
+      };
+      const parts = parsed.runs.map((run): RenderedBlock => {
+        if (run.kind === 'text') return drawText(run);
+        const label = run.label.map(drawText);
+        const labelHtml = label.map((part) => part.html).join('');
+        const labelText = label.map((part) => part.text).join('');
+        const href = context.href(`{{${run.variable}}}`);
+        if (href.html === '') return { html: labelHtml, text: labelText };
+        return {
+          html: `<a href="${href.html}" style="color:${state.theme.colors.primary};">${labelHtml}</a>`,
+          text: `${labelText} (${href.text})`,
+        };
+      });
+      return { html: parts.map((part) => part.html).join(''), text: parts.map((part) => part.text).join('') };
+    },
     lane,
   };
+  return context;
 }

@@ -51,6 +51,12 @@ export interface RenderContext {
   markup(template: string): string;
   /** The template with every value printed as it is. */
   text(template: string): string;
+  /**
+   * The template read as inline markup (`**bold**`, `_italic_`, `[label]({{url}})`), every value escaped and
+   * drawn as text inside the marks. A link passes the check `href` does; a refused one draws its label alone.
+   * Markup that does not parse draws as the plain text it was written as.
+   */
+  inline(template: string): RenderedBlock;
   /** A link: the value of the one `url` variable `template` names, escaped for the html arm; empty otherwise. */
   href(template: string): RenderedBlock;
   /** A lane-holding block's lane, rendered through the same renderer; empty on any other type. */

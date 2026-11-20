@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { variableTokens } from '../variables/variable-tokens.js';
+import { markupSamples } from '../markup/inline-markup.fixture.js';
 import { defineBlock, type EmailBlock, type RenderedBlock } from './block.js';
+import { createRenderContext } from './context.js';
 import { FIXTURE_LAYOUT_PROPS, FIXTURE_THEME } from './fixtures.fixture.js';
 import type { DefaultLayoutProps } from './layout.js';
 import type { RegionInput } from './region.js';
-import { BlockTypeCollision, createEmailRenderer, sameBlockContent, type RenderEmailInput } from './renderer.js';
+import {
+  BlockTypeCollision,
+  createEmailRenderer,
+  sameBlockContent,
+  type RenderedEmail,
+  type RenderEmailInput,
+} from './renderer.js';
 import { EmailThemeInvalid } from './theme.js';
 
 const itinerary = defineBlock({
@@ -347,5 +356,102 @@ describe('sameBlockContent', () => {
   it('compares content by value, whatever order the keys arrive in', () => {
     expect(sameBlockContent({ label: 'a', href: 'b' }, { href: 'b', label: 'a' })).toBe(true);
     expect(sameBlockContent({ items: ['a', 'b'] }, { items: ['b', 'a'] })).toBe(false);
+  });
+});
+
+describe('inline markup in text blocks', () => {
+  const renderer = createEmailRenderer({ theme: FIXTURE_THEME });
+  const draw = (
+    text: string,
+    variables: Record<string, string | null>,
+    type: 'paragraph' | 'callout' | 'list' = 'paragraph',
+  ): RenderedEmail => {
+    const content = type === 'list' ? { items: [text] } : { text };
+    return renderer.render(
+      input([{ id: 'b1', type, attributes: {}, content }], {
+        variables,
+        variableTypes: { u: 'url', name: 'string' },
+      }),
+    );
+  };
+
+  it('draws bold, italic and a link', () => {
+    const { html, text } = draw('**Hi** _{{name}}_ [open]({{u}})', { name: 'Mai', u: 'https://x.test/a?b=1&c=2' });
+    expect(html).toContain('<strong>Hi</strong>');
+    expect(html).toContain('<em>Mai</em>');
+    expect(html).toContain('<a href="https://x.test/a?b=1&amp;c=2"');
+    expect(html).toContain('>open</a>');
+    expect(text).toContain('Hi Mai open (https://x.test/a?b=1&c=2)');
+  });
+
+  it('fills a value as text after the marks are drawn', () => {
+    const { html } = draw('_{{name}}_', { name: '**<b>_x_</b>**' });
+    expect(html).toContain('<em>**&lt;b&gt;_x_&lt;/b&gt;**</em>');
+    expect(html).not.toContain('<strong>');
+  });
+
+  it("renders a refused link's label as plain text and reports it as a button does", () => {
+    const scheme = draw('[open]({{u}})', { u: 'javascript:alert(1)' });
+    expect(scheme.html).not.toContain('<a href');
+    expect(scheme.html).toContain('open');
+    expect(scheme.text).toContain('open');
+    expect(scheme.text).not.toContain('javascript');
+    expect(scheme.problems).toContainEqual({ blockId: 'b1', kind: 'href-scheme-refused', name: 'u' });
+    const notUrl = draw('[open]({{name}})', { name: 'Mai' });
+    expect(notUrl.html).not.toContain('<a href');
+    expect(notUrl.problems).toContainEqual({ blockId: 'b1', kind: 'href-not-url-variable', name: 'name' });
+  });
+
+  it('renders malformed markup as its literal text without throwing', () => {
+    const { html, text } = draw('**a', {});
+    expect(html).toContain('**a');
+    expect(text).toContain('**a');
+  });
+
+  it('keeps the literal text of a marker inside a token and fills only the real twin', () => {
+    const variables = { a: 'A', ab: 'X', a_b: 'Y' };
+    for (const [source, expected] of [
+      ['{{a****b}} {{ab}}', '{{a****b}} X'],
+      ['{{a\\_****b}} {{a_b}}', '{{a\\_****b}} Y'],
+      ['{{a\\_b}} and {{a_b}}', '{{a\\_b}} and Y'],
+      ['{****{a}} {{a}}', '{****{a}} A'],
+      ['{{a}__} {{a}}', '{{a}__} A'],
+      ['**[{**{a}**}]({{u}})** {{a}}', '**[{**{a}**}]()** A'],
+    ] as const) {
+      const { html, text } = draw(source, variables);
+      expect(html).toContain(expected);
+      expect(text).toContain(expected);
+    }
+  });
+
+  it('fills, on the text arm, only the names a generated source spells as tokens', () => {
+    // Every name has a url value and type, so a link draws its target and a joined name would be filled too.
+    const everyName = <T>(value: (name: string) => T): Record<string, T> =>
+      new Proxy({} as Record<string, T>, {
+        get: (_target, name) => (typeof name === 'string' ? value(name) : undefined),
+        getOwnPropertyDescriptor: (_target, name) =>
+          typeof name === 'string'
+            ? { value: value(name), enumerable: true, configurable: true, writable: false }
+            : undefined,
+      });
+    const variables = everyName((name) => `https://x.test/@${name}@`);
+    const variableTypes = everyName(() => 'url' as const);
+    const mismatches: unknown[] = [];
+    for (const source of markupSamples(20000)) {
+      const ctx = createRenderContext(
+        { theme: FIXTURE_THEME, locale: 'en', variables, variableTypes, problems: [], region: 'body' },
+        'b1',
+        () => ({ html: '', text: '' }),
+      );
+      const { text } = ctx.inline(source);
+      const filled = Array.from(text.matchAll(/@(\w+)@/g), (match) => match[1]).sort();
+      if (filled.join() !== variableTokens(source).sort().join()) mismatches.push({ source, text });
+    }
+    expect(mismatches.slice(0, 5)).toEqual([]);
+  });
+
+  it('draws marks in a callout and in each list item', () => {
+    expect(draw('**Heads up**', {}, 'callout').html).toContain('<strong>Heads up</strong>');
+    expect(draw('_soon_', {}, 'list').html).toContain('<li><em>soon</em></li>');
   });
 });

@@ -31,6 +31,49 @@ fills as empty.
 `redactVariables(variables, nonSensitive)` is an allow-list: a name not in `nonSensitive` keeps its key
 and loses its value, so a stored send still shows what it was given without holding a code or a link.
 
+## Inline markup
+
+A paragraph's or a callout's `text` and each item of a list may carry three marks, and no block's other
+text does: a button's label, a code block and an html block stay plain.
+
+| Written          | Drawn                        |
+| ---------------- | ---------------------------- |
+| `**bold**`       | bold                         |
+| `_italic_`       | italic                       |
+| `[label]({{u}})` | a link, `u` a declared `url` |
+
+Each `**` or `_` turns its mark on or off where it stands, so a mark may wrap another, and a mark around a
+link reaches its label. A `\` before `*`, `_`, `[`, `]` or `\` draws that character as it is; any other
+`\` is text. A mark left open, a link whose target is not exactly one `{{name}}`, an empty label and a
+link inside a link are refused on write. The field stays a string, and `BLOCK_TEXT_MAX_LENGTH` counts it
+with its markers.
+
+A link's target passes the check a button's does: one `url` variable whose value is `http`, `https` or
+`mailto`. A refused link draws its label as plain text and reports the same problem a button does. The
+text arm drops the markers and prints a link as `label (url)`, or as the label alone when refused.
+
+```ts
+// text: 'Your **{{place}}** trip starts _soon_. [Open the plan]({{plan_url}})'
+// text arm: 'Your Hoi An trip starts soon. Open the plan (https://x.test/plan)'
+```
+
+A value is filled as text inside the marks, so a value holding `**` draws as those characters. The
+renderer fills only a `{{name}}` the text spells whole at that place. A text whose markers, once dropped,
+or escapes, once resolved, would join the characters around them into a name it never spelled there
+(`{{a****b}}`, `{{a\_b}}`, `**[{**{a}**}]({{u}})**`) is refused. So is a text whose runs would not print
+back to the same runs, such as `_{{a**_**b}}`, which prints `_{{a_b}}`. A stored text that is refused draws
+with its markers shown as written and its real `{{name}}` tokens filled.
+
+```ts
+import { parseInlineMarkup, plainInlineText, printInlineMarkup, sameInlineMarkup } from '@zeroxsolutions/template';
+```
+
+`parseInlineMarkup` reads a text into runs or names the problem and its offset, `printInlineMarkup`
+prints runs a parse produced back to a source, `plainInlineText` is what a reader sees, and
+`sameInlineMarkup` checks that a translation, or a list of them item by item, carries the source's
+spans and links. A custom block draws its marked text through `ctx.inline(template)`, which returns
+`{ html, text }`.
+
 ## SMS
 
 ```ts
@@ -157,6 +200,7 @@ A render reaches a value only through its `RenderContext`:
 | `ctx.html(template)`   | the template's text and every value, escaped: authored text is text, never a tag                                                            |
 | `ctx.markup(template)` | the template's own markup as written, every value escaped; the `html` block's arm and no other's                                            |
 | `ctx.text(template)`   | the template with every value printed as it is                                                                                              |
+| `ctx.inline(template)` | `{ html, text }` for a template carrying inline markup: marks and links drawn, values escaped on `html` as `ctx.html` does                  |
 | `ctx.href(template)`   | `{ html, text }` for a template that is exactly one token declared `url` whose value starts `http:`, `https:` or `mailto:`; empty otherwise |
 | `ctx.lane(index)`      | a lane-holding block's lane, rendered through the same renderer                                                                             |
 | `ctx.region`           | `'header'`, `'footer'` or `'body'`: where the block renders                                                                                 |

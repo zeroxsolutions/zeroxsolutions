@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseInlineMarkup } from '../../markup/inline-markup.js';
 import { NARROW } from '../narrow-screen.js';
 import type { Region } from '../region.js';
 import { fontStack, type EmailTheme } from '../theme.js';
@@ -11,6 +12,14 @@ export const LIST_MAX_ITEMS = 20;
 
 /** One block's text on a write: present, and bounded. */
 export const blockText = z.string().min(1).max(BLOCK_TEXT_MAX_LENGTH);
+
+/**
+ * A text block's text on a write: `blockText` that also parses as inline markup, so a stray `**` is refused
+ * where it is saved rather than drawn as a literal. The bound counts the stored string, markers included.
+ */
+export const inlineText = blockText.refine((text) => parseInlineMarkup(text).ok, {
+  message: 'malformed inline markup',
+});
 
 export const ALIGNS = ['left', 'center', 'right'] as const;
 export const SPACES = ['small', 'medium', 'large'] as const;
