@@ -43,9 +43,6 @@
       "path": "./packages/sms"
     },
     {
-      "path": "./packages/template"
-    },
-    {
       "path": "./packages/media"
     },
     {
