@@ -1,4 +1,3 @@
-import { isInFamily } from './bracket-params.js';
 import type { Pagination } from './collection-query.js';
 
 /** The `links` one page of a collection carries; a page that does not exist is null, never the current page. */
@@ -37,20 +36,6 @@ export function pageOffsets(offset: number, limit: number, total: number): PageO
   };
 }
 
-/** What a caller may narrow about the links {@link collectionLinks} writes. */
-export interface CollectionLinksOptions {
-  /**
-   * The parameter families copied from `received` into each link, by base name (`page`, `sort`, `filter`, `fields`,
-   * `include`, or any other); a received parameter in none of them is left out. Every received parameter is copied
-   * when this is omitted. `page[offset]` is written whatever this names.
-   *
-   * It lists what to keep rather than what to drop because a read served by the QUERY method takes its criteria in
-   * the body to keep a personal value out of every URL, and a list of what to drop would let a family the caller did
-   * not name back in.
-   */
-  families?: readonly string[];
-}
-
 /**
  * The five pagination links for one page, each the request the client sent with only `page[offset]` changed.
  *
@@ -58,24 +43,14 @@ export interface CollectionLinksOptions {
  * answered: a computed field the guard dropped and an empty `include` both stay. `page[limit]` is written as received,
  * or left out where the request had none, while `page` holds the limit the read used, clamp included, so the offsets
  * step by the page actually served. `path` carries no query string of its own.
- *
- * `options.families` narrows the copy to the families it names, as {@link isInFamily} reads a name: `filter` takes
- * every `filter[...]` key, positional labels included. A QUERY route passes its decoded body as `received` and
- * `{ families: ['page'] }`, so its links walk the pages without repeating the criteria.
  */
 export function collectionLinks(
   path: string,
   received: Readonly<Record<string, string | undefined>>,
   page: Pagination,
   total: number,
-  options: CollectionLinksOptions = {},
 ): CollectionLinks {
-  const { families } = options;
-  const sent = Object.entries(received).filter(
-    (entry): entry is [string, string] =>
-      entry[1] !== undefined &&
-      (families === undefined || entry[0] === 'page[offset]' || families.some((base) => isInFamily(entry[0], base))),
-  );
+  const sent = Object.entries(received).filter((entry): entry is [string, string] => entry[1] !== undefined);
   const hadOffset = sent.some(([name]) => name === 'page[offset]');
   const at = (offset: number): string => {
     const params = new URLSearchParams();

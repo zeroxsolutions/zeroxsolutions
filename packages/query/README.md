@@ -58,24 +58,6 @@ import { collectionLinks } from '@zeroxsolutions/query';
 const links = collectionLinks(c.req.path, c.req.query(), { offset: query.offset, limit: query.limit }, total); // { self, first, prev, next, last }
 ```
 
-A read served by the QUERY method (RFC 10008) takes its criteria in a form-urlencoded body so that a personal
-value, such as an email in `filter[email]`, stays out of every URL. Copying that body into the links would put it
-back, so name the parameter families the links may carry instead. `families` is an allow-list: a received parameter
-in no named family is left out, and `page[offset]` is written either way. Omit it and every received parameter is
-copied, as above.
-
-```ts
-// The same flat map of bracket keys a query string holds, which the schema and the parser read as they are.
-const body = Object.fromEntries(new URLSearchParams(await c.req.text()));
-const query = collectionQuerySchema(permits).parse(body);
-const links = collectionLinks(c.req.path, body, { offset: query.offset, limit: query.limit }, total, {
-  families: ['page'],
-}); // body page[limit]=20&filter[email]=...: next is /v1/classes?page%5Blimit%5D=20&page%5Boffset%5D=20
-```
-
-A family is a base name and every bracketed key under it, as the parser reads one, so `filter` names
-`filter[f0][condition][value]` too.
-
 A client reads a link back with `pageOffsetOf`, the `page[offset]` it asks for. A path with no origin reads as an
 absolute URL does, and a null link, one naming no offset, or one naming anything but a non-negative integer answers
 `undefined`, which is what a paged query's next-page reader takes as no next page:
