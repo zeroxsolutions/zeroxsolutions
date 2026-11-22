@@ -41,7 +41,8 @@ export type CollectionMembersOf<P extends boolean, L extends boolean, N> = [P, L
 
 /**
  * One collection document being built. Each step answers a new builder and leaves the one it was called on as it
- * was, and any step may be called in any order: `serialize` checks the combination.
+ * was, and any step may be called in any order. A step called again sets its value again, the last call winning, and
+ * `serialize` checks the final state.
  *
  * `P` and `L` record whether the page was counted and linked, and `N` the route's own meta members, so the document
  * `serialize` answers is typed off exactly the steps taken.
@@ -89,29 +90,16 @@ export interface CollectionSource<C> {
   ): Promise<unknown>;
 }
 
-/** Everything the steps recorded, which `serialize` reads once. */
+/** What the steps set, each the value of its last call, which `serialize` reads once. */
 interface Steps {
-  readonly totals: readonly number[];
-  readonly requests: readonly (readonly [path: string, received: Readonly<Record<string, string | undefined>>])[];
+  readonly total?: number;
+  readonly request?: readonly [path: string, received: Readonly<Record<string, string | undefined>>];
   readonly meta: Readonly<Record<string, unknown>>;
 }
 
-/** Whether two received requests name the same parameters with the same values, in the same order. */
-const sameRequest = (
-  [path, received]: readonly [string, Readonly<Record<string, string | undefined>>],
-  [otherPath, otherReceived]: readonly [string, Readonly<Record<string, string | undefined>>],
-): boolean =>
-  path === otherPath && JSON.stringify(Object.entries(received)) === JSON.stringify(Object.entries(otherReceived));
-
 /** The document's top-level members, after checking the steps that give them. */
 function membersOf(steps: Steps, query: CollectionRequest | undefined): CollectionExtras | undefined {
-  const { totals, requests, meta } = steps;
-  if (new Set(totals).size > 1) throw new CollectionBuildError('paged() was given two totals');
-  if (requests.some((request) => !sameRequest(request, requests[0] ?? request))) {
-    throw new CollectionBuildError('linked() was given two requests');
-  }
-  const [total] = totals;
-  const [request] = requests;
+  const { total, request, meta } = steps;
   if (request !== undefined && total === undefined) {
     throw new CollectionBuildError('linked() needs paged(total): a last link cannot be written without the total');
   }
@@ -154,15 +142,15 @@ export function collectionBuilder<C>(
   source: CollectionSource<C>,
   rows: readonly unknown[],
   query: CollectionRequest | undefined,
-  steps: Steps = { totals: [], requests: [], meta: {} },
+  steps: Steps = { meta: {} },
 ): CollectionBuilder<unknown, string, unknown, unknown, C, boolean, boolean, Record<string, unknown>> {
   const next = (
     changed: Partial<Steps>,
   ): CollectionBuilder<unknown, string, unknown, unknown, C, boolean, boolean, Record<string, unknown>> =>
     collectionBuilder(source, rows, query, { ...steps, ...changed });
   return {
-    paged: (total) => next({ totals: [...steps.totals, total] }),
-    linked: (path, received) => next({ requests: [...steps.requests, [path, received]] }),
+    paged: (total) => next({ total }),
+    linked: (path, received) => next({ request: [path, received] }),
     meta: (members) => next({ meta: { ...steps.meta, ...members } }),
     serialize: async (...context) => {
       const members = membersOf(steps, query);

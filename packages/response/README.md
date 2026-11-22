@@ -177,7 +177,9 @@ plus `page[...]`. It needs a store with an expiry and an owner, and is a later o
 ### What the builder checks
 
 Each step answers a new builder and leaves the one it was called on as it was, and the steps may come in any order.
-`serialize` checks them together and throws a `CollectionBuildError` before any loader runs:
+A step called again sets its value again and the last call wins: a second `paged` or `linked` replaces the first, and
+a `meta` member set twice keeps the later value. `serialize` checks the final state and throws a
+`CollectionBuildError` before any loader runs:
 
 | Given                                                     | Refusal                                           |
 | --------------------------------------------------------- | ------------------------------------------------- |
@@ -185,7 +187,6 @@ Each step answers a new builder and leaves the one it was called on as it was, a
 | `paged` on a query with no `offset` and `limit`           | there is no window to page by                     |
 | a total that is not a non-negative integer                | the total is refused as given                     |
 | `meta` naming `total`, or `page` on a page that writes it | `paged` writes that member                        |
-| two different totals, or two different requests           | the builder was told two things                   |
 | a row whose encoded id the resource's `id` refuses        | the codec and the id disagree                     |
 
 ## A resource's meta

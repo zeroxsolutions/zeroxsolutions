@@ -264,21 +264,39 @@ describe('serialize checks what the builder was given', () => {
     expect(doc.meta).toEqual({ total: TOTAL, page: 'kept' });
   });
 
-  it('refuses two different totals or two different requests, and takes the same one twice', async () => {
-    await expect(places.collection(ROWS, QUERY).paged(1).paged(2).serialize(tagContext(domainTags))).rejects.toThrow(
-      new CollectionBuildError('paged() was given two totals'),
-    );
-    await expect(
-      places.collection(ROWS, QUERY).paged(1).linked(PATH, {}).linked('/other', {}).serialize(tagContext(domainTags)),
-    ).rejects.toThrow(new CollectionBuildError('linked() was given two requests'));
-    const twice = await places
+  it('takes the later total when paged is called again, as a builder step set twice does', async () => {
+    const context = tagContext(domainTags);
+    const again = await places.collection(ROWS, QUERY).paged(1).paged(TOTAL).linked(PATH, RECEIVED).serialize(context);
+    const once = await places.collection(ROWS, QUERY).paged(TOTAL).linked(PATH, RECEIVED).serialize(context);
+
+    expect(wire(again)).toEqual(wire(once));
+  });
+
+  it('takes the later request when linked is called again', async () => {
+    const context = tagContext(domainTags);
+    const again = await places
       .collection(ROWS, QUERY)
       .paged(TOTAL)
-      .paged(TOTAL)
+      .linked('/other', {})
       .linked(PATH, RECEIVED)
-      .linked(PATH, { ...RECEIVED })
+      .serialize(context);
+    const once = await places.collection(ROWS, QUERY).paged(TOTAL).linked(PATH, RECEIVED).serialize(context);
+
+    expect(wire(again)).toEqual(wire(once));
+  });
+
+  it('takes the later value of a meta member set twice', async () => {
+    const doc = await places
+      .collection(ROWS, QUERY)
+      .meta({ took: 1 })
+      .meta({ took: 2 })
       .serialize(tagContext(domainTags));
-    expect(twice.meta).toEqual({ total: TOTAL });
+    expect(doc.meta).toEqual({ took: 2 });
+  });
+
+  it('checks the final state, so a bad total set first and replaced is no refusal', async () => {
+    const doc = await places.collection(ROWS, QUERY).paged(-1).paged(TOTAL).serialize(tagContext(domainTags));
+    expect(doc.meta).toEqual({ total: TOTAL, page: { offset: 20, limit: 20 } });
   });
 
   it('refuses a row whose encoded id the resource id schema refuses', async () => {
