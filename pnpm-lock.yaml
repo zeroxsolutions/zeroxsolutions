@@ -254,6 +254,9 @@ importers:
 
   packages/response:
     dependencies:
+      '@zeroxsolutions/query':
+        specifier: workspace:*
+        version: link:../query
       ts-japi:
         specifier: ^1.12.3
         version: 1.12.3

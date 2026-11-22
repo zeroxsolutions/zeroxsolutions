@@ -20,8 +20,9 @@
     }
   },
   "dependencies": {
-    "tslib": "^2.3.0",
-    "ts-japi": "^1.12.3"
+    "@zeroxsolutions/query": "workspace:*",
+    "ts-japi": "^1.12.3",
+    "tslib": "^2.3.0"
   },
   "peerDependencies": {
     "zod": "^4.3.6"
