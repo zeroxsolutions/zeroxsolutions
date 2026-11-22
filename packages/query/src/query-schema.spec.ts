@@ -68,6 +68,33 @@ describe('collectionQuerySchema', () => {
     expect(collectionQuerySchema(PERMITS).parse(rendered)).toEqual(query);
   });
 
+  it('reads a query a QUERY request sent as a form-urlencoded body, as decoded by the route', async () => {
+    const query: ClientCollectionQuery<typeof PERMITS> = {
+      offset: 10,
+      limit: 5,
+      sort: [{ field: 'createdAt', direction: 'desc' }],
+      filter: [
+        { field: 'name', operator: 'contains', value: 'a&b=c+d %e' },
+        { field: 'price', operator: 'between', value: { from: 1, to: 9 } },
+      ],
+      fields: { links: ['shortUrl'] },
+      include: ['owner'],
+    };
+    const app = new OpenAPIHono().on('QUERY', '/v1/links', async (c) => {
+      const body = await c.req.parseBody();
+      return c.json(collectionQuerySchema(PERMITS).parse(body));
+    });
+
+    const response = await app.request('/v1/links', {
+      method: 'QUERY',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(renderCollectionQuery<typeof PERMITS>(query)).toString(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(query);
+  });
+
   it('hands the guard a typed shorthand value as the text it came as', () => {
     // A parameter typed by its attribute reads the value first: a piped number type then refuses its own output, and an
     // out-of-enum value is a ZodError rather than the refusal every other parameter answers.

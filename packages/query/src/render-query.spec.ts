@@ -70,6 +70,24 @@ describe('renderCollectionQuery', () => {
       expect(roundTrip(query)).toEqual(query);
     });
 
+    it('carries a query sent as a form-urlencoded body back unchanged, the decoded body being the flat map it reads', () => {
+      const query: Query = {
+        offset: 20,
+        limit: 10,
+        sort: [{ field: 'name', direction: 'asc' }],
+        filter: [
+          { field: 'name', operator: 'contains', value: 'a&b=c+d %e Nguy\u1ec5n' },
+          { field: 'price', operator: 'between', value: { from: 1, to: 9 } },
+          { field: 'tag', operator: 'in', value: ['x', 'y'] },
+        ],
+        fields: { links: ['shortUrl'] },
+        include: ['owner'],
+      };
+      const body = new URLSearchParams(renderCollectionQuery<typeof permits>(query)).toString();
+
+      expect(parseCollectionQuery(Object.fromEntries(new URLSearchParams(body)), permits)).toEqual(query);
+    });
+
     it('carries a compound value back in its declared type', () => {
       const query: Query = {
         filter: [{ field: 'price', operator: 'between', value: { from: 1, to: 9 } }],

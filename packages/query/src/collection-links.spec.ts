@@ -74,6 +74,60 @@ describe('collectionLinks', () => {
     const links = collectionLinks('/v1/classes', { 'fields[classes]': 'name,rosterSize' }, { offset: 0, limit: 1 }, 2);
     expect(links.next).toContain('rosterSize');
   });
+
+  describe('narrowed to the families a caller names', () => {
+    const received = {
+      'filter[email]': 'a@example.com',
+      'filter[f0][condition][path]': 'phone',
+      'filter[f0][condition][value]': '0900000000',
+      sort: 'name',
+      'fields[classes]': 'name',
+      include: '',
+      'page[offset]': '3',
+      'page[limit]': '3',
+    };
+
+    it('writes only the page family where that is the one named, walking by the offset as before', () => {
+      expect(collectionLinks('/v1/classes', received, { offset: 3, limit: 3 }, 7, { families: ['page'] })).toEqual({
+        self: u('page[offset]=3&page[limit]=3'),
+        first: u('page[offset]=0&page[limit]=3'),
+        prev: u('page[offset]=0&page[limit]=3'),
+        next: u('page[offset]=6&page[limit]=3'),
+        last: u('page[offset]=6&page[limit]=3'),
+      });
+    });
+
+    it('keeps every parameter of a named family, positional filter labels included, in the order received', () => {
+      const links = collectionLinks('/v1/classes', received, { offset: 3, limit: 3 }, 7, {
+        families: ['filter', 'page'],
+      });
+      expect(links.next).toBe(
+        u(
+          'filter[email]=a%40example.com&filter[f0][condition][path]=phone&filter[f0][condition][value]=0900000000' +
+            '&page[offset]=6&page[limit]=3',
+        ),
+      );
+    });
+
+    it('still writes page[offset] where page is not named, and leaves page[limit] out', () => {
+      const links = collectionLinks('/v1/classes', received, { offset: 3, limit: 3 }, 7, { families: ['sort'] });
+      expect(links.next).toBe(u('sort=name&page[offset]=6'));
+    });
+
+    it('leaves out a parameter whose name only starts with a named family', () => {
+      const links = collectionLinks('/v1/classes', { sortx: 'a', sort: 'name' }, { offset: 0, limit: 1 }, 2, {
+        families: ['sort'],
+      });
+      expect(links.next).toBe(u('sort=name&page[offset]=1'));
+    });
+
+    it('copies every received parameter where the options name no families, as with no options at all', () => {
+      const page = { offset: 3, limit: 3 };
+      expect(collectionLinks('/v1/classes', received, page, 7, {})).toEqual(
+        collectionLinks('/v1/classes', received, page, 7),
+      );
+    });
+  });
 });
 
 describe('pageOffsetOf', () => {
