@@ -1,6 +1,7 @@
 import { Relator } from 'ts-japi';
 import { z } from 'zod';
 import type { output, ZodObject, ZodType } from 'zod';
+import { collectionBuilder, type CollectionBuilder, type CollectionRequest } from './collection-builder.js';
 import {
   collectionDocumentSchema,
   resourceDocumentSchema,
@@ -13,6 +14,7 @@ import type { LinkagesOf } from './document-graph.js';
 import { loadedRelated, loadIncludedRows } from './document-load.js';
 import { isMemberName } from './member-name.js';
 import { loadContext, type LoadContextArguments, type RelatedResource, type RelationshipDef } from './relationship.js';
+import { assertRowCodec } from './row-codec.js';
 import {
   assertRowId,
   createSerializer,
@@ -67,7 +69,7 @@ export interface ResourceMeta<I extends string, M extends Record<string, unknown
 }
 
 /** Per-entity overrides for a resource declaration. */
-export interface ResourceOptions<R, I extends string = string, M extends Record<string, unknown> = never> {
+export interface ResourceOptions<R, I extends string = string, M extends Record<string, unknown> = never, D = never> {
   /** Relationships this resource declares, keyed by the member name they take in `relationships`. */
   relationships?: R;
   /**
@@ -78,7 +80,17 @@ export interface ResourceOptions<R, I extends string = string, M extends Record<
   id?: ZodType<I, I>;
   /** The meta every resource object of this type carries, read off its row. */
   meta?: ResourceMeta<I, M>;
+  /**
+   * The codec from a row as the domain holds it to the row this resource serializes: its `id`, its attributes, and
+   * the member each relationship's `read` takes. `collection` encodes every row through it, and so does every
+   * document whose loader answers rows of this type, which therefore answers domain rows. Omitted, rows are taken as
+   * the wire rows they already are.
+   */
+  row?: ZodType<D, Row>;
 }
+
+/** The rows `collection` takes: domain rows where the resource declares a row codec, wire rows otherwise. */
+export type CollectionRowOf<I extends string, D> = [D] extends [never] ? Row<I> : D;
 
 /**
  * One resource type declared once: the schemas a route answers with, and the serializer that produces
@@ -100,12 +112,15 @@ export interface JsonApiResource<
   R extends Readonly<Record<string, RelationshipDef<any, any>>> = Readonly<Record<string, RelationshipDef<C>>>,
   I extends string = string,
   O = never,
+  D = never,
 > extends RelatedResource<C> {
   readonly type: T;
   readonly attributes: A;
   readonly relationships: R;
   /** The id as the wire carries it: the declared one, or any text. */
   readonly id: ZodType<I, I>;
+  /** The codec from a domain row to the row this resource serializes, where it declares one. */
+  readonly row: ZodType<D, Row> | undefined;
   /** The single-resource document schema - `{ data, included?, links?, meta?, jsonapi? }`. */
   readonly document: ZodType<ResourceDocumentOf<A, T, R, I, O>>;
   /** The collection document schema - the same members with `data` an array. */
@@ -135,6 +150,15 @@ export interface JsonApiResource<
     requested?: RequestedDocumentShape,
     ...context: LoadContextArguments<C>
   ): Promise<CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>, O>>;
+  /**
+   * Starts one read's collection document. Each row is encoded through the declared row codec, or taken as a wire
+   * row where none is declared. `query` is the guarded query: its `fields` and `include` shape the document, and its
+   * `offset` and `limit` are the window `paged` pages by.
+   */
+  collection(
+    rows: readonly CollectionRowOf<I, D>[],
+    query?: CollectionRequest,
+  ): CollectionBuilder<output<A>, I, LinkagesOf<ResourceNode<T, R, I>>, O, C>;
 }
 
 /**
@@ -232,15 +256,17 @@ export function jsonApiResource<
   C = ContextOfRelationships<R>,
   const I extends string = string,
   M extends Record<string, unknown> = never,
+  D = never,
 >(
   type: T,
   attributes: A & FieldNamespace<A, R>,
-  options: ResourceOptions<R, I, M> = {},
-): JsonApiResource<A, C, T, R, I, M> {
+  options: ResourceOptions<R, I, M, D> = {},
+): JsonApiResource<A, C, T, R, I, M, D> {
   // Safe: when `relationships` is omitted, R is inferred as its own empty-relationships default above,
   // which `{}` already satisfies.
   const relationships = (options.relationships ?? {}) as R;
   assertDeclaration(type, attributes, relationships);
+  if (options.row !== undefined) assertRowCodec(type, options.row, attributes);
   // The attribute keys ARE the projection, so a row member the schema does not declare never reaches the wire.
   const projection = Object.fromEntries(Object.keys(attributes.shape).map((name) => [name, 1] as const));
   const serializers = new Map<string, ResourceSerializer>();
@@ -252,11 +278,12 @@ export function jsonApiResource<
   let one: ZodType<ResourceDocumentOf<A, T, R, I, M>> | undefined;
   let many: ZodType<CollectionDocumentOf<A, T, R, I, never, never, M>> | undefined;
 
-  const resource: JsonApiResource<A, C, T, R, I, M> = {
+  const resource: JsonApiResource<A, C, T, R, I, M, D> = {
     type,
     attributes,
     relationships,
     id,
+    row: options.row,
     get resourceObject(): ZodType {
       return (object ??= resourceObjectSchema(type, attributes, relationships, id, options.meta?.schema));
     },
@@ -319,6 +346,19 @@ export function jsonApiResource<
       const loaded = await loadIncludedRows(resource, rows, requested, loadContext(context));
       return serializeCollection(resource.serializerFor(requested, loaded), rows, extras, loaded) as unknown as Promise<
         CollectionDocumentFor<output<A>, X, I, LinkagesOf<ResourceNode<T, R, I>>, M>
+      >;
+    },
+    collection(
+      rows: readonly CollectionRowOf<I, D>[],
+      query?: CollectionRequest,
+    ): CollectionBuilder<output<A>, I, LinkagesOf<ResourceNode<T, R, I>>, M, C> {
+      // The builder is typed by this interface's own signature; inside, it builds the one document serializeMany does.
+      return collectionBuilder(resource as never, rows, query) as unknown as CollectionBuilder<
+        output<A>,
+        I,
+        LinkagesOf<ResourceNode<T, R, I>>,
+        M,
+        C
       >;
     },
   };

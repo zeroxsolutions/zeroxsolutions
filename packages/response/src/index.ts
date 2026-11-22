@@ -8,6 +8,12 @@ export {
   type JsonApiResponse,
   type RetryAfterHeader,
 } from './api-response.js';
+export {
+  CollectionBuildError,
+  type CollectionBuilder,
+  type CollectionMembersOf,
+  type CollectionRequest,
+} from './collection-builder.js';
 export { createdResponse } from './created-response.js';
 export type {
   CollectionDocument,
@@ -48,7 +54,12 @@ export {
   type JsonApiErrors,
 } from './json-api-errors.js';
 export { JSON_API_MEDIA_TYPE } from './media-type.js';
-export { countedCollectionMetaSchema, offsetPaginationLinksSchema } from './primitives.js';
+export {
+  countedCollectionMetaSchema,
+  offsetPaginationLinksSchema,
+  pagedCollectionMetaSchema,
+  type PagedCollectionMeta,
+} from './primitives.js';
 export type {
   JsonApiObject,
   Link,
@@ -71,11 +82,13 @@ export {
 export {
   jsonApiResource,
   type CollectionDocumentOf,
+  type CollectionRowOf,
   type JsonApiResource,
   type ResourceDocumentOf,
   type ResourceMeta,
   type ResourceOptions,
 } from './resource.js';
+export { RowEncodingError } from './row-codec.js';
 export type { CollectionExtras, LoadedRows, RequestedDocumentShape, ResourceSerializer, Row } from './serialize.js';
 export { createUpstreamErrorTranslator, type UpstreamErrorAnswer } from './upstream-error.js';
 export {

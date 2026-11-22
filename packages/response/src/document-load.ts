@@ -4,6 +4,7 @@
  * relationship declares belongs to `relationship.ts`.
  */
 import type { RelatedResource, RelationshipDef } from './relationship.js';
+import { decodeId, encodeRow } from './row-codec.js';
 import { assertRowId, type LoadedRows, type RequestedDocumentShape, type Row } from './serialize.js';
 
 /** One node of the include tree: a resource, and the rows the next segment is read off. */
@@ -57,7 +58,14 @@ export function loadedRelated<C>(
   return def.cardinality === 'many' ? rows : (rows.at(0) ?? null);
 }
 
-/** Runs one relationship's loader, and answers the rows the next depth reads its ids off. */
+/**
+ * Runs one relationship's loader, and answers the rows the next depth reads its ids off.
+ *
+ * Where the related resource declares a row codec, its loader speaks domain rows both ways: it is handed the ids
+ * decoded through the codec's `id`, and each row it answers is encoded through the codec before anything reads it.
+ *
+ * @throws RowEncodingError where a loader of a type declaring a row codec answers a row the codec cannot encode
+ */
 async function loadRelated<C>(
   def: RelationshipDef<C>,
   rows: readonly Row[],
@@ -74,7 +82,22 @@ async function loadRelated<C>(
 
   const ids = [...new Set(rows.flatMap((row) => readIds(def.read(row), type)))];
   if (ids.length === 0) return [];
-  const related = await load(ids, context);
+  const { row: codec } = def.related();
+  const related =
+    codec === undefined
+      ? await load(ids, context)
+      : (
+          await load(
+            ids.map((id) => decodeId(codec, id)),
+            context,
+          )
+        ).map((domain) =>
+          encodeRow(
+            codec,
+            domain,
+            `the "${type}" loader answered a row its row codec cannot encode; a loader of a resource declaring row answers domain rows`,
+          ),
+        );
   for (const row of related) {
     assertRowId(type, row);
     answered.set(row.id, row);
