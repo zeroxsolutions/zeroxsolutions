@@ -1,3 +1,17 @@
+## 0.14.10 (2026-11-22)
+
+### 🚀 Features
+
+- **response:** build a collection document on the resource ([28565f2](https://github.com/zeroxsolutions/zeroxsolutions/commit/28565f2))
+
+### 🩹 Fixes
+
+- **response:** let a builder step called again replace its value ([0050f53](https://github.com/zeroxsolutions/zeroxsolutions/commit/0050f53))
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.14.9 (2026-11-11)
 
 ### 🚀 Features
