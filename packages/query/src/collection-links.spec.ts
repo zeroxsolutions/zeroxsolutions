@@ -1,4 +1,4 @@
-import { collectionLinks, pageOffsetOf, pageOffsets } from './collection-links.js';
+import { collectionLinks, collectionPageMeta, pageOffsetOf, pageOffsets } from './collection-links.js';
 
 describe('pageOffsets', () => {
   it('names the four pages around a middle page', () => {
@@ -73,6 +73,45 @@ describe('collectionLinks', () => {
   it('keeps a computed field name the guard dropped, because the client sent it', () => {
     const links = collectionLinks('/v1/classes', { 'fields[classes]': 'name,rosterSize' }, { offset: 0, limit: 1 }, 2);
     expect(links.next).toContain('rosterSize');
+  });
+});
+
+describe('a body query read', () => {
+  // The criteria a QUERY request carried in its form body, decoded into the flat map a GET's query string gives.
+  const body = { 'filter[email]': 'a@example.com', 'page[offset]': '20', 'page[limit]': '20' };
+  const page = { offset: 20, limit: 20 };
+  const total = 65;
+
+  it('would write the personal criterion into every link, which is why it takes no links', () => {
+    const links = collectionLinks('/v1/people', body, page, total);
+
+    for (const link of [links.self, links.first, links.prev, links.next, links.last]) {
+      expect(link).toContain('filter%5Bemail%5D=a%40example.com');
+    }
+  });
+
+  it('answers its page in meta, the position the client sends back in its next body', () => {
+    expect(collectionPageMeta(page, total)).toEqual({
+      total: 65,
+      page: { offset: 20, limit: 20, first: 0, prev: 0, next: 40, last: 60 },
+    });
+  });
+
+  it('answers a null next on the last page, where the client stops', () => {
+    expect(collectionPageMeta({ offset: 60, limit: 20 }, total).page).toMatchObject({ prev: 40, next: null });
+  });
+
+  it('names the same offsets the GET links of the same page ask for', () => {
+    const links = collectionLinks('/v1/people', body, page, total);
+    const { page: position } = collectionPageMeta(page, total);
+
+    expect(position.next).toBe(pageOffsetOf(links.next));
+    expect(position.prev).toBe(pageOffsetOf(links.prev));
+    expect(position.last).toBe(pageOffsetOf(links.last));
+  });
+
+  it('carries nothing of the request but its page, there being no path or parameter to take', () => {
+    expect(JSON.stringify(collectionPageMeta(page, total))).not.toContain('example.com');
   });
 });
 

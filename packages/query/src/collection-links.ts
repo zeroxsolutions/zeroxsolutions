@@ -69,6 +69,31 @@ export function collectionLinks(
   };
 }
 
+/** Where one page of a collection sits, and the offsets of the pages around it, `null` where there is none. */
+export interface PagePosition extends PageOffsets {
+  offset: number;
+  limit: number;
+}
+
+/** The `meta` of a page a body query read: how many rows match across every page, and where this page sits. */
+export interface CollectionPageMeta {
+  total: number;
+  page: PagePosition;
+}
+
+/**
+ * The `meta` that takes the place of {@link collectionLinks} on a collection read whose criteria came in the request
+ * body, as an HTTP QUERY request (RFC 10008) sends them.
+ *
+ * A link is a GET URL, so it either repeats the criteria, putting back in a URL what the body kept out of one, or
+ * leaves them out and asks for a page of a different collection. JSON:API 1.1 makes `self` and every pagination
+ * link optional, so such a response writes no `links` and the client sends `page.next` back as `page[offset]` in its
+ * next body, stopping at `null`. `total` sits where a counted collection's `meta` already holds it.
+ */
+export function collectionPageMeta(page: Pagination, total: number): CollectionPageMeta {
+  return { total, page: { offset: page.offset, limit: page.limit, ...pageOffsets(page.offset, page.limit, total) } };
+}
+
 /** What a link with no origin is resolved against; a `.invalid` host (RFC 2606), since only its query is read. */
 const PATH_BASE = 'http://link.invalid';
 

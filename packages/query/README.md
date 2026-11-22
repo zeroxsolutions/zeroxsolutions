@@ -71,6 +71,38 @@ pageOffsetOf(last); // 60
 pageOffsetOf(null); // undefined
 ```
 
+### A read whose criteria come in the body
+
+A read served by the HTTP QUERY method (RFC 10008) takes its criteria in a form-urlencoded body, so that a
+personal value such as an email in `filter[email]` stays out of every URL; RFC 10008 section 4 asks the same of
+any URL the server hands back. The parser and the schema read the decoded body as they read a query string, since
+both are the same flat map of bracket keys.
+
+Do not hand that body to `collectionLinks`. A link is a GET URL, so it would either copy `filter[email]` back into
+`self` and `next`, or, with the criteria left out, ask for a page of the unfiltered collection. JSON:API 1.1's note
+on `self` says the link must carry every query parameter that produced the document, filtering included, and
+json-api/json-api#1502 says the same of the pagination links. The same version makes `self` and every pagination
+link optional, so a body query's response writes no `links` at all and carries its page in `meta` with
+`collectionPageMeta`. The client sends `meta.page.next` back as `page[offset]` in its next body, with the criteria
+unchanged, and stops at `null`, the way Elasticsearch's `search_after` and Google's AIP-158 page tokens page a
+search:
+
+```ts
+import { collectionPageMeta, collectionQuerySchema } from '@zeroxsolutions/query';
+
+const query = collectionQuerySchema(permits).parse(await c.req.parseBody());
+// ...read the page and count the rows...
+return c.json({ data, meta: collectionPageMeta({ offset: query.offset, limit: query.limit }, total) });
+// meta: { total: 65, page: { offset: 20, limit: 20, first: 0, prev: 0, next: 40, last: 60 } }
+```
+
+`total` sits at the top of `meta`, where a counted GET collection already carries it.
+
+A shareable link for a body query needs a URL that names the query without its criteria: a stored query the server
+answers with a GET-able `Location` (RFC 10008 section 2.4), as proposed in json-api/json-api#784. Its links are that
+URL plus `page[...]`, which satisfy the `self` note. It needs a store with an expiry and an owner, and is a later
+opt-in rather than part of this package today.
+
 A read-one has no page to walk and no ordering over one row, so `resourceQuerySchema` declares the
 two families that are left - the ones that shape the **document** rather than the page.
 `CollectionQueryPermits` extends `ResourceQueryPermits`, so a type gaining an attribute cannot become
