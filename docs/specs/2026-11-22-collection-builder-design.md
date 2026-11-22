@@ -15,6 +15,12 @@ Approved by the owner on 2026-11-22, in their words: "approve". The owner settle
 5. No OpenAPI 3.2 generator workaround. A QUERY route declares `createRoute({ method: 'query' })`, and its
    3.2 document waits for honojs/middleware#2136.
 
+A later ruling, also on 2026-11-22, in the owner's words: ".meta theo nguyên tắc của builder pattern" (`.meta`
+follows the builder pattern's rules). A step called again sets its value again and the last call wins. A `meta`
+member set twice keeps the later value, and a second `.paged()` or `.linked()` replaces the first instead of being
+refused. `serialize()` still checks the final state, so the refusal of two different totals or requests (section
+2.3) is withdrawn.
+
 This replaces PR #105, which narrowed `collectionLinks` (`families`) and then added
 `collectionPageMeta`. Both are dropped; the two form-body specs from that PR are kept.
 
@@ -129,7 +135,8 @@ export interface JsonApiResource<A, C, T, R, I, O, D = never> {
 
 /**
  * One collection document being built. Each method answers a new builder and leaves this one as it was, so a
- * builder can be shared and branched. Any method may be called in any order, and `serialize` checks the combination.
+ * builder can be shared and branched. Any method may be called in any order; a step called again sets its value again,
+ * the last call winning, and `serialize` checks the final state.
  */
 export interface CollectionBuilder<A, C, T, R, I, O, X extends CollectionExtras> {
   /** Counts the collection and pages it by the query's own window: `meta.total`, and the window links and meta use. */
@@ -187,7 +194,6 @@ exported from response) before loading anything. The cases:
 | `.paged(total)` with a query lacking a numeric `offset` and `limit`      | `paged() needs the guarded query's offset and limit; collection() was handed none` |
 | `total` not a non-negative safe integer                                  | `paged() takes a non-negative integer total; got <value>`                          |
 | `.meta({...})` naming `total`, or naming `page` on a page that writes it | `meta() cannot set "<name>"; paged() writes it`                                    |
-| `.paged()` or `.linked()` called twice with different arguments          | `paged() was given two totals` / `linked() was given two requests`                 |
 | a row whose encoded `id` fails the resource's `id` schema                | `a "<type>" row encodes to id "<id>", which its id schema refuses`                 |
 
 Types help where it costs nothing. The result type follows the markers, so a GET chain types `links`
