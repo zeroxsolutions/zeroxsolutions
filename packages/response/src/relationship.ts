@@ -49,6 +49,8 @@ export interface RelatedResource<C = unknown> {
   readonly attributes: ZodObject;
   /** This type's resource object schema - what a document validates its `data` and `included` against. */
   readonly resourceObject: ZodType;
+  /** This type's row codec, where it declares one: the rows its loaders answer are encoded through it. */
+  readonly row?: ZodType | undefined;
   /**
    * This type's serializer under one request, which is what carries a sparse fieldset into `included`.
    *

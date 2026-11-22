@@ -75,6 +75,17 @@ export type PaginationLinks = z.infer<typeof paginationLinksSchema>;
 export const countedCollectionMetaSchema = z.object({ total: z.number().int().nonnegative() });
 
 /**
+ * The `meta` of a counted page sent with no links: the total, and the window the read served, its clamped limit
+ * included. A read whose criteria came in the request body answers this, and its client sends the next offset back
+ * in its next body.
+ */
+export const pagedCollectionMetaSchema = countedCollectionMetaSchema.extend({
+  page: z.object({ offset: z.number().int().nonnegative(), limit: z.number().int().nonnegative() }),
+});
+/** A counted page's meta with its window - inferred from {@link pagedCollectionMetaSchema}. */
+export type PagedCollectionMeta = z.output<typeof pagedCollectionMetaSchema>;
+
+/**
  * The links an offset-paged collection always carries. `first` and `last` always exist under offset
  * paging, so they are strings; `prev` and `next` are null where there is no such page.
  */

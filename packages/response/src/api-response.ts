@@ -81,9 +81,10 @@ export function okResponse<
   T extends string = string,
   R extends Relationships = Readonly<Record<string, RelationshipDef<C>>>,
   O = never,
+  D = never,
 >(
   description: string,
-  resource: JsonApiResource<A, C, T, R, I, O>,
+  resource: JsonApiResource<A, C, T, R, I, O, D>,
 ): JsonApiResponse<ZodType<ResourceDocumentOf<A, T, R, I, O>>> {
   return answers(description, resource.document);
 }
@@ -104,9 +105,10 @@ export function listResponse<
   T extends string = string,
   R extends Relationships = Readonly<Record<string, RelationshipDef<C>>>,
   O = never,
+  D = never,
 >(
   description: string,
-  resource: JsonApiResource<A, C, T, R, I, O>,
+  resource: JsonApiResource<A, C, T, R, I, O, D>,
   members: { meta?: M; links?: L } = {},
 ): JsonApiResponse<ZodType<CollectionDocumentOf<A, T, R, I, output<M>, output<L>, O>>> {
   type Declared = CollectionDocumentOf<A, T, R, I, output<M>, output<L>, O>;

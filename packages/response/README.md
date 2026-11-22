@@ -82,6 +82,113 @@ stopped publishing, with both halves compiling and both suites green.
 const { fields, include } = declaredDocumentShape(classes); // feeds `@zeroxsolutions/query`'s permits
 ```
 
+## A collection document, built on the resource
+
+A list route used to assemble its document by hand. It encoded each row through a schema the resource did not
+hold, wrote the pagination links with `collectionLinks`, and wrote the counted `meta` - three steps every route
+repeated, each one a place to drift. `collection` builds the same document from the resource:
+
+```ts
+// Before
+return c.json(
+  await places.serializeMany(
+    items.map((row) => z.encode(placeResponseSchema, row)),
+    {
+      links: collectionLinks(c.req.path, c.req.query(), { offset: query.offset, limit: query.limit }, total),
+      meta: { total },
+    },
+    query,
+  ),
+  200,
+);
+
+// After
+return c.json(await places.collection(items, query).paged(total).linked(c.req.path, c.req.query()).serialize(), 200);
+```
+
+The document is the one `serializeMany` answers for those members, so the route's
+`listResponse(..., { meta: countedCollectionMetaSchema, links: offsetPaginationLinksSchema })` is unchanged.
+`paged(total)` takes the window from the guarded query itself, its clamped `limit` included, and the links and the
+meta both read that one window.
+
+**The row codec, declared once.** A resource that declares `row` - the codec from a row as the domain holds it to
+the row the resource publishes, its `id`, its attributes and the member each relationship reads - takes domain rows,
+and `collection` encodes each through it. That is the `<entity>WithRelationsResponseSchema` a route used to hand
+`z.encode`, so it also drops every member it does not declare. Its wire side has to declare `id` and every
+attribute, or the declaration throws naming the one missing. A resource with no `row` takes wire rows, as
+`serializeMany` does.
+
+```ts
+const places = jsonApiResource('places', placeResponseSchema.omit({ id: true, region: true }), {
+  id: placeResponseSchema.shape.id.in,
+  row: placeResponseSchema,
+  relationships: {
+    region: toOne(
+      () => regions,
+      (row) => row['region'],
+    ),
+  },
+});
+```
+
+**A loader of a type that declares `row` speaks domain rows.** It is handed the ids decoded through the codec's `id`
+and answers domain rows, which the document encodes through the codec - on `collection`, `serializeMany` and
+`serialize` alike. A loader still answering wire rows is refused with a `RowEncodingError` naming the type, so
+adopting `row` and changing that type's loaders land together. A loader of a type with no `row` is called as before.
+
+```ts
+// Before: the loader decoded the ids it was handed and encoded the rows it answered
+const uuids = ids.map((id) => placeResponseSchema.shape.id.parse(id));
+return rows.map((place) => z.encode(placeResponseSchema, place));
+
+// After: ids arrive as the domain holds them, and rows leave the same way
+return readPlaces(ids);
+```
+
+A member a route computed after encoding is computed on the domain rows instead and declared in the codec, so
+the codec describes the whole published row.
+
+### A read whose criteria came in the request body
+
+A read served by the HTTP QUERY method (RFC 10008) takes its criteria in the request body so that a personal value,
+such as an email in `filter[email]`, stays out of every URL; RFC 10008 section 4 asks the same of any URL the server
+hands back. Such a read leaves out `linked`:
+
+```ts
+const query = collectionQuerySchema(permits).parse(await c.req.parseBody());
+return c.json(await people.collection(items, query).paged(total).meta({ facets }).serialize(), 200);
+// { data, meta: { total, page: { offset, limit }, facets } } - and no links
+```
+
+A link is a GET URL, so it would either copy the criteria back into `self` and `next`, or, without them, ask for a
+page of the unfiltered collection. JSON:API 1.1's note on `self` says the link must carry every query parameter that
+produced the document, filtering included, and json-api/json-api#1502 says the same of the pagination links. The
+same version makes `self` and every pagination link optional, so the page carries its window in `meta` instead, as
+`pagedCollectionMetaSchema` declares, and the client sends `page[offset]` = `offset + limit` back in its next body
+while that is below `total` - the way Elasticsearch's `search_after` and Google's AIP-158 page tokens page a search.
+The route declares `listResponse(..., { meta: pagedCollectionMetaSchema.extend({ facets: facetsSchema }) })` and
+`createRoute({ method: 'query', ... })`; the OpenAPI 3.2 document that can publish a `query` operation waits for
+honojs/middleware#2136.
+
+A shareable link for such a read needs a URL that names the query without its criteria: a stored query the server
+answers with a GET-able `Location` (RFC 10008 section 2.4), as json-api/json-api#784 proposes. Its links are that URL
+plus `page[...]`. It needs a store with an expiry and an owner, and is a later opt-in.
+
+### What the builder checks
+
+Each step answers a new builder and leaves the one it was called on as it was, and the steps may come in any order.
+A step called again sets its value again and the last call wins: a second `paged` or `linked` replaces the first, and
+a `meta` member set twice keeps the later value. `serialize` checks the final state and throws a
+`CollectionBuildError` before any loader runs:
+
+| Given                                                     | Refusal                                           |
+| --------------------------------------------------------- | ------------------------------------------------- |
+| `linked` without `paged`                                  | a `last` link cannot be written without the total |
+| `paged` on a query with no `offset` and `limit`           | there is no window to page by                     |
+| a total that is not a non-negative integer                | the total is refused as given                     |
+| `meta` naming `total`, or `page` on a page that writes it | `paged` writes that member                        |
+| a row whose encoded id the resource's `id` refuses        | the codec and the id disagree                     |
+
 ## A resource's meta
 
 A resource declares the `meta` each of its resource objects carries with `meta`: the schema the documents
@@ -421,10 +528,12 @@ One root, no subpath, and `src/index.ts` lists every name it publishes:
 
 - `okResponse` / `listResponse` / `errorResponse`, the `JsonApiResponse` they return (exported so a
   consumer's declaration emit can name it), `errorDocumentSchema`, which `errorResponse` returns
-  inside it, and `countedCollectionMetaSchema` / `offsetPaginationLinksSchema`, which a collection route
-  passes to `listResponse`;
+  inside it, and `countedCollectionMetaSchema` / `pagedCollectionMetaSchema` / `offsetPaginationLinksSchema`,
+  which a collection route passes to `listResponse`;
 - the resource declaration - `jsonApiResource`, `toOne` / `toMany`, `declaredDocumentShape` - and the
   types their signatures name;
+- the collection builder's types, `CollectionBuildError`, which its `serialize` throws, and `RowEncodingError`,
+  which a row codec's refusal throws;
 - the request document - `requestDocumentSchema`, `readRequestDocument`, the types their signatures name,
   and `RequestConflict` / `RequestForbidden`, which its checks throw;
 - the error document's types, `JsonApiError`, `BASE_ERROR_CODES`, `toErrorObject` / `toErrorDocument`;
@@ -439,7 +548,8 @@ functions are what `jsonApiResource` is built from, and the root does not publis
 `document`, `collectionDocument`, `serialize` and `serializeMany` are the one way to declare and render a
 document.
 
-`zod` is the only peer. `hono` left with the plain spelling: nothing here needs its
+`zod` is the only peer. `@zeroxsolutions/query` is a dependency, for the `collectionLinks` a linked page writes,
+so every query release also releases this package. `hono` left with the plain spelling: nothing here needs its
 `ContentfulStatusCode`, because a JSON:API status is carried by the error object.
 
 The content-negotiation DECISION for the JSON:API media type and the client-side document deserializer
