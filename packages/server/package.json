@@ -28,6 +28,7 @@
     "@zeroxsolutions/jsonapi": "workspace:*",
     "@zeroxsolutions/query": "workspace:*",
     "@zeroxsolutions/response": "workspace:*",
+    "@zeroxsolutions/telemetry": "workspace:*",
     "tslib": "^2.3.0"
   },
   "peerDependencies": {
@@ -39,6 +40,8 @@
   "devDependencies": {
     "@hono/zod-openapi": "^1.4.0",
     "@logtape/logtape": "^2.3.2",
+    "@opentelemetry/api": "catalog:opentelemetry",
+    "@opentelemetry/sdk-trace": "catalog:opentelemetry",
     "hono": "^4.12.27",
     "zod": "^4.3.6"
   },
