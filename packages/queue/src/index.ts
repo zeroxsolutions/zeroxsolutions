@@ -19,6 +19,5 @@ export {
   recordMessageProcessSpan,
   recordMessageSendSpan,
   type EnterSpan,
-  type MessageSpan,
   type MessagingTarget,
 } from './lib/tracing/message-span.js';
