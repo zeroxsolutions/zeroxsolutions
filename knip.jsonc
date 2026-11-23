@@ -40,6 +40,12 @@
       // counts only required peers as declared.
       "ignoreDependencies": ["tslib", "@zeroxsolutions/query"],
     },
+    "packages/telemetry": {
+      "project": ["src/**/*.ts!"],
+      // An optional peer that only the `./opentelemetry` entry imports. `--strict` counts only required peers
+      // as declared.
+      "ignoreDependencies": ["tslib", "@opentelemetry/api"],
+    },
     "packages/typeid": {
       "project": ["src/**/*.ts!"],
       // An optional peer that only the `./zod` entry imports. `--strict` counts only required peers as
