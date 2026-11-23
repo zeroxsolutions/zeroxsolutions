@@ -1,3 +1,24 @@
+## 0.2.0 (2026-11-23)
+
+### 🚀 Features
+
+- ⚠️ **queue:** write message spans through the ISpan port ([b404b27](https://github.com/zeroxsolutions/zeroxsolutions/commit/b404b27))
+
+### ⚠️ Breaking Changes
+
+- **queue:** write message spans through the ISpan port ([b404b27](https://github.com/zeroxsolutions/zeroxsolutions/commit/b404b27))
+  MessageSpan is removed and EnterSpan's callback
+  receives an ISpan from @zeroxsolutions/telemetry. On Workers, wrap the
+  runtime's span: (name, callback) => tracing.enterSpan(name, (span) =>
+  callback(new CloudflareSpan(span))), with CloudflareSpan from
+  @zeroxsolutions/telemetry/cloudflare. error.type is now an Error's
+  name rather than its class's name, which differs only for a class
+  that never sets name.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.1.1 (2026-11-11)
 
 ### 🚀 Features

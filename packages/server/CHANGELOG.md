@@ -1,3 +1,27 @@
+## 0.9.0 (2026-11-23)
+
+### 🚀 Features
+
+- ⚠️ **server:** write spans through ISpan and log exceptions by semconv ([3f62fd0](https://github.com/zeroxsolutions/zeroxsolutions/commit/3f62fd0))
+
+### ⚠️ Breaking Changes
+
+- **server:** write spans through ISpan and log exceptions by semconv ([3f62fd0](https://github.com/zeroxsolutions/zeroxsolutions/commit/3f62fd0))
+  RequestSpan is removed. recordHttpServerSpan takes an
+  ISpan from @zeroxsolutions/telemetry, and traceRequest's activeSpan
+  must return one and may no longer return undefined or null: on
+  Workers, activeSpan: () => CloudflareSpan.from(tracing.getActiveSpan()),
+  with CloudflareSpan from @zeroxsolutions/telemetry/cloudflare. The
+  http.error.answered log line's keys move from type and message to
+  exception.type and exception.message; a query, alert or dashboard
+  reading the old keys must read the new ones. The values are
+  unchanged, except that an empty message is now omitted rather than
+  logged as ''.
+
+### ❤️ Thank You
+
+- Lương Văn Tú
+
 ## 0.8.2 (2026-11-22)
 
 This was a version bump only for @zeroxsolutions/server to align it with other projects, there were no code changes.
