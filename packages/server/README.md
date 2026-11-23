@@ -4,10 +4,10 @@ What holds on any stack, and the Hono handlers built on it. The root holds the r
 serves the request; `@zeroxsolutions/server/hono` holds Hono's adapters of them, as `queue` and
 `queue/cloudflare` do. A second framework imports the root and writes only its own adapter.
 
-| Entry                         | Holds                                                                                              |
-| ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| `@zeroxsolutions/server`      | `recordHttpServerSpan`, `PermissionRefused`, `Unauthenticated`, `SurfaceVocabulary`, `RequestSpan` |
-| `@zeroxsolutions/server/hono` | every handler below; the root imports no `hono`                                                    |
+| Entry                         | Holds                                                                                                   |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `@zeroxsolutions/server`      | `recordHttpServerSpan`, `HttpServerAnswer`, `PermissionRefused`, `Unauthenticated`, `SurfaceVocabulary` |
+| `@zeroxsolutions/server/hono` | every handler below; the root imports no `hono`                                                         |
 
 A concern package holds the DECISION as a plain function over values; the Hono entry holds the handler
 that calls it. That split is what leaves the concern packages framework-free.
@@ -107,8 +107,9 @@ why `Content-Type` is read on a write only, and why an empty `Accept` is refused
 Whichever step answers, the handler writes one `http.error.answered` line under `category` before the
 document goes out, at the level the answered status class decides: a 5xx at error, anything else at
 warn. The line carries the request id, the method, the path, the answered status, the step that claimed
-the failure (`query`, `request`, `resolve`, `auth`, `validation`, `jsonapi`, `status`) and the error's type
-and message, then the `logged` fields of the error map entry that answered, if it names any; where a
+the failure (`query`, `request`, `resolve`, `auth`, `validation`, `jsonapi`, `status`) and the error as
+OpenTelemetry's exception log record names it, `exception.type` (its `name`) and `exception.message`
+(left out where empty), from `exceptionOf` in `@zeroxsolutions/telemetry`, then the `logged` fields of the error map entry that answered, if it names any; where a
 field name appears in both, the handler's own wins. Without it a mapped 500 or a guard's 403 reaches the client with nothing in the log for an
 operator to join it to.
 
@@ -157,19 +158,25 @@ app.notFound(jsonApiNotFound({ namespace: 'api', routes: app.routes }));
 
 `recordHttpServerSpan(span, { method, route, status })` is the rule, and it holds on any framework: it names
 the request's server span `<METHOD> <route template>` with `http.route` set to the template. A 5xx answer
-sets `error.type` to its status and the span's status to error; a 4xx answer leaves the status unset. Where
-`route` is omitted the name is the method alone. A framework's adapter reads those three from its own
-request and calls it.
+fails the span with its status as `error.type`; a 4xx answer leaves it unfailed. Where `route` is omitted the
+name is the method alone. A framework's adapter reads those three from its own request and calls it. The
+span is the `ISpan` port from `@zeroxsolutions/telemetry`, which one adapter per runtime implements.
 
 `traceRequest({ activeSpan })` is the Hono adapter: it reads the matched route after the answer exists and
-calls the rule. `activeSpan` returns the runtime's span, or nothing, and then nothing is written. It needs
-hono 4.8.0 or later for `hono/route`.
+calls the rule. `activeSpan` returns the runtime's span as an `ISpan`; on Workers, `CloudflareSpan.from`
+answers `untracedSpan` where the runtime has none, so nothing is written. It needs hono 4.8.0 or later for
+`hono/route`.
 
 ```ts
+import { tracing } from 'cloudflare:workers';
 import { traceRequest } from '@zeroxsolutions/server/hono';
+import { CloudflareSpan } from '@zeroxsolutions/telemetry/cloudflare';
 
-app.use('*', traceRequest({ activeSpan: () => tracing.getActiveSpan() }));
+app.use('*', traceRequest({ activeSpan: () => CloudflareSpan.from(tracing.getActiveSpan()) }));
 ```
+
+On OpenTelemetry, `activeSpan: () => OpenTelemetrySpan.from(trace.getActiveSpan())`, with
+`OpenTelemetrySpan` from `@zeroxsolutions/telemetry/opentelemetry`.
 
 ## Why a binder rather than a ready middleware
 

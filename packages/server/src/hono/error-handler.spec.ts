@@ -120,7 +120,11 @@ describe('createErrorHandler', () => {
       detail: 'This endpoint writes "items", and the document names "trips".',
       source: { pointer: '/data/type' },
     });
-    expect(captured[0].properties).toMatchObject({ status: 409, claimedBy: 'request', type: 'RequestConflict' });
+    expect(captured[0].properties).toMatchObject({
+      status: 409,
+      claimedBy: 'request',
+      'exception.type': 'RequestConflict',
+    });
   });
 
   it('answers a request document asking an unsupported write 403, naming the pointer, before resolve sees it', () => {
@@ -147,7 +151,11 @@ describe('createErrorHandler', () => {
       detail: 'This endpoint does not write "note" on "items".',
       source: { pointer: '/data/attributes/note' },
     });
-    expect(captured[0].properties).toMatchObject({ status: 403, claimedBy: 'request', type: 'RequestForbidden' });
+    expect(captured[0].properties).toMatchObject({
+      status: 403,
+      claimedBy: 'request',
+      'exception.type': 'RequestForbidden',
+    });
   });
 
   it('maps a bare HTTPException by status via the base registry', () => {
@@ -392,8 +400,8 @@ describe('createErrorHandler', () => {
       path: '/v1/things',
       status: 500,
       claimedBy: 'status',
-      type: 'Error',
-      message: 'boom',
+      'exception.type': 'Error',
+      'exception.message': 'boom',
     });
   });
 
@@ -410,7 +418,7 @@ describe('createErrorHandler', () => {
 
     expect(captured).toHaveLength(1);
     expect(captured[0].level).toBe('error');
-    expect(captured[0].properties).toMatchObject({ status: 502, claimedBy: 'resolve', type: 'Error' });
+    expect(captured[0].properties).toMatchObject({ status: 502, claimedBy: 'resolve', 'exception.type': 'Error' });
   });
 
   it('logs an answer resolve claimed at warn level where it answers a 4xx', () => {
@@ -455,14 +463,14 @@ describe('createErrorHandler', () => {
       resolve: () => ({
         status: 422,
         errors: [{ status: '422', code: 'test.invalid', title: 'Unprocessable Entity' }],
-        logged: { status: 999, type: 'x' },
+        logged: { status: 999, 'exception.type': 'x' },
       }),
     });
     const { c } = fakeContext();
 
     void handler(new Error('invalid'), c);
 
-    expect(captured[0].properties).toMatchObject({ status: 422, type: 'Error' });
+    expect(captured[0].properties).toMatchObject({ status: 422, 'exception.type': 'Error' });
   });
 
   it('logs a request the validation hook rejected at warn level', () => {
@@ -476,7 +484,11 @@ describe('createErrorHandler', () => {
 
     expect(captured).toHaveLength(1);
     expect(captured[0].level).toBe('warning');
-    expect(captured[0].properties).toMatchObject({ status: 422, claimedBy: 'validation', type: 'RequestInvalid' });
+    expect(captured[0].properties).toMatchObject({
+      status: 422,
+      claimedBy: 'validation',
+      'exception.type': 'RequestInvalid',
+    });
   });
 
   it('logs a JsonApiError at the level its own status decides', () => {
@@ -487,7 +499,11 @@ describe('createErrorHandler', () => {
 
     expect(captured).toHaveLength(1);
     expect(captured[0].level).toBe('warning');
-    expect(captured[0].properties).toMatchObject({ status: 404, claimedBy: 'jsonapi', type: 'JsonApiError' });
+    expect(captured[0].properties).toMatchObject({
+      status: 404,
+      claimedBy: 'jsonapi',
+      'exception.type': 'JsonApiError',
+    });
   });
 
   it('logs the permissions a guard refused, which its own answer withholds', () => {
@@ -501,7 +517,7 @@ describe('createErrorHandler', () => {
     expect(captured[0].properties).toMatchObject({
       status: 403,
       claimedBy: 'auth',
-      type: 'PermissionRefused',
+      'exception.type': 'PermissionRefused',
       permissions: { places: ['publish'] },
     });
   });
@@ -514,8 +530,20 @@ describe('createErrorHandler', () => {
 
     expect(captured).toHaveLength(1);
     expect(captured[0].level).toBe('warning');
-    // No `type`: hono's HTTPException leaves `name` at `Error`, so the status and the step are what name this line.
-    expect(captured[0].properties).toMatchObject({ status: 403, claimedBy: 'status', message: 'nope' });
+    // No `exception.type`: hono's HTTPException leaves `name` at `Error`, so the status and the step are what name this line.
+    expect(captured[0].properties).toMatchObject({ status: 403, claimedBy: 'status', 'exception.message': 'nope' });
+  });
+
+  it('writes the exception under the OpenTelemetry keys only, and leaves an empty message out', () => {
+    const handler = createErrorHandler({ namespace: 'test', category: CATEGORY, authenticationChallenge: 'Bearer' });
+    const { c } = fakeContext();
+
+    void handler(new Error(''), c);
+
+    expect(captured[0].properties).toMatchObject({ 'exception.type': 'Error' });
+    expect(captured[0].properties).not.toHaveProperty('exception.message');
+    expect(captured[0].properties).not.toHaveProperty('type');
+    expect(captured[0].properties).not.toHaveProperty('message');
   });
 
   it('carries the request id the transport reads onto every line', () => {

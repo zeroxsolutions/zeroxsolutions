@@ -47,6 +47,9 @@
     },
     {
       "path": "./packages/units"
+    },
+    {
+      "path": "./packages/telemetry"
     }
   ],
   "compilerOptions": {

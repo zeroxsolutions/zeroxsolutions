@@ -1,4 +1,5 @@
-import type { EnterSpan, MessageSpan } from '../tracing/message-span.js';
+import type { ISpan } from '@zeroxsolutions/telemetry';
+import type { EnterSpan } from '../tracing/message-span.js';
 import type {
   IQueueDecoder,
   IQueueHandler,
@@ -77,9 +78,13 @@ function recordingTracer(): { enterSpan: EnterSpan; spans: RecordedSpan[] } {
   const enterSpan: EnterSpan = (name, callback) => {
     const recorded: RecordedSpan = { name, attributes: {}, status: undefined };
     spans.push(recorded);
-    const span: MessageSpan = {
-      setAttribute: (key, value) => (recorded.attributes[key] = value),
-      setStatus: (status) => (recorded.status = status),
+    const span: ISpan = {
+      rename: (renamed) => void (recorded.name = renamed),
+      setAttribute: (key, value) => void (recorded.attributes[key] = value),
+      fail: (errorType) => {
+        recorded.attributes['error.type'] = errorType;
+        recorded.status = { code: 'error' };
+      },
     };
     return callback(span);
   };
@@ -231,7 +236,7 @@ describe('QueueConsumer', () => {
       expect(spans[0]?.status).toBeUndefined();
     });
 
-    it('marks a retried message as an error with the class of what it threw', async () => {
+    it('fails the span of a retried message with the name of the error it threw', async () => {
       const { enterSpan, spans } = recordingTracer();
       const handler = new RecordingHandler();
       handler.handle = async (): Promise<void> => {
@@ -245,7 +250,7 @@ describe('QueueConsumer', () => {
       expect(spans[0]).toMatchObject({ status: { code: 'error' }, attributes: { 'error.type': 'TypeError' } });
     });
 
-    it('marks a message whose decoder threw as an error', async () => {
+    it('fails the span of a message whose decoder threw', async () => {
       const { enterSpan, spans } = recordingTracer();
 
       await new QueueConsumer(textDecoder, new RecordingHandler(), { target, enterSpan }).consume([
@@ -255,7 +260,7 @@ describe('QueueConsumer', () => {
       expect(spans[0]).toMatchObject({ status: { code: 'error' }, attributes: { 'error.type': 'Error' } });
     });
 
-    it('leaves a rejected message span unset and acks it', async () => {
+    it('does not fail the span of a rejected message, and acks it', async () => {
       const { enterSpan, spans } = recordingTracer();
       const message = new FakeMessage('m1', { text: 42 });
 
@@ -266,7 +271,7 @@ describe('QueueConsumer', () => {
       expect(spans[0]?.attributes).not.toHaveProperty('error.type');
     });
 
-    it('marks the span before a throwing hook rejects consume', async () => {
+    it('fails the span before a throwing hook rejects consume', async () => {
       const { enterSpan, spans } = recordingTracer();
       const handler = new RecordingHandler();
       handler.failed = (): void => {

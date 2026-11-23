@@ -5,4 +5,4 @@
 export type { SurfaceVocabulary } from './surface-vocabulary.js';
 export { PermissionRefused } from './permission-refused.js';
 export { Unauthenticated } from './unauthenticated.js';
-export { recordHttpServerSpan, type HttpServerAnswer, type RequestSpan } from './http-server-span.js';
+export { recordHttpServerSpan, type HttpServerAnswer } from './http-server-span.js';

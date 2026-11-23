@@ -1,4 +1,5 @@
-import type { EnterSpan, MessageSpan } from '../tracing/message-span.js';
+import type { ISpan } from '@zeroxsolutions/telemetry';
+import type { EnterSpan } from '../tracing/message-span.js';
 import { QueueSendFailed, type IQueueSender } from './port.js';
 import { TracedQueueSender } from './traced-queue-sender.js';
 
@@ -14,9 +15,13 @@ function recordingTracer(): { enterSpan: EnterSpan; spans: RecordedSpan[] } {
   const enterSpan: EnterSpan = (name, callback) => {
     const recorded: RecordedSpan = { name, attributes: {}, status: undefined };
     spans.push(recorded);
-    const span: MessageSpan = {
-      setAttribute: (key, value) => (recorded.attributes[key] = value),
-      setStatus: (status) => (recorded.status = status),
+    const span: ISpan = {
+      rename: (renamed) => void (recorded.name = renamed),
+      setAttribute: (key, value) => void (recorded.attributes[key] = value),
+      fail: (errorType) => {
+        recorded.attributes['error.type'] = errorType;
+        recorded.status = { code: 'error' };
+      },
     };
     return callback(span);
   };
@@ -48,7 +53,7 @@ describe('TracedQueueSender', () => {
     ]);
   });
 
-  it('marks a refused send as an error and still throws QueueSendFailed', async () => {
+  it('fails the span of a refused send and still throws QueueSendFailed', async () => {
     const { enterSpan, spans } = recordingTracer();
     const refusal = new QueueSendFailed({ cause: new Error('Too Many Requests') });
     const refusing: IQueueSender<{ id: number }> = {

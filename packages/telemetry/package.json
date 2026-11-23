@@ -1,0 +1,60 @@
+{
+  "name": "@zeroxsolutions/telemetry",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The span port every trigger writes, with one adapter per runtime, and what a failed unit of work records: the type the failure is grouped by and the attributes of the exception's log record. The root imports no runtime; ./cloudflare wraps a Workers Span and ./opentelemetry an @opentelemetry/api span.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/lib/cloudflare/index.d.ts",
+      "import": "./dist/lib/cloudflare/index.js",
+      "default": "./dist/lib/cloudflare/index.js"
+    },
+    "./opentelemetry": {
+      "types": "./dist/lib/opentelemetry/index.d.ts",
+      "import": "./dist/lib/opentelemetry/index.js",
+      "default": "./dist/lib/opentelemetry/index.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "peerDependencies": {
+    "@cloudflare/workers-types": "^5.20260925.1",
+    "@opentelemetry/api": "^1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    },
+    "@opentelemetry/api": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "@opentelemetry/api": "catalog:opentelemetry",
+    "@opentelemetry/sdk-trace": "catalog:opentelemetry"
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
+  }
+}

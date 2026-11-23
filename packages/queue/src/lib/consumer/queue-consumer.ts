@@ -9,7 +9,7 @@ import type { IQueueDecoder, IQueueHandler, QueueDecoding, QueueMessage } from '
  * are still handled. Messages are handled one at a time, in batch order.
  *
  * Given `tracing`, each message is settled inside a `process <queue>` span of its own carrying the
- * message's id, marked Error when the message is retried. Without it, no span is opened.
+ * message's id, failed through `ISpan`'s `fail` when the message is retried. Without it, no span is opened.
  */
 export class QueueConsumer<Body> {
   constructor(

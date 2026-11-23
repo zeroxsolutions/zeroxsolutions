@@ -1,4 +1,5 @@
 /// <reference types="@cloudflare/workers-types" />
+import { CloudflareSpan } from '@zeroxsolutions/telemetry/cloudflare';
 import type { EnterSpan } from '../tracing/message-span.js';
 
 declare const tracing: Tracing;
@@ -8,8 +9,8 @@ declare const tracing: Tracing;
  * `enter`, since `tracing` exists only inside the Workers runtime.
  */
 describe("the Workers runtime's tracing", () => {
-  it('enters a span through EnterSpan when its enterSpan is wrapped, not detached', () => {
-    const enter: EnterSpan = (name, callback) => tracing.enterSpan(name, callback);
+  it('enters a span through EnterSpan when its enterSpan is wrapped and its span adapted', () => {
+    const enter: EnterSpan = (name, callback) => tracing.enterSpan(name, (span) => callback(new CloudflareSpan(span)));
 
     expectTypeOf(enter).toEqualTypeOf<EnterSpan>();
   });

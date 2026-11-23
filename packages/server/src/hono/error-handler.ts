@@ -14,6 +14,7 @@ import {
   type ErrorObject,
   type ResolvedError,
 } from '@zeroxsolutions/response';
+import { exceptionOf } from '@zeroxsolutions/telemetry';
 import { PermissionRefused } from '../permission-refused.js';
 import { RequestInvalid } from './request-invalid.js';
 import type { SurfaceVocabulary } from '../surface-vocabulary.js';
@@ -180,8 +181,7 @@ export function createErrorHandler(options: ErrorHandlerOptions): ErrorHandler {
       path: c.req.path,
       status: resolved.status,
       claimedBy,
-      type: err.name,
-      message: err.message,
+      ...exceptionOf(err),
     };
     if (resolved.status >= 500) {
       logger.error(ANSWERED_LINE, line);
