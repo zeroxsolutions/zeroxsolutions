@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-House libraries for the zeroxsolutions platform. Sixteen published packages, no deployables.
+House libraries for the zeroxsolutions platform. Seventeen published packages, no deployables.
 
 ## Test runner and gate
 
