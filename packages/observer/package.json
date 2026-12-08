@@ -1,0 +1,33 @@
+{
+  "name": "@zeroxsolutions/observer",
+  "version": "0.0.1",
+  "private": false,
+  "type": "module",
+  "sideEffects": false,
+  "description": "The GoF Observer's Subject: attach answers the detach, notify hands every observer the change, and an observer that throws or rejects stops neither the others nor the caller; its failure goes to the reporter the Subject was built with. Runtime-free.",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "!**/*.tsbuildinfo"
+  ],
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "dependencies": {
+    "tslib": "^2.3.0"
+  },
+  "nx": {
+    "targets": {
+      "lint-deps": {}
+    }
+  }
+}
